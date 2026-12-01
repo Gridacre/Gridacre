@@ -258,56 +258,21 @@
 .light-wallet-actions :is(.light-muted,.light-cta) { min-height:43px; padding:0 13px; font-size:.73rem; gap:5px; white-space:nowrap; text-decoration:none }
 .light-wallet-actions svg { width:15px; height:15px }
 .light-wallet .light-footnote { margin:13px auto 0; font-size:.68rem; max-width:35ch }
-.wallet-flow.light-sheet { color-scheme:light; width:min(100% - 16px,390px); max-height:calc(100dvh - 16px); margin:auto; padding:0; border-radius:22px; min-height:min(660px,calc(100dvh - 18px)); overflow:auto }
-.wallet-flow-bar { position:relative }
-.wallet-flow-bar .light-logo-bar .light-icon { visibility:hidden }
-.wallet-flow-close { position:absolute; right:14px; top:10px; z-index:4 }
-.wallet-flow-step { padding:43px 13px 13px; min-height:min(590px,calc(100dvh - 72px)); display:flex; flex-direction:column; align-items:stretch }
-.wallet-flow-step h1,.wallet-flow-step h2 { text-align:center; font-size:1.38rem; line-height:1.04; width:min(24ch,100%); margin:4px auto 25px }
-.transfer-amount-card,.transfer-summary { border-radius:22px; background:#f1f1f4; padding:15px 10px 9px; }
-.transfer-amount-label { display:block; text-align:center; text-transform:uppercase; color:#656e67; font-size:.61rem; font-weight:500 }
-.transfer-amount-input { display:flex; align-items:center; gap:3px; justify-content:center; margin:2px 0 14px }
-.transfer-amount-input span { font:400 1.4rem Sequel Head,Sequel,sans-serif; color:#737a74 }
-.transfer-amount-input input { border:0; background:transparent; padding:4px 0; inline-size:8ch; text-align:center; width:9ch; max-width:74%; color:#151a17; font:400 1.96rem/1 Sequel Head,Sequel,sans-serif; letter-spacing:-.04em }
-.transfer-balance { display:flex; justify-content:center; align-items:center; width:max-content; max-width:100%; gap:4px; margin:0 auto 20px; padding:3px 6px 3px 3px; background:#e7e9e5; color:#233125; border-radius:999px; font-size:.64rem }
-.transfer-balance .light-account-mark { width:20px; height:20px; font-size:.67rem }
-.transfer-bank,.transfer-year { display:flex; justify-content:space-between; align-items:center; gap:10px; width:100%; text-align:left; border:0; border-radius:17px; background:white; padding:8px 11px; min-height:50px; font-size:.77rem; color:#263028 }
-.transfer-bank-content { display:flex; align-items:center; gap:8px; font-size:.77rem; line-height:1.16 }
-.transfer-bank-content small { display:block; margin-top:3px; color:#657168; font-size:.63rem }
-.bank-mark { display:grid; place-items:center; width:33px; height:33px; flex:none; border-radius:50%; background:#238843; color:#fff; font-weight:700; font-size:.86rem }
-.bank-mark.boa { background:#fff; color:#ab193f; border:1px solid #e7e7ec }
-.transfer-year { margin-top:7px; justify-content:center; text-transform:uppercase; font-size:.62rem; font-weight:650; color:#123628 }
-.transfer-error { color:#9b292c; margin:7px 3px 0; font-size:.75rem }
-.transfer-error:empty { display:none }
-.transfer-actions { display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-top:auto; padding-top:22px }
-.transfer-actions button { text-transform:uppercase; font-size:.68rem }
-.transfer-summary { padding:8px; display:grid; gap:5px }
-.transfer-summary>div { display:flex; justify-content:space-between; align-items:center; gap:10px; background:#fff; border-radius:15px; padding:12px; font-size:.84rem }
-.transfer-summary dd { color:#07372b; font-weight:650; text-align:right }
-.transfer-picker.light-sheet { padding:14px 11px 12px; width:min(365px,calc(100% - 24px)); margin:auto auto max(10px,env(safe-area-inset-bottom)); border-radius:23px }
-.transfer-picker::before { content:""; display:block; height:3px; width:48px; margin:0 auto 19px; border-radius:9px; background:#dfe2df }
-.transfer-picker h2 { text-align:center; font-size:1.14rem; margin:0 0 19px }
-.bank-list,.transfer-year-list { display:grid; gap:6px }
-.bank-list .transfer-bank { background:#f1f1f4 }
-.bank-check { display:grid; place-items:center; border-radius:50%; width:17px; height:17px; flex:none; background:#e2e5e1; color:#5a695c; font-size:.62rem }
-.transfer-bank[aria-pressed=true] .bank-check { background:#0b5139; color:white }
-.transfer-year-list { margin-bottom:14px }
-.transfer-year-list button { background:#f2f3f0; color:#27372b; border:0; min-height:41px; font-size:.8rem; border-radius:90px }
-.transfer-year-list button[aria-pressed=true] { background:#07382e; color:white }
-.transfer-picker>.light-cta { width:100%; min-height:43px; text-transform:uppercase; font-size:.68rem }
-.transfer-completed.light-sheet { text-align:center; width:min(354px,calc(100% - 30px)); padding:26px 16px 20px }
-.transfer-success-icons { display:flex; justify-content:center; margin:0 auto 15px }
-.transfer-success-icons span { width:43px; height:43px; display:grid; place-items:center; border-radius:50%; font-size:1rem; font-weight:650; background:#a8f56d; color:#10372a }
-.transfer-success-icons span+span { margin-left:-4px; background:#07372b; color:white }
-.transfer-completed h2 { font-size:1.39rem }
-.transfer-completed p { font-size:.76rem; color:#69726a; line-height:1.48; margin:12px auto 18px; max-width:42ch }
-.transfer-completed .light-cta { font-size:.68rem; min-height:44px; text-transform:uppercase }
-.phone-light-preview .wallet-flow { width:min(374px,calc(100% - 16px)) }
-.wallet-flow.light-sheet { margin:0 auto; width:min(100%,430px); height:100dvh; max-height:none; border-radius:0 }
-.wallet-flow::backdrop { background:#f8f9f8; backdrop-filter:none }
-.phone-light-preview .wallet-flow { width:min(390px,100%) }
-.wallet-flow-step { min-height:calc(100dvh - 54px); padding-top:clamp(35px,10vh,85px) }
-.wallet-flow[data-kind="withdraw"] .transfer-layout { background:#f2f2f4; border-radius:24px; padding:21px 8px 8px }
-.wallet-flow[data-kind="withdraw"] .transfer-layout h1 { max-width:15ch; margin-bottom:21px }
-.wallet-flow[data-kind="withdraw"] .transfer-layout .transfer-amount-card { padding-top:12px }
-.transfer-amount-input input { width:min(9ch,74%) }
+.crypto-deposit-screen { max-width:490px; margin:auto; padding:10px 16px 36px }
+.crypto-deposit-screen h1 { font-size:1.85rem; margin:12px 0 17px }
+.crypto-deposit-screen h2 { font-size:1.19rem; margin:0 0 9px }
+.crypto-choices { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:6px; margin-bottom:14px }
+.crypto-choices :is(a,button) { display:grid; gap:2px; padding:9px 7px; text-align:left; border:0; border-radius:12px; background:#f1f1f4; color:inherit; font:inherit; text-decoration:none }
+.crypto-choices :is([aria-current="true"],[aria-pressed="true"]) { background:#d9f7c8; color:#07392b }
+.crypto-choices span { font-size:.72rem }
+.crypto-address-card,.crypto-submission,.crypto-history { margin-top:10px; padding:15px; border-radius:18px; background:#f1f1f4; display:grid; gap:7px }
+.crypto-address-card p,.crypto-history p { font-size:.79rem; color:#465549 }
+.crypto-address-card input,.crypto-submission input { min-width:0; width:100%; color:#17221a; border:1px solid #c9d3c9; background:#fff; font:inherit; padding:9px; border-radius:9px }
+.crypto-address-card input { font-size:.78rem; font-family:monospace }
+.crypto-address-card :is(label,summary),.crypto-submission label { font-size:.8rem; font-weight:600 }
+.crypto-address-card code { overflow-wrap:anywhere }
+.crypto-qr { width:min(100%,184px); margin:4px auto }
+.crypto-qr svg { display:block; width:100%; height:auto }
+.crypto-history ul { padding:0; margin:0; list-style:none; display:grid; gap:5px }
+.crypto-history li { background:white; border-radius:9px; padding:8px; font-size:.78rem; overflow-wrap:anywhere }
+.crypto-history li small { display:block; color:#4b5a4e; overflow-wrap:anywhere }

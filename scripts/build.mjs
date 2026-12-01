@@ -54,5 +54,5 @@ for (const path of Object.values(components).filter(path => /\.(js|css)$/.test(p
   await cp(file('src/' + path), file('dist/public/' + path));
 }
 await cp(file('src/investor-dashboard.css'), file('dist/public/investor-dashboard.css'));
-await Promise.all(['investor-navigation.css', 'investor-navigation.js', 'investor-dashboard.js', 'investor-light-dashboard.css', 'investor-light-dashboard.js', 'investor-transfers.js'].map(name =>
+await Promise.all(['investor-navigation.css', 'investor-navigation.js', 'investor-dashboard.js', 'investor-light-dashboard.css', 'investor-light-dashboard.js', 'investor-crypto.js'].map(name =>
   cp(file('src/' + name), file('dist/public/' + name))));

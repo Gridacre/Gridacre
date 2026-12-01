@@ -5,14 +5,14 @@ import { icon, investorOverlays } from './investor-navigation.mjs';
 
 const routeSlugs = {
   home: '', portfolio: '/portfolio', build: '/build', assets: '/assets', project: '/project',
-  wallet: '/wallet', dividends: '/dividends', historical: '/historical', calculator: '/calculator', dark: '/performance'
+  wallet: '/wallet', deposits: '/deposits', dividends: '/dividends', historical: '/historical', calculator: '/calculator', dark: '/performance'
 };
 
 export const lightInvestorRoutes = Object.fromEntries(Object.entries(routeSlugs).map(([name, slug]) => ['/dashboard' + slug, name]));
 
 const previewPaths = {
   home: '/dashboard-phone.html', portfolio: '/dashboard-portfolio.html', build: '/dashboard-build.html',
-  assets: '/dashboard-assets.html', project: '/dashboard-project.html', wallet: '/dashboard-wallet.html',
+  assets: '/dashboard-assets.html', project: '/dashboard-project.html', wallet: '/dashboard-wallet.html', deposits: '/dashboard-deposits.html',
   dividends: '/dashboard-dividends.html', historical: '/dashboard-historical.html', calculator: '/dashboard-calculator.html', dark: '/dashboard-dark.html'
 };
 
@@ -189,57 +189,11 @@ function projectPage(paths, key, preview) {
   </main>`;
 }
 
-const transferBanks = [['td','TD Personal Banking','2277'],['boa','Bank of America','4449']];
-const bankMark = id => `<span class="bank-mark ${id}" aria-hidden="true">${id === 'td' ? 'TD' : '◆'}</span>`;
 function cashAmount(cents) {
   const value = money(cents);
   return value === '—' ? value : `<span class="wallet-dollar">$</span>${value.slice(1,-3)}<span class="wallet-decimals">${value.slice(-3)}</span>`;
 }
-function transferDialogs(paths, balance, preview) {
-  const source = preview ? transferBanks[0] : null;
-  const year = new Date().getUTCFullYear();
-  return `<dialog class="wallet-flow light-sheet" id="wallet-flow" aria-labelledby="wallet-flow-title" data-wallet-transfer data-preview="${preview}" data-balance="${balance ?? ''}">
-    <div class="wallet-flow-bar">${logoBar(paths,true)}<button type="button" class="wallet-flow-close light-icon" aria-label="Close transfer" data-investor-close>${icon('close')}</button></div>
-    <div class="wallet-flow-step" data-transfer-step="amount">
-      <div class="transfer-layout"><h1 id="wallet-flow-title" data-transfer-title></h1>
-      <div class="transfer-amount-card">
-        <label class="transfer-amount-label" for="transfer-amount">Enter an amount</label>
-        <div class="transfer-amount-input"><span aria-hidden="true">$</span><input id="transfer-amount" type="text" inputmode="decimal" data-transfer-amount autocomplete="off" placeholder="0.00"></div>
-        <div class="transfer-balance" data-transfer-balance>${accountMark()} Balance: ${money(balance)}</div>
-        <button class="transfer-bank" type="button" data-choose-bank>
-          <span class="transfer-bank-content" data-bank-current>${source ? bankMark(source[0]) + '<span>' + source[1] + '<small>•••• ' + source[2] + '</small></span>' : 'Choose funding source'}</span><span aria-hidden="true">⌄</span>
-        </button>
-        <button class="transfer-year" type="button" data-choose-year hidden>Choose contribution year <span aria-hidden="true">+</span></button>
-        <p class="transfer-error" aria-live="polite" data-transfer-error></p>
-      </div>
-      </div><div class="transfer-actions"><button class="light-muted" type="button" data-investor-close>Back</button><button class="light-cta" type="button" data-transfer-review>Next</button></div>
-    </div>
-    <div class="wallet-flow-step" data-transfer-step="review" hidden>
-      <h2>Review transfer</h2>
-      <dl class="transfer-summary"><div><dt>Amount</dt><dd data-review-amount></dd></div><div><dt>Bank</dt><dd data-review-bank></dd></div><div data-review-year-row hidden><dt>Contribution year</dt><dd data-review-year></dd></div></dl>
-      <p class="transfer-error" aria-live="polite" data-review-error></p>
-      <div class="transfer-actions"><button class="light-muted" type="button" data-transfer-back>Back</button><button class="light-cta" type="button" data-transfer-confirm>Confirm</button></div>
-    </div>
-  </dialog>
-  <dialog class="light-sheet transfer-picker" id="transfer-bank-picker" aria-labelledby="transfer-bank-title">
-    <h2 id="transfer-bank-title">Choose a bank</h2>
-    ${preview ? `<div class="bank-list">${transferBanks.map(([id,label,last]) => `<button type="button" class="transfer-bank" data-bank-option="${id}" data-bank-name="${label}">
-      <span class="transfer-bank-content">${bankMark(id)}<span>${label}<small>•••• ${last}</small></span></span><span class="bank-check" aria-hidden="true">✓</span>
-    </button>`).join('')}</div>` : '<p>Link a bank account through your payment provider to continue.</p><button class="light-muted" type="button" data-investor-close>Back</button>'}
-  </dialog>
-  <dialog class="light-sheet transfer-picker" id="transfer-year-picker" aria-labelledby="transfer-year-title">
-    <h2 id="transfer-year-title">Choose contribution year</h2>
-    <div class="transfer-year-list">${[year,year-1].map(option => `<button type="button" data-year-option="${option}" aria-pressed="${option === year}">${option}</button>`).join('')}</div>
-    <button class="light-cta" type="button" data-year-confirm>Selected ✓</button>
-  </dialog>
-  ${preview ? `<dialog class="light-sheet transfer-completed" data-transfer-completed aria-labelledby="transfer-completed-title">
-    <div class="transfer-success-icons">${accountMark()}<span>✓</span></div>
-    <h2 id="transfer-completed-title">Transfer completed!</h2>
-    <p>Demo transfer of <strong data-completed-amount></strong> successfully initiated. The reference shows a processing time of 2–4 business days.</p>
-    <button class="light-cta" type="button" data-investor-close>Thanks, I’ll be waiting</button>
-  </dialog>` : ''}`;
-}
-function wallet(paths, balances, selected, preview) {
+function wallet(paths, balances, selected, preview, cryptoTotal) {
   const ira = selected === 'ira';
   const balance = balances.cash == null ? null : BigInt(balances.cash);
   return `${logoBar(paths, true)}<main class="light-wallet" id="main">
@@ -251,14 +205,13 @@ function wallet(paths, balances, selected, preview) {
         <div class="wallet-card-owner">${accountMark(id === 'ira')} <span>${preview ? 'Tyler Hurlburt' : id === 'ira' ? 'Traditional IRA' : 'Individual Account'}</span></div>
         <dl><dt>${label}</dt><dd>${cashAmount(value)}</dd></dl><span class="wallet-card-symbol" aria-hidden="true">⇄</span>
       </div>
-      <div class="light-wallet-actions">${id === 'cash'
-        ? `<button class="light-muted" type="button" data-start-transfer="withdraw">Withdraw funds ${icon('cash')}</button><a class="light-cta" href="${paths.build}">Invest balance <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="m5 16 5-5 3 3 6-7M14 7h5v5"/></svg></a>`
-        : '<button class="light-cta" type="button" data-start-transfer="deposit">Add Funds <span aria-hidden="true">+</span></button>'}</div>
-      <p class="light-footnote">${id === 'cash' ? 'Cash available for new investments or withdrawal' : 'Estimated cash available for new investment'}</p>
+      ${id === 'cash' ? `<div class="light-wallet-actions"><a class="light-cta" href="${paths.deposits}">Deposit crypto</a>
+      <a class="light-muted" href="${paths.build}">Invest balance</a></div>
+      ${cryptoTotal == null ? '' : `<p class="light-footnote">Approved crypto deposits: ${money(BigInt(cryptoTotal))}</p>`}`
+      : '<p class="light-footnote">Crypto deposits are available for the regular wallet.</p>'}
     </section>`).join('')}
   </main>
-  ${sheet('Choose an account','wallet-account-picker',`<div class="light-account-options"><button type="button" data-light-wallet="cash" aria-pressed="${!ira}">${accountMark()} <span>Gridacre Wallet</span></button><button type="button" data-light-wallet="ira" aria-pressed="${ira}">${accountMark(true)} <span>Gridacre Traditional IRA</span></button></div>`)}
-  ${transferDialogs(paths,balance,preview)}`;
+  ${sheet('Choose an account','wallet-account-picker',`<div class="light-account-options"><button type="button" data-light-wallet="cash" aria-pressed="${!ira}">${accountMark()} <span>Gridacre Wallet</span></button><button type="button" data-light-wallet="ira" aria-pressed="${ira}">${accountMark(true)} <span>Gridacre Traditional IRA</span></button></div>`)}`;
 }
 
 function dividends(paths, snapshot) {
@@ -312,7 +265,7 @@ function calculator(paths) {
   </main>`;
 }
 
-export function investorLightPage(snapshot, { screen = 'home', preview = false, phone = true, selected, asset } = {}) {
+export function investorLightPage(snapshot, { screen = 'home', preview = false, phone = true, selected, asset, depositBody = '', cryptoTotal = null } = {}) {
   const paths = dashboardPaths(preview, phone);
   const pages = {
     home: ['My Dashboard', () => home(paths,snapshot,preview)],
@@ -320,7 +273,8 @@ export function investorLightPage(snapshot, { screen = 'home', preview = false, 
     build: ['Gridacre Core', () => build(paths,preview)],
     assets: ['Portfolio Assets', () => assets(paths,preview)],
     project: ['Project Overview', () => projectPage(paths,asset,preview)],
-    wallet: ['Gridacre Wallet', () => wallet(paths,snapshot.cash_balances ?? {},selected,preview)],
+    wallet: ['Gridacre Wallet', () => wallet(paths,snapshot.cash_balances ?? {},selected,preview,cryptoTotal)],
+    deposits: ['Deposit crypto', () => logoBar(paths,true) + depositBody],
     dividends: ['Dividends', () => dividends(paths,snapshot)],
     historical: ['Historical Performance', () => historical(paths,snapshot,preview)],
     calculator: ['Returns Calculator', () => calculator(paths)]
@@ -331,7 +285,7 @@ export function investorLightPage(snapshot, { screen = 'home', preview = false, 
   <link rel="stylesheet" href="/investor-dashboard.css"><link rel="stylesheet" href="/investor-navigation.css"><link rel="stylesheet" href="/investor-light-dashboard.css">
   <script src="/investor-navigation.js" defer></script><script src="/investor-dashboard.js" defer></script><script type="module" src="/investor-light-dashboard.js"></script>
   ${screen === 'assets' ? '<script type="module" src="/globe.js"></script>' : ''}
-  ${screen === 'wallet' ? '<script src="/investor-transfers.js" defer></script>' : ''}</head>
+  ${screen === 'deposits' ? '<script src="/investor-crypto.js" defer></script>' : ''}</head>
   <body class="light-dashboard${preview && phone ? ' phone-light-preview' : ''}"><a class="skip" href="#main">Skip to content</a>
     <div class="light-page light-page-${screen}">${markup()}</div>
     ${investorOverlays({ preview, dashboard:paths.home, walletPage:paths.wallet, dashboardLinks:screenLinks(paths) })}

@@ -1,4 +1,6 @@
 import { createSessionClient, readCookie, cookieSecurity } from './session.mjs';
+import { cryptoDepositBody } from './investor-crypto-view.mjs';
+import { cryptoDestinations } from './crypto-destinations.mjs';
 import { investorLightPage, lightInvestorRoutes } from './investor-light-view.mjs';
 import { investorActivityCsv, investorDashboardPage, investorLoginPage } from './investor-dashboard-view.mjs';
 
@@ -55,7 +57,7 @@ async function authenticate(request, auth) {
   return { access: data.session.access_token, cookies: sessionCookies(data.session) };
 }
 
-export function createInvestorRoutes(url, key) {
+export function createInvestorRoutes(url, key, { cryptoEnabled = false } = {}) {
   async function snapshot(access) {
     const client = createSessionClient(url, key, access);
     const { data, error } = await client.rpc('gridacre_investor_snapshot');
@@ -105,7 +107,8 @@ export function createInvestorRoutes(url, key) {
       }
       return redirect(request, '/investor/login', forgetSession());
     }
-    if (!read) return reply(request, 'Method not allowed.', 405);
+    const depositRoute = path === '/dashboard/deposits';
+    if (!read && (!depositRoute || method !== 'POST')) return reply(request, 'Method not allowed.', 405);
     const session = await authenticate(request, auth);
     if (!session) return redirect(request, '/investor/login', hasInvestorCookie(request) ? forgetSession() : []);
     const data = await snapshot(session.access);
@@ -118,11 +121,52 @@ export function createInvestorRoutes(url, key) {
       }, session.cookies);
     }
     const params = new URL(request.url).searchParams;
-    const page = Number(params.get('page'));
     const screen = lightInvestorRoutes[path];
+    let cryptoTotal = null;
+    if (depositRoute || (screen === 'wallet' && cryptoEnabled)) {
+      const client = createSessionClient(url, key, session.access);
+      if (depositRoute) {
+        const selected = params.get('asset');
+        const destination = cryptoDestinations.find(item => item.id === selected);
+        let message = '';
+        let status = 200;
+        if (!read) {
+          if (!cryptoEnabled) return reply(request, 'Crypto deposits are disabled.', 503);
+          if (!request.headers.get('content-type')?.startsWith('application/x-www-form-urlencoded')) return reply(request, 'Use the deposit form.', 415);
+          const input = await request.text();
+          if (input.length > 400) return reply(request, 'Deposit request is too large.', 413);
+          const txid = new URLSearchParams(input).get('txid')?.trim().replace(/^0x/i, '').toLowerCase();
+          if (!destination || !txid || !/^[a-f0-9]{64}$/.test(txid)) {
+            message = 'Enter a valid transaction ID for the selected asset.';
+            status = 400;
+          } else {
+            const { error } = await client.rpc('gridacre_submit_crypto_deposit', { p_asset:destination.id, p_txid:txid });
+            if (!error) return redirect(request, '/dashboard/deposits?asset=' + destination.id + '&submitted=1', session.cookies);
+            if (error.code !== '22023') throw error;
+            message = 'You have too many pending deposits. Wait for review before submitting more.';
+            status = 400;
+          }
+        } else if (cryptoEnabled && params.has('submitted')) {
+          message = 'Check Deposit history for your submission.';
+        }
+        let rows = [];
+        if (cryptoEnabled) {
+          const { data, error } = await client.from('gridacre_crypto_deposits')
+            .select('id,asset,txid,status,credited_cents,created_at').order('created_at', { ascending:false }).limit(50);
+          if (error) throw error;
+          rows = data;
+        }
+        const depositBody = await cryptoDepositBody({ selected, enabled:cryptoEnabled, rows, message });
+        return reply(request, investorLightPage(data, { screen, depositBody }), status, undefined, {}, session.cookies);
+      }
+      const { data: total, error } = await client.rpc('gridacre_crypto_total');
+      if (error) throw error;
+      cryptoTotal = total;
+    }
+    const page = Number(params.get('page'));
     const html = screen === 'dark'
       ? investorDashboardPage(data, { page: Number.isSafeInteger(page) && page > 0 ? page : 1, lightLink: '/dashboard' })
-      : investorLightPage(data, { screen, selected: params.get('account'), asset: params.get('asset') });
+      : investorLightPage(data, { screen, selected: params.get('account'), asset: params.get('asset'), cryptoTotal });
     return reply(request, html, 200, undefined, {}, session.cookies);
   };
 }

@@ -1,10 +1,9 @@
 const panelNames = {
   wallet: ['Gridacre Wallet', 'Cash and IRA cash balances appear on your dashboard when account records are available.'],
   settings: ['Settings', 'Contact Gridacre to update the details or preferences on your investor account.'],
-  auto: ['Schedule Auto-Invest', 'A linked bank account and an investment provider are required to schedule recurring investments.'],
+  auto: ['Schedule Auto-Invest', 'An investment provider is required to schedule recurring investments.'],
   reinvest: ['Dividend Reinvestment', 'An eligible holding and an investment provider are required to enable dividend reinvestment.'],
   notifications: ['Notifications', 'Account notifications will appear here when an investor notification feed is connected.'],
-  transfers: ['Bank Transfers', 'Bank transfers require a connected payment provider.'],
   documents: ['Documents', 'Your account activity is available to download from the dashboard. Other investor documents require a connected document source.'],
   taxes: ['Tax Center', 'Tax documents will appear when a tax document source is connected.'],
   add: ['Add Funds', 'Funding requires a connected bank and investment provider.'],
@@ -51,7 +50,7 @@ export function investorOverlays({ preview = false, logo, dashboard = preview ? 
     if (name === 'notifications') return '<p>' + (preview ? 'No new notifications' : copy) + '</p>';
     if (name === 'auto') return '<p>Reach your financial goals over time with monthly recurring investments.</p>' +
       '<p class="investor-warning"><span aria-hidden="true">⚠</span><span>' +
-      (preview ? 'You must <strong>link a bank account</strong> before scheduling investments.' : copy) + '</span></p>';
+      copy + '</span></p>';
     if (name === 'reinvest') return '<p class="investor-info">' +
       (preview ? 'You must make an investment before enabling dividend reinvestment.' : copy) + '</p>';
     return '<p>' + copy + '</p>';
@@ -66,7 +65,7 @@ export function investorOverlays({ preview = false, logo, dashboard = preview ? 
 <nav class="investor-menu-scroll" aria-label="Investor links">
 <div class="investor-menu-group investor-menu-wallet">${walletPage ? `<a href="${walletPage}">Gridacre Wallet</a>` : button('wallet')}</div>
 <div class="investor-menu-group"><a href="${dashboard}" class="investor-home-link">My Dashboard</a>${button('settings')}${button('auto','Auto-Invest')}${preview ? '<a href="/mobile-reference-reinvestment.html">Reinvest Dividends</a>' : '<a href="/account/dividend-reinvestment">Reinvest Dividends</a>'}
-<a href="${site}/referral-program">Get $50</a>${button('notifications')}${walletPage ? `<a href="${walletPage}?transfer=withdraw">Bank Transfers</a>` : button('transfers')}${button('documents')}${button('taxes')}</div>
+<a href="${site}/referral-program">Get $50</a>${button('notifications')}<a href="${preview ? '/dashboard-deposits.html' : '/dashboard/deposits'}">Crypto Deposits</a>${button('documents')}${button('taxes')}</div>
 ${dashboardLinks.length ? `<div class="investor-menu-group">${dashboardLinks.map(([label, href]) => `<a href="${href}">${label}</a>`).join('')}</div>` : ''}
 <div class="investor-menu-group">${publicLinks.map(([label, href]) => `<a href="${site}${href}">${label}</a>`).join('')}</div>
 <div class="investor-menu-group">${button('contact')}${button('feedback')}</div>

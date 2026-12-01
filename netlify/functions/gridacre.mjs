@@ -86,7 +86,7 @@ export function createHandler(env = process.env) {
   const publishableKey = env.SUPABASE_PUBLISHABLE_KEY?.trim();
   const secretKey = env.SUPABASE_SECRET_KEY?.trim();
   const ownerEmail = env.GRIDACRE_EDITOR_EMAIL?.trim().toLowerCase();
-  const investorRoute = createInvestorRoutes(supabaseUrl, publishableKey);
+  const investorRoute = createInvestorRoutes(supabaseUrl, publishableKey, { cryptoEnabled: env.GRIDACRE_CRYPTO_DEPOSITS_ENABLED === 'true' });
   return async function handle(request) {
     if (!supabaseUrl || !publishableKey || !secretKey || !ownerEmail) {
       return json({ error: 'Gridacre needs its Supabase and editor environment variables. See the setup guide.' }, 503);

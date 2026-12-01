@@ -133,16 +133,15 @@ function dock() {
   </div></nav>`;
 }
 
-function walletSheet(balances) {
+function walletSheet(balances, preview) {
   return dialog('wallet-sheet','Gridacre Wallet',`<div class="wallet-tabs" role="group" aria-label="Wallet account">
     <button type="button" data-wallet-option="cash" aria-pressed="true">Gridacre Wallet</button>
     <button type="button" data-wallet-option="ira_cash" aria-pressed="false">IRA</button></div>
     ${[['Cash Balance','cash'],['IRA Cash Balance','ira_cash']].map(([label, key]) => `
     <div data-wallet-panel="${key}"${key === 'cash' ? '' : ' hidden'}>
       <section class="wallet-card ${key}"><p>Gridacre <span>Virtual card</span></p><dl>${datum(label, money(balances[key] == null ? null : BigInt(balances[key])))}</dl></section>
-      <div class="wallet-actions">${key === 'cash' ? '<button class="action" type="button" data-investor-panel="transfers">Withdraw funds</button>' : ''}
-      <button class="action primary" type="button" data-investor-panel="add">Add funds</button></div>
-      <p class="wallet-help">Cash available for investment or withdrawal</p>
+      ${key === 'cash' ? `<div class="wallet-actions"><a class="action primary" href="${preview ? '/dashboard-deposits.html' : '/dashboard/deposits'}">Deposit crypto</a></div>`
+      : '<p class="wallet-help">Crypto deposits are available for the regular wallet.</p>'}
     </div>`).join('')}`,'light-sheet');
 }
 
@@ -233,7 +232,7 @@ export function investorDashboardPage(snapshot, { preview = false, page = 1, lig
     </section>
     <section class="activity-card" id="activity"><header><h2>Account activity</h2><a class="app-icon" href="${exportUrl}" aria-label="Download account activity" download>${icon('download')}</a></header>
     ${activity ? `<ul class="activity-list">${activity}</ul>` : '<p>Recorded investments, sales and dividends will appear here.</p>'}${pager}</section></div>
-  </div>${dock()}${accountSheet}${irrSheet}${dividendSheet}${walletSheet(balances)}${model.holdings.map((holding, index) => holdingDetail(holding, 'holding-' + index)).join('')}`, { preview, signedIn: true, lightLink });
+  </div>${dock()}${accountSheet}${irrSheet}${dividendSheet}${walletSheet(balances, preview)}${model.holdings.map((holding, index) => holdingDetail(holding, 'holding-' + index)).join('')}`, { preview, signedIn: true, lightLink });
 }
 
 

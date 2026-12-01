@@ -9,7 +9,10 @@
     "build:netlify": "node scripts/build.mjs --netlify"
   },
   "dependencies": {
-    "@supabase/supabase-js": "2.120.0"
+    "@noble/hashes": "2.4.0",
+    "@scure/base": "2.4.0",
+    "@supabase/supabase-js": "2.120.0",
+    "qrcode": "1.5.4"
   },
   "engines": {
     "node": ">=22.13.0"
