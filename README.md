@@ -28,9 +28,11 @@ If you publish a distributable copy in a public GitHub template repository, you 
 
 ## Edit the site
 
-Choose a page under **Images and PDFs** to see its image slots, document links, and editable text. Replace an image by uploading to that slot or choosing a file from the library. Replace existing PDF links or add named downloads. Homepage retirement artwork has separate desktop, mobile, and transparent foreground slots. The Contact section has separate background and phone artwork slots. Keeping similar crops and transparency preserves their layout.
+Sign in at `/admin` and choose **Site editor**. The same navigation opens the investor directory and deposit queue on desktop and mobile.
 
-You can also change the logo, headlines, and the headings and figures in the comparison table. Select a page, choose **Preview changes**, then **Save changes** to publish your edits immediately. Replace the image file itself to change text that’s printed into artwork.
+Choose the page at the top. On a laptop, the draft preview sits beside the editing controls. Switch its viewport between **Desktop** and **Phone**. On a phone, open **Preview page** or tap a section to edit, then use **‹ Page** to return. Use **Refresh** to check current draft changes, and **Save changes** to publish.
+
+Choose **Text**, **Images**, or **PDFs** to edit the selected page. Use **Library** for reusable uploads, **Branding** for the logo and site navigation labels, and **Comparison** for the homepage table. Homepage retirement artwork has separate desktop, mobile, and transparent foreground slots. The Contact section has separate background and phone artwork slots. Replace the image file to change text that is printed into the artwork.
 
 Images can be PNG, JPEG, WebP, GIF, or AVIF up to 12 MiB, and PDFs can be up to 25 MiB. The logo field accepts PNG, JPEG or WebP up to 400 KB. Media linked from a page is intended for public viewing. Anyone with a finalized media URL can open it, so upload only files meant for the website. Content and uploaded media persist in your Supabase project when you redeploy the code.
 
@@ -65,6 +67,20 @@ The white dashboard opens at `/dashboard`. Its **More information** menu opens P
 
 For a fictional sample dashboard, run `node scripts/dashboard-preview.mjs` and serve `dist/dashboard-preview` locally. The sample does not seed your Supabase project.
 
+### Enable passwordless sign-in and signup
+
+1. In the project's Supabase **SQL Editor**, run `supabase/investor-sessions.sql` once after `supabase/investor-dashboard.sql`. This adds per-device sessions for the existing investor accounts.
+2. In Supabase **Authentication → Sign In / Providers**, enable the Email provider and **Confirm email**. Allow new users to sign up if you want public registration. Set the email OTP expiry to **900 seconds**. In **URL Configuration**, use your full Netlify production URL, such as `https://your-site.netlify.app`, as the **Site URL**. Add the same origin followed by `/investor/confirm**` under **Redirect URLs**. This allows the verification page's per-link query string.
+3. In **Authentication → Email → Templates**, paste [supabase/investor-magic-link.html](supabase/investor-magic-link.html) into both **Confirm signup** and **Magic link**. Keep both template variables. Use a configured SMTP provider and verified sender for public email delivery. A Netlify hostname is valid as the website URL.
+4. In Netlify **Project configuration → Environment variables**, set `GRIDACRE_PASSWORDLESS_ENABLED=true` and `GRIDACRE_SITE_URL=https://your-site.netlify.app` using your actual production origin. Set `GRIDACRE_SELF_SIGNUP_ENABLED=true` if new investors should be able to register. Scope the variables to Production and Functions if offered. Upload the updated files to your GitHub repository and commit them together to deploy.
+5. On the live site, test **Create Account** using a new inbox outside your Supabase team. Open the email link, continue, and verify the investor dashboard and the CRM entry. Sign out, sign back in through the emailed link, and test **Settings → Manage signed-in devices** from two browsers.
+
+Links expire after 15 minutes and can be used once. The confirmation screen defaults to keeping the device signed in for up to seven days of inactivity. Clearing the checkbox gives a 30-minute session. Investors can revoke their other device sessions. Investors signed in before passwordless is enabled need a fresh link after the rollout. Admin sign-in continues to use the editor's email and password, with a shorter refresh cookie.
+
+### Legacy password signup
+
+Deployments keeping `GRIDACRE_PASSWORDLESS_ENABLED=false` can still enable password-and-code signup with `GRIDACRE_SELF_SIGNUP_ENABLED=true`. In that mode use [supabase/confirm-signup.html](supabase/confirm-signup.html) as the **Confirm signup** template and keep **Confirm email** and SMTP enabled.
+
 ### Adjusted principal, cash, and account controls
 
 Re-run `supabase/investor-dashboard.sql` to enable the market value chart on an existing installation. It reads recorded share prices and activity for the last year and uses the most recent applicable share price for each day. Import dated adjusted principal into `gridacre_position_principal` using the investor UUID and portfolio ID. Import reported cash balances into `gridacre_cash_balances` with account type `cash` or `ira_cash`. Enter both figures in positive US cents, or zero for a confirmed zero balance. The dashboard uses the latest available record and shows a dash for missing records.
@@ -91,15 +107,10 @@ The wallet preview uses fictional balances. The bank transfer screens in the rec
 1. In your own Supabase SQL Editor, run `supabase/crypto-deposits.sql` after `supabase/investor-dashboard.sql`. If you are updating an existing deployment, run the updated crypto SQL again immediately before deploying the code update. It preserves existing claims and adds a reported amount column.
 2. Open `netlify/lib/crypto-destinations.mjs` in GitHub and independently compare each full receiving address with the Receive screen in your wallet. The module rejects incorrect checksums. The address list is separate from the content editor. Keep private keys and recovery phrases entirely outside this project.
 3. Once you have verified the addresses and have a way to verify investor ownership of payments, set `GRIDACRE_CRYPTO_DEPOSITS_ENABLED=true` in Netlify’s production Functions environment and redeploy. The default is disabled. Sign in at `/dashboard/deposits` and verify the displayed address, clipboard value, and decoded QR on the live deployment for every network. For continuous monitoring, run those comparisons from a separate system using your independently verified address list.
-4. The investor submits the amount received in BTC, USDT, or USDC, along with the transaction ID. The reported amount is visible in Deposit history and for review in Supabase. Use the verified on-chain amount to calculate any USD credit. In Supabase, use **Table Editor → gridacre_crypto_deposits** to find pending claims. Verify the chain, destination, exact asset or token contract, amount, and required confirmations. Also verify the investor actually sent the payment. With shared receiving addresses, a transaction ID can be copied by anyone. Approve only when you have independent ownership evidence, such as a wallet signature from a previously verified sending address.
-5. In the SQL Editor, approve the specific verified row with the following query. Replace the example ID, USD cents, and note with the verified values. A null credit amount marks the claim rejected instead. Each transaction can be credited only once. Review notes stay private.
+4. The investor submits the amount received in BTC, USDT, or USDC with the transaction ID.
+5. Sign in at `/admin` using the configured editor account. Choose **Investor operations → Deposits → Pending** and open the claim. Verify the network, destination, token, amount, confirmations, and investor ownership. With shared receiving addresses, a transaction ID can be copied by anyone. Approve only with independent ownership evidence, such as a wallet signature from a verified sending address.
+6. Enter the verified USD credit (for example, `125.00` for $125) and a note documenting the verification. Select **Approve deposit**. To reject, leave the credit blank, record the reason, and select **Reject deposit**. Each deposit can only be reviewed once, and the same transaction can only be credited once per network.
 
-```sql
-select public.gridacre_review_crypto_deposit(
-  '00000000-0000-0000-0000-000000000000'::uuid,
-  12500,
-  'Verified the transfer and linked the sending wallet to the investor.'
-);
-```
+In Supabase SQL Editor, run `supabase/admin-investors.sql` once after the investor and deposit SQL files. In Gridacre, choose **Investors** and search by name, email, or User UID. Open an account to see its overview, deposits, or portfolio activity. To enroll an existing confirmed account, search for its full email or User UID and open **Overview → Enroll investor**.
 
 Approved amounts appear in **Deposit history** and separately as **Approved crypto deposits** on the regular wallet. Deposit approval does not spend funds or place an investment. IRA funding and withdrawals are outside this flow. The private preview contains no receiving addresses or live submission endpoints.

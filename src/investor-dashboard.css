@@ -189,3 +189,6 @@ button { font-family:inherit; cursor:pointer }
 .wallet-help { text-align:center; margin-bottom:0 }
 .dashboard-view-links { display:flex; justify-content:center; gap:12px }
 .dashboard-view-links .more-info { margin-inline:0; text-decoration:none }
+
+.login .login-remember { display:flex; align-items:center; gap:8px }
+.login .login-remember input { width:auto }

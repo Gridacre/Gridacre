@@ -2,7 +2,7 @@ import { createClient } from '@supabase/supabase-js';
 
 const accessName = '__Host-gridacre-access';
 const refreshName = '__Host-gridacre-refresh';
-const sessionDays = 7 * 86400;
+const editorSessionSeconds = 8 * 3600;
 export const cookieSecurity = '; Path=/; HttpOnly; Secure; SameSite=Lax';
 
 export function readCookie(request, name) {
@@ -20,7 +20,7 @@ export function createSessionClient(url, key, access) {
 export function sessionCookies(session) {
   return [
     accessName + '=' + session.access_token + '; Max-Age=' + session.expires_in + cookieSecurity,
-    refreshName + '=' + session.refresh_token + '; Max-Age=' + sessionDays + cookieSecurity
+    refreshName + '=' + session.refresh_token + '; Max-Age=' + editorSessionSeconds + cookieSecurity
   ];
 }
 

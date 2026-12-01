@@ -1,3 +1,4 @@
+import { renderAdminNavigation } from './admin-shell.js';
 import { groups, defaults } from './content.js';
 import { home, portfolio, editor, referenceTemplate, referenceStylesheet, referenceScript, globeScript, builderScript, publicChartsScript, externalReferenceAssets, transitionScript, stylesheet, portfolioStylesheet, homepageScript, portfolioScript, editorScript, themeStylesheet, themeEditorScript, assets } from './compiled.js';
 
@@ -77,13 +78,17 @@ async function buildPage(path, content, theme, { signedIn, preview } = {}) {
   return null;
 }
 
-function addInvestorLinks(html, signedIn, navigation) {
+function addInvestorLinks(html, signedIn, navigation, signup) {
   const linked = html.replace(investorLoginMarkup,
     (_, classes, label) => '<a class="' + classes + '" href="/dashboard">' + (signedIn ? 'My Dashboard' : label) + '</a>')
     .replace(/<!-- INVESTOR CTA -->(.*?)<!-- \/INVESTOR CTA -->/g,
       (_, original) => signedIn ? '<a class="cta green" href="/dashboard">My Dashboard <i>→</i></a>' : original);
-  if (!signedIn || !navigation) return linked;
-  return linked.replace('<header class="topbar"', '<header data-investor-header class="topbar"')
+  const accountLinks = signedIn || signup ? linked.replace(
+    /href="\/get-started" data-investor-account>[^<]*<\/a>/g,
+    signedIn ? 'href="/dashboard">My Dashboard</a>' : 'href="/investor/signup">Create Account</a>'
+  ) : linked;
+  if (!signedIn || !navigation) return accountLinks;
+  return accountLinks.replace('<header class="topbar"', '<header data-investor-header class="topbar"')
     .replace('<!-- INVESTOR CONTROLS -->', () => navigation.controls)
     .replace('<!-- INVESTOR OVERLAYS -->', () => navigation.overlays + (navigation.chat || ''))
     .replace('</head>', '<link rel="stylesheet" href="/investor-navigation.css"><script src="/investor-navigation.js" defer></script></head>');
@@ -176,7 +181,7 @@ export default {
       }
       if (request.method !== 'GET' && request.method !== 'HEAD') return json({ error: 'Method not allowed.' }, 405);
       if (retiredPages.has(path)) {
-        const destination = investorEntryPaths.has(path) ? (env.investorPortal ? '/dashboard' : '/investments') : '/';
+        const destination = investorEntryPaths.has(path) ? (env.investorPortal ? (env.investorSignup && !env.investorSignedIn ? '/investor/signup' : '/dashboard') : '/investments') : '/';
         return new Response(null, { status: 302, headers: { location: destination, 'cache-control': 'no-store' } });
       }
       const file = filePattern.exec(path);
@@ -185,7 +190,8 @@ export default {
         const [source, mime] = sources[path];
         const body = path === '/admin' && env.directUploads
           ? source.replace('<!-- HOST SETTINGS -->', '<meta name="gridacre-upload" content="direct">')
-            .replace('<!-- EDITOR SESSION -->', '<form action="/admin/logout" method="post"><button class="text-link">Sign out</button></form>')
+            .replace('<body class="editor theme-editor">', '<body class="editor theme-editor crm-shell crm-site-editor">' + renderAdminNavigation('editor'))
+            .replace('<!-- EDITOR SESSION -->', '<form class="crm-mobile-signout" action="/admin/logout" method="post"><button class="text-link">Sign out</button></form>')
           : source;
         const extra = path === '/admin'
           ? { 'content-security-policy': secured['content-security-policy'].replace("style-src 'self'", "style-src 'self' 'unsafe-inline'") }
@@ -206,7 +212,7 @@ export default {
           }
           const headers = { 'cache-control': 'no-store' };
           if (page.usesInlineStyles) headers['content-security-policy'] = secured['content-security-policy'].replace("style-src 'self'", "style-src 'self' 'unsafe-inline'");
-          const html = env.investorPortal ? addInvestorLinks(page.html, env.investorSignedIn, env.investorNavigation) : page.html.replace(investorLoginMarkup, '');
+          const html = env.investorPortal ? addInvestorLinks(page.html, env.investorSignedIn, env.investorNavigation, env.investorSignup) : page.html.replace(investorLoginMarkup, '');
           return respond(request.method === 'HEAD' ? null : html, 'text/html; charset=utf-8', 200, headers);
         }
       }

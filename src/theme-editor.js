@@ -1,6 +1,7 @@
 const mediaSection = document.querySelector('#theme-media');
 const mediaPage = document.querySelector('#theme-page');
 const mediaSlots = document.querySelector('#theme-slots');
+const pdfSlots = document.querySelector('#theme-pdf-slots');
 const mediaDocuments = document.querySelector('#theme-documents');
 const pageCopy = document.querySelector('#theme-page-copy');
 const uploadLibrary = document.querySelector('#theme-upload');
@@ -47,18 +48,12 @@ function button(text, action, css = 'text-link') {
   return result;
 }
 
-export async function mountThemeEditor(initial, previewPage, notify, setUploading) {
+export async function mountThemeEditor(initial, notify, setUploading) {
   const draft = structuredClone(initial);
   const items = new Map();
   let pending = 0;
   let version = 0;
   let currentSlots = [];
-  const mediaStatus = document.querySelector('#theme-media-status');
-
-  function tell(message) {
-    mediaStatus.textContent = message;
-    notify(message);
-  }
 
   function pageSettings() {
     const path = mediaPage.value;
@@ -86,16 +81,16 @@ export async function mountThemeEditor(initial, previewPage, notify, setUploadin
     const type = MIME[file.name.split('.').at(-1)?.toLowerCase()] || file.type;
     const isPdf = type === MIME.pdf;
     if (!Object.values(MIME).includes(type) || (kind && (isPdf ? 'pdf' : 'image') !== kind)) {
-      tell('Choose a compatible image or PDF file.');
+      notify('Choose a compatible image or PDF file.');
       return;
     }
     if (file.size > (isPdf ? 25 : 12) * 1024 * 1024) {
-      tell(isPdf ? 'Choose a PDF up to 25 MB.' : 'Choose an image up to 12 MB.');
+      notify(isPdf ? 'Choose a PDF up to 25 MB.' : 'Choose an image up to 12 MB.');
       return;
     }
     pending++;
     setUploading(true);
-    tell('Uploading ' + file.name + '…');
+    notify('Uploading ' + file.name + '…');
     try {
       const item = document.querySelector('meta[name="gridacre-upload"]')
         ? await uploadDirect(file, type)
@@ -106,9 +101,9 @@ export async function mountThemeEditor(initial, previewPage, notify, setUploadin
       onSuccess?.(item);
       renderPageMedia();
       renderLibrary();
-      tell(onSuccess ? 'File uploaded. Save changes to apply it.' : 'File added to the media library.');
+      notify(onSuccess ? 'File uploaded. Save changes to apply it.' : 'File added to the media library.');
     } catch (error) {
-      tell(error.message);
+      notify(error.message);
     } finally {
       pending--;
       if (!pending) setUploading(false);
@@ -157,7 +152,7 @@ export async function mountThemeEditor(initial, previewPage, notify, setUploadin
 
   function addDocument(item, page) {
     if (page.documents.length >= 60) {
-      tell('This page already has 60 additional documents.');
+      notify('This page already has 60 additional documents.');
       return;
     }
     page.documents.push({ title: item.name.replace(/\.pdf$/i, '').slice(0, 140) || 'Document', url: item.url });
@@ -176,8 +171,9 @@ export async function mountThemeEditor(initial, previewPage, notify, setUploadin
         label.hidden = !(field.value + ' ' + field.defaultValue).toLocaleLowerCase().includes(term);
       }
     });
+    const textKinds = { p: 'Paragraph', a: 'Link', button: 'Button', li: 'List item', dt: 'Label', dd: 'Value' };
     for (const slot of groups.text) {
-      const label = make('label', slot.label.toUpperCase() + ' · ' + slot.value.slice(0, 42));
+      const label = make('label', (/^h[1-6]$/.test(slot.label) ? 'Heading' : textKinds[slot.label] || 'Text') + ' · ' + slot.value.slice(0, 50));
       const field = make(slot.value.length > 85 ? 'textarea' : 'input', '', { maxlength: '3500' });
       field.defaultValue = slot.value;
       field.value = page.copy[slot.key] ?? slot.value;
@@ -188,12 +184,13 @@ export async function mountThemeEditor(initial, previewPage, notify, setUploadin
       label.append(field);
       fields.append(label);
     }
-    pageCopy.replaceChildren(make('summary', 'Text on this page'), search, fields);
+    pageCopy.replaceChildren(...(groups.text.length ? [search, fields] : [make('p', 'This page has no editable text blocks.')]));
     mediaSlots.replaceChildren();
+    pdfSlots.replaceChildren();
     for (const kind of ['image', 'pdf']) {
       if (!groups[kind].length) continue;
       const section = make('div', '', { class: 'theme-slots-group' });
-      section.append(make('h3', kind === 'image' ? 'Images on this page' : 'Existing document links'));
+      if (kind === 'pdf') section.append(make('h4', 'Existing document links'));
       for (const slot of groups[kind]) {
         const current = page.media[slot.key];
         const card = make('article', '', { class: 'theme-slot' });
@@ -210,7 +207,7 @@ export async function mountThemeEditor(initial, previewPage, notify, setUploadin
           if (!replace.value) return;
           page.media[slot.key] = replace.value;
           renderPageMedia();
-          tell('Replacement selected. Save changes to apply it.');
+          notify('Replacement selected. Save changes to apply it.');
         });
         const uploadField = make('input', '', { type: 'file', accept: formats[kind], 'aria-label': 'Upload replacement for ' + slot.label });
         uploadField.addEventListener('change', () => upload(uploadField.files[0], kind, item => {
@@ -220,16 +217,16 @@ export async function mountThemeEditor(initial, previewPage, notify, setUploadin
         if (current) description.append(button('Restore original', () => {
           delete page.media[slot.key];
           renderPageMedia();
-          tell('Original restored in this draft.');
+          notify('Original restored in this draft.');
         }));
         card.append(description);
         section.append(card);
       }
-      mediaSlots.append(section);
+      (kind === 'image' ? mediaSlots : pdfSlots).append(section);
     }
-    if (!currentSlots.length) mediaSlots.append(make('p', 'This page has no replaceable images or document links.'));
+    if (!groups.image.length) mediaSlots.append(make('p', 'This page has no replaceable images.'));
 
-    mediaDocuments.replaceChildren(make('h3', 'Additional PDFs'));
+    mediaDocuments.replaceChildren(make('h4', 'Additional PDFs'));
     for (const doc of page.documents) {
       const line = make('div', '', { class: 'theme-document-row' });
       const title = make('input', '', { maxlength: '140', 'aria-label': 'Document title' });
@@ -259,14 +256,17 @@ export async function mountThemeEditor(initial, previewPage, notify, setUploadin
     currentSlots = [];
     mediaSlots.replaceChildren(make('p', 'Loading page assets…'));
     mediaDocuments.replaceChildren();
-    pageCopy.replaceChildren(make('summary', 'Text on this page'));
+    pageCopy.replaceChildren(make('p', 'Loading page text…'));
+    pdfSlots.replaceChildren(make('p', 'Loading documents…'));
     try {
       const slots = await api('/api/theme/slots?page=' + encodeURIComponent(path));
       if (request !== version) return;
       currentSlots = slots;
       renderPageMedia();
     } catch (error) {
-      if (request === version) mediaSlots.replaceChildren(make('p', error.message));
+      if (request === version) {
+        for (const region of [mediaSlots, pageCopy, pdfSlots]) region.replaceChildren(make('p', error.message));
+      }
     }
   }
 
@@ -280,8 +280,7 @@ export async function mountThemeEditor(initial, previewPage, notify, setUploadin
   function updatePages(pages) {
     const options = pages.sort((a, b) => a.value === '/' ? -1 : b.value === '/' ? 1 : a.label.localeCompare(b.label));
     mediaPage.replaceChildren(...options.map(option => new Option(option.label, option.value)));
-    previewPage.replaceChildren(...options.map(option => new Option(option.label, option.value)));
-    mediaPage.addEventListener('change', () => { previewPage.value = mediaPage.value; void loadSlots(); });
+    mediaPage.addEventListener('change', () => void loadSlots());
   }
 
   async function loadLibrary() {
@@ -303,7 +302,7 @@ export async function mountThemeEditor(initial, previewPage, notify, setUploadin
     await loadSlots();
     await loadLibrary();
   } catch (error) {
-    tell(error.message);
+    notify(error.message);
   }
   return { snapshot: () => draft };
 }

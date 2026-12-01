@@ -1,12 +1,13 @@
+import { createInvestorMagic, magicConfirmPath, manageSessionsPath, sessionsPage } from './investor-magic.mjs';
 import { createSessionClient, readCookie, cookieSecurity } from './session.mjs';
 import { cryptoDepositBody } from './investor-crypto-view.mjs';
 import { cryptoDestinations, depositAmountPattern } from './crypto-destinations.mjs';
 import { investorLightPage, lightInvestorRoutes } from './investor-light-view.mjs';
-import { investorActivityCsv, investorDashboardPage, investorLoginPage } from './investor-dashboard-view.mjs';
+import { investorActivityCsv, investorDashboardPage, investorLoginPage, investorSignupPage, investorVerifyPage } from './investor-dashboard-view.mjs';
 
 const accessName = '__Host-gridacre-investor-access';
 const refreshName = '__Host-gridacre-investor-refresh';
-const routes = new Set([...Object.keys(lightInvestorRoutes), '/dashboard/activity.csv', '/investor/login', '/investor/logout']);
+const routes = new Set([...Object.keys(lightInvestorRoutes), '/dashboard/activity.csv', '/investor/login', '/investor/logout', '/investor/signup', '/investor/verify-email', magicConfirmPath, manageSessionsPath]);
 const privateHeaders = {
   'cache-control': 'private, no-store',
   'x-content-type-options': 'nosniff',
@@ -15,10 +16,11 @@ const privateHeaders = {
   'content-security-policy': "default-src 'none'; style-src 'self'; font-src 'self'; script-src 'self'; img-src 'self'; connect-src 'self'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'"
 };
 
-function sessionCookies(session) {
+function sessionCookies(session, remembered = true) {
+  const limit = remembered ? 604800 : 1800;
   return [
-    accessName + '=' + session.access_token + '; Max-Age=' + session.expires_in + cookieSecurity,
-    refreshName + '=' + session.refresh_token + '; Max-Age=604800' + cookieSecurity
+    accessName + '=' + session.access_token + '; Max-Age=' + Math.min(session.expires_in, limit) + cookieSecurity,
+    refreshName + '=' + session.refresh_token + '; Max-Age=' + limit + cookieSecurity
   ];
 }
 
@@ -44,20 +46,43 @@ export function hasInvestorCookie(request) {
   return Boolean(readCookie(request, accessName) || readCookie(request, refreshName));
 }
 
-async function authenticate(request, auth) {
+async function authenticate(request, auth, magic) {
   const access = readCookie(request, accessName);
   if (access) {
     const { data } = await auth.getUser(access);
-    if (data.user?.email_confirmed_at) return { access, cookies: [] };
+    if (data.user?.email_confirmed_at) {
+      const browser = magic ? await magic.touch(access, data.user) : null;
+      return magic && !browser ? null : { access, browser, cookies: [] };
+    }
   }
   const refresh = readCookie(request, refreshName);
   if (!refresh) return null;
   const { data } = await auth.refreshSession({ refresh_token: refresh });
   if (!data.session || !data.user?.email_confirmed_at) return null;
-  return { access: data.session.access_token, cookies: sessionCookies(data.session) };
+  const checked = data.session.access_token;
+  const browser = magic ? await magic.touch(checked, data.user) : null;
+  return magic && !browser ? null : { access: checked, browser, cookies: sessionCookies(data.session, browser?.remembered) };
 }
 
-export function createInvestorRoutes(url, key, { cryptoEnabled = false } = {}) {
+const sentMessage = 'If you can register with this email, a code is on its way. Check your inbox and spam folder.';
+const retryDelay = 'Please wait at least a minute before requesting another code.';
+const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+const existingEmail = new Set(['email_exists', 'user_already_exists', 'email_address_not_authorized']);
+function validEmail(email) {
+  return email.length <= 254 && emailPattern.test(email);
+}
+
+export function createInvestorRoutes(url, key, { cryptoEnabled = false, signupEnabled = false, passwordless = false, siteUrl, secretKey, ownerEmail } = {}) {
+  function isSelfSignup(user) {
+    return Boolean(user?.email && user.email.toLowerCase() !== ownerEmail && user.app_metadata?.gridacre_signup === true);
+  }
+
+  async function enrollSignup(user) {
+    const service = createSessionClient(url, secretKey);
+    const { error } = await service.from('gridacre_investors').upsert({ user_id: user.id }, { onConflict: 'user_id', ignoreDuplicates: true });
+    if (error) throw error;
+  }
+
   async function snapshot(access) {
     const client = createSessionClient(url, key, access);
     const { data, error } = await client.rpc('gridacre_investor_snapshot');
@@ -65,16 +90,113 @@ export function createInvestorRoutes(url, key, { cryptoEnabled = false } = {}) {
     return data;
   }
 
+  const magic = passwordless ? createInvestorMagic({
+    url, key, secretKey, ownerEmail, siteUrl, signupEnabled, snapshot, enrollSignup
+  }) : null;
+
   return async function handleInvestor(request, path) {
     const method = request.method;
     const read = method === 'GET' || method === 'HEAD';
     if (!read && request.headers.get('origin') !== new URL(request.url).origin) {
       return reply(request, 'Open the investor site to continue.', 403, 'text/plain; charset=utf-8');
     }
+    if (magic && ['/investor/signup', '/investor/login', magicConfirmPath].includes(path)) {
+      const outcome = await magic.handle(request, path);
+      if (outcome.location) return redirect(request, outcome.location, outcome.session
+        ? sessionCookies(outcome.session, outcome.remembered) : []);
+      return reply(request, outcome.html, outcome.status || 200, undefined, { 'referrer-policy': 'no-referrer' });
+    }
+    if (path === magicConfirmPath || (magic && path === '/investor/verify-email')) return redirect(request, '/investor/login');
     const { auth } = createSessionClient(url, key);
 
+    if (path === '/investor/signup' || path === '/investor/verify-email') {
+      const signup = path === '/investor/signup';
+      if (!signupEnabled) return read
+        ? reply(request, null, 302, undefined, { location: signup ? '/dashboard' : '/investor/login' })
+        : reply(request, 'Account registration is unavailable.', 403);
+      if (read) return reply(request, signup ? investorSignupPage() : investorVerifyPage(), 200);
+      if (method !== 'POST') return reply(request, 'Method not allowed.', 405);
+      if (!request.headers.get('content-type')?.startsWith('application/x-www-form-urlencoded')) {
+        return reply(request, 'Use the account form.', 415);
+      }
+      const body = await request.text();
+      if (body.length > 5000) return reply(request, 'Account request is too large.', 413);
+      const form = new URLSearchParams(body);
+      const email = form.get('email')?.trim().toLowerCase() || '';
+      const name = form.get('name')?.trim() || '';
+      const pageError = (error, status = 400) => reply(request, signup
+        ? investorSignupPage({ error, email, name })
+        : investorVerifyPage({ error, email }), status);
+      if (!validEmail(email)) return pageError('Enter a valid email address.');
+      const sent = () => reply(request, investorVerifyPage({ email, message: sentMessage }), 200);
+
+      if (signup) {
+        const password = form.get('password') || '';
+        if (!name || name.length > 120 || password.length < 12 || Buffer.byteLength(password) > 72) {
+          return pageError('Enter your full name and a password of at least 12 characters and at most 72 bytes.');
+        }
+        if (email === ownerEmail) return sent();
+        const { data, error } = await auth.signUp({ email, password, options: { data: { full_name: name } } });
+        if (error) {
+          if (existingEmail.has(error.code)) return sent();
+          if (error.status === 429) return pageError(retryDelay, 429);
+          if (error.code === 'weak_password') return pageError('Choose a stronger password and try again.');
+          console.error('Gridacre signup failed:', error.code || error.status || error.name);
+          return pageError('We could not start registration right now. Try again shortly.', 503);
+        }
+        if (data.session) {
+          await auth.signOut({ scope: 'local' });
+          console.error('Gridacre signup requires Supabase email confirmation.');
+          return pageError('Email verification is unavailable right now. Please contact Gridacre.', 503);
+        }
+        // Supabase returns an obfuscated user without identities for an existing confirmed address.
+        // Mark only accounts that were created with confirmation pending.
+        if (data.user?.identities?.length && !data.user.email_confirmed_at) {
+          const service = createSessionClient(url, secretKey);
+          const { error: markError } = await service.auth.admin.updateUserById(data.user.id, { app_metadata: { gridacre_signup: true } });
+          if (markError) {
+            console.error('Gridacre signup setup failed:', markError.code || markError.status || markError.name);
+            return pageError('We could not finish setting up your account. Try signing up again shortly.', 503);
+          }
+        }
+        return sent();
+      }
+
+      const action = form.get('action');
+      if (action === 'resend') {
+        if (email === ownerEmail) return sent();
+        const { error } = await auth.resend({ type: 'signup', email });
+        if (error?.status === 429) return pageError(retryDelay, 429);
+        if (error?.status >= 500) {
+          console.error('Gridacre resend failed:', error.code || error.status || error.name);
+          return pageError('The email service is unavailable right now. Try again shortly.', 503);
+        }
+        return sent();
+      }
+      const code = form.get('code')?.trim() || '';
+      if (action !== 'verify' || !/^[0-9]{6,10}$/.test(code)) return pageError('Enter the numeric code from your email.');
+      if (email === ownerEmail) return pageError('This code could not be verified. Request a new code or try signing in.');
+      const { data, error } = await auth.verifyOtp({ type: 'signup', email, token: code });
+      if (error?.status === 429) return pageError('Too many attempts. Wait a minute and try again.', 429);
+      if (error?.status >= 500) {
+        console.error('Gridacre email verification failed:', error.code || error.status || error.name);
+        return pageError('Email verification is temporarily unavailable. Try again shortly.', 503);
+      }
+      if (!data.session || !data.user?.email_confirmed_at || !isSelfSignup(data.user)) {
+        if (data.session) await auth.signOut({ scope: 'local' });
+        return pageError('This code could not be verified. Request a new code or try signing in.');
+      }
+      try {
+        await enrollSignup(data.user);
+      } catch (enrollmentError) {
+        console.error('Gridacre investor enrollment failed:', enrollmentError.code || enrollmentError.status || enrollmentError.name);
+        return pageError('Your email is verified. Sign in to finish setting up your dashboard.', 503);
+      }
+      return redirect(request, '/dashboard', sessionCookies(data.session));
+    }
+
     if (path === '/investor/login') {
-      if (read) return reply(request, investorLoginPage(), 200);
+      if (read) return reply(request, investorLoginPage({ signup: signupEnabled }), 200);
       if (method !== 'POST') return reply(request, 'Method not allowed.', 405);
       if (!request.headers.get('content-type')?.startsWith('application/x-www-form-urlencoded')) {
         return reply(request, 'Use the investor sign-in form.', 415);
@@ -84,15 +206,25 @@ export function createInvestorRoutes(url, key, { cryptoEnabled = false } = {}) {
       const form = new URLSearchParams(body);
       const email = form.get('email')?.trim().toLowerCase();
       const password = form.get('password');
-      const failure = () => reply(request, investorLoginPage({ error: 'Check your email and password and try again.' }), 401);
+      const failure = () => reply(request, investorLoginPage({ error: 'Check your email and password and try again.', signup: signupEnabled }), 401);
       if (!email || email.length > 254 || !password || password.length > 512) return failure();
       const { data } = await auth.signInWithPassword({ email, password });
       if (!data.session || !data.user?.email_confirmed_at) return failure();
       // Account access is decided by the database, independently of the editor login.
-      if (!await snapshot(data.session.access_token)) {
+      const profile = await snapshot(data.session.access_token);
+      if (!profile && isSelfSignup(data.user)) {
+        try {
+          await enrollSignup(data.user);
+        } catch (error) {
+          console.error('Gridacre investor enrollment failed:', error.code || error.status || error.name);
+          return reply(request, investorLoginPage({
+            error: 'Your dashboard is temporarily unavailable. Try signing in again shortly.', signup: signupEnabled
+          }), 503);
+        }
+      } else if (!profile) {
         await auth.signOut({ scope: 'local' });
         return reply(request, investorLoginPage({
-          error: 'This account does not have an investor profile. Contact Gridacre to activate access.'
+          error: 'This account does not have an investor profile. Contact Gridacre to activate access.', signup: signupEnabled
         }), 403, undefined, {}, forgetSession());
       }
       return redirect(request, '/dashboard', sessionCookies(data.session));
@@ -100,16 +232,34 @@ export function createInvestorRoutes(url, key, { cryptoEnabled = false } = {}) {
 
     if (path === '/investor/logout') {
       if (method !== 'POST') return reply(request, 'Method not allowed.', 405);
-      const session = await authenticate(request, auth);
+      const session = await authenticate(request, auth, magic);
       if (session) {
+        if (session.browser) await magic.revoke(session.browser, false);
         const client = createSessionClient(url, key, session.access);
         await client.auth.admin.signOut(session.access, 'local');
       }
       return redirect(request, '/investor/login', forgetSession());
     }
+    if (path === manageSessionsPath) {
+      if (!read && method !== 'POST') return reply(request, 'Method not allowed.', 405);
+      const session = await authenticate(request, auth, magic);
+      if (!session) return redirect(request, '/investor/login', forgetSession());
+      if (method === 'POST') {
+        if (!session.browser) return reply(request, sessionsPage({ managed: false }), 400);
+        await magic.revoke(session.browser, true);
+        const client = createSessionClient(url, key, session.access);
+        const { error } = await client.auth.admin.signOut(session.access, 'others');
+        if (error) console.error('Gridacre provider session revocation failed:', error.code || error.status);
+        return redirect(request, manageSessionsPath + '?signed-out=1', session.cookies);
+      }
+      return reply(request, sessionsPage({
+        managed: Boolean(session.browser), remembered: session.browser?.remembered,
+        signedOut: new URL(request.url).searchParams.get('signed-out') === '1'
+      }), 200, undefined, {}, session.cookies);
+    }
     const depositRoute = path === '/dashboard/deposits';
     if (!read && (!depositRoute || method !== 'POST')) return reply(request, 'Method not allowed.', 405);
-    const session = await authenticate(request, auth);
+    const session = await authenticate(request, auth, magic);
     if (!session) return redirect(request, '/investor/login', hasInvestorCookie(request) ? forgetSession() : []);
     const data = await snapshot(session.access);
     if (!data) return reply(request, investorLoginPage({

@@ -31,7 +31,7 @@ const portfolioArt = {
 const compact = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD', notation: 'compact', maximumFractionDigits: 1 });
 const rangeDay = new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' });
 
-function frame(title, body, { preview = false, signedIn = false, lightLink = '' } = {}) {
+export function investorAccountFrame(title, body, { preview = false, signedIn = false, lightLink = '' } = {}) {
   const css = preview ? '/dashboard-preview.css' : '/investor-dashboard.css';
   const header = signedIn ? '' : '<header class="login-header"><a href="/"><img src="/assets/gridacre-wordmark-dark.webp" width="112" alt="Gridacre"></a></header>';
   return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
@@ -162,15 +162,42 @@ function holdingDetail(holding, id) {
     </div>`,'light-sheet');
 }
 
-export function investorLoginPage({ error = '', forbidden = false } = {}) {
-  return frame('Investor sign-in', `<div class="login"><h1>Investor sign-in</h1>
+export function investorLoginPage({ error = '', forbidden = false, signup = false } = {}) {
+  return investorAccountFrame('Investor sign-in', `<div class="login"><h1>Investor sign-in</h1>
 <p>Sign in with the email on your Gridacre investor account.</p>
 ${error ? '<p class="notice" role="alert">' + escape(error) + '</p>' : ''}
 ${forbidden ? '<p><a href="/investor/login">Try signing in again</a></p>' : `<form action="/investor/login" method="post">
 <label>Email <input name="email" type="email" required autocomplete="username" maxlength="254"></label>
 <label>Password <input name="password" type="password" required autocomplete="current-password" maxlength="512"></label>
 <button class="action" type="submit">Sign in</button>
-</form>`}</div>`);
+</form>`}
+${signup ? '<p><a href="/investor/signup">Create an account</a> · <a href="/investor/verify-email">Verify email</a></p>' : ''}</div>`);
+}
+
+export function investorSignupPage({ error = '', email = '', name = '' } = {}) {
+  return investorAccountFrame('Create an account', `<div class="login">
+<h1>Create an account</h1><p>Sign up to access your Gridacre investor dashboard.</p>
+${error ? '<p class="notice" role="alert">' + escape(error) + '</p>' : ''}
+<form action="/investor/signup" method="post">
+<label>Full name <input name="name" autocomplete="name" required maxlength="120" value="${escape(name)}"></label>
+<label>Email <input name="email" type="email" autocomplete="email" required maxlength="254" value="${escape(email)}"></label>
+<label>Password <input name="password" type="password" required autocomplete="new-password" minlength="12" maxlength="72"></label>
+<p>Use at least 12 characters.</p>
+<button class="action" type="submit">Create account</button>
+</form><p>Already have an account? <a href="/investor/login">Sign in</a></p></div>`);
+}
+
+export function investorVerifyPage({ email = '', message = '', error = '' } = {}) {
+  return investorAccountFrame('Verify your email', `<div class="login">
+<h1>Verify your email</h1><p>Enter the confirmation code sent to your email.</p>
+${message ? '<p role="status">' + escape(message) + '</p>' : ''}
+${error ? '<p class="notice" role="alert">' + escape(error) + '</p>' : ''}
+<form action="/investor/verify-email" method="post">
+<label>Email <input name="email" type="email" autocomplete="email" required maxlength="254" value="${escape(email)}"></label>
+<label>Confirmation code <input name="code" inputmode="numeric" autocomplete="one-time-code" maxlength="10" pattern="[0-9]{6,10}"></label>
+<button class="action" type="submit" name="action" value="verify">Verify and open dashboard</button>
+<button class="text-link" type="submit" name="action" value="resend" formnovalidate>Resend code</button>
+</form><p><a href="/investor/signup">Back to signup</a> · <a href="/investor/login">Sign in</a></p></div>`);
 }
 
 export function investorDashboardPage(snapshot, { preview = false, page = 1, lightLink = '' } = {}) {
@@ -210,7 +237,7 @@ export function investorDashboardPage(snapshot, { preview = false, page = 1, lig
     <dl>${datum('Automatically reinvested', money(model.reinvested))}${datum('Paid in cash', money(model.cashDividends))}</dl>
     <p>Reinvested dividends purchase additional shares. Cash dividends are recorded separately in your account activity.</p></div>`,'light-sheet');
   const greeting = preview ? 'Welcome, Richard' : 'Welcome back';
-  return frame('My Dashboard', `<div class="dashboard-main"><section class="account-home" aria-label="Dashboard home">
+  return investorAccountFrame('My Dashboard', `<div class="dashboard-main"><section class="account-home" aria-label="Dashboard home">
     <header class="app-header">
       <button class="account-switch" type="button" data-dashboard-dialog="account-sheet" aria-haspopup="dialog"><span class="account-avatar">G</span><span class="account-avatar ira-badge">I</span> All accounts <span aria-hidden="true">▾</span></button>
       <div class="welcome-row"><span class="welcome-avatar" aria-hidden="true">${preview ? 'R' : 'G'}</span><div><h1>${greeting}</h1><p>${preview ? 'Preview · Sample account' : 'Account summary as of ' + day(snapshot.as_of)}</p></div>

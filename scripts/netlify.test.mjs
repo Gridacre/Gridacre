@@ -23,6 +23,16 @@ test('investor login forms retain the browser origin and reject cross-site submi
     assert.equal(start.status, 302);
     assert.equal(start.headers.get('location'), '/dashboard');
   }
+  const operations = origin + '/admin/investors';
+  const anonymous = await handler(new Request(operations));
+  assert.equal(anonymous.headers.get('location'), '/admin');
+  for (const [requestOrigin, status] of [[origin, 401], ['https://other.example', 403]]) {
+    const review = await handler(new Request(operations + '?deposit=00000000-0000-0000-0000-000000000000', {
+      method: 'POST', headers: { origin: requestOrigin },
+      body: new URLSearchParams({ decision: 'approve', credit: '125.00', note: 'Verified payment' })
+    }));
+    assert.equal(review.status, status);
+  }
   const dashboard = await handler(new Request(origin + '/dashboard'));
   assert.equal(dashboard.headers.get('location'), '/investor/login');
   const path = origin + '/investor/login';
@@ -41,6 +51,50 @@ test('investor login forms retain the browser origin and reject cross-site submi
   }
 });
 
+test('self-service signup is available only when enabled and requires same-origin forms', async () => {
+  const handler = createHandler({
+    SUPABASE_URL: 'https://supabase.example',
+    SUPABASE_PUBLISHABLE_KEY: 'test-key',
+    SUPABASE_SECRET_KEY: 'test-secret',
+    GRIDACRE_EDITOR_EMAIL: 'editor@example.com',
+    GRIDACRE_SELF_SIGNUP_ENABLED: 'true'
+  });
+  const origin = 'https://gridacre.example';
+  const path = origin + '/investor/signup';
+  const start = await handler(new Request(origin + '/get-started'));
+  assert.equal(start.headers.get('location'), '/investor/signup');
+  assert.match(await (await handler(new Request(path))).text(), /autocomplete="new-password"/);
+  assert.match(await (await handler(new Request(origin + '/investor/verify-email'))).text(), /autocomplete="one-time-code"/);
+  assert.match(await (await handler(new Request(origin + '/investor/login'))).text(), /href="\/investor\/signup"/);
+  const post = requestOrigin => handler(new Request(path, {
+    method: 'POST', headers: { origin: requestOrigin }, body: new URLSearchParams({ email: 'invalid' })
+  }));
+  assert.equal((await post('https://elsewhere.test')).status, 403);
+  assert.equal((await post(origin)).status, 400);
+});
+
+test('passwordless login uses the configured origin and can display a recovery path for incomplete links', async () => {
+  const origin = 'https://gridacre.example';
+  const handler = createHandler({
+    SUPABASE_URL: 'https://supabase.example',
+    SUPABASE_PUBLISHABLE_KEY: 'test-key',
+    SUPABASE_SECRET_KEY: 'test-secret',
+    GRIDACRE_EDITOR_EMAIL: 'editor@example.com',
+    GRIDACRE_PASSWORDLESS_ENABLED: 'true',
+    GRIDACRE_SITE_URL: origin,
+    GRIDACRE_SELF_SIGNUP_ENABLED: 'true'
+  });
+  const signIn = await handler(new Request(origin + '/investor/login'));
+  const html = await signIn.text();
+  assert.match(html, /Email me a link/);
+  assert.doesNotMatch(html, /type="password"/);
+  assert.equal((await handler(new Request('https://another.example/investor/login'))).status, 503);
+  const incomplete = await handler(new Request(origin + '/investor/confirm'));
+  assert.equal(incomplete.status, 400);
+  assert.equal(incomplete.headers.get('referrer-policy'), 'no-referrer');
+  assert.match(await incomplete.text(), /Request a new link/);
+});
+ 
 const origin = process.env.GRIDACRE_TEST_URL;
 const email = process.env.GRIDACRE_TEST_EDITOR_EMAIL;
 const password = process.env.GRIDACRE_TEST_EDITOR_PASSWORD;

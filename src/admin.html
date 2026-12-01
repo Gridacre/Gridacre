@@ -3,43 +3,96 @@
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="robots" content="noindex,nofollow">
-<title>Content editor</title>
+<title>Site editor</title>
 <!-- HOST SETTINGS -->
 <link rel="icon" href="/assets/gridacre-mark.png"><link rel="stylesheet" href="/style.css"><link rel="stylesheet" href="/theme.css"><script type="module" src="/admin.js"></script>
 </head>
 <body class="editor theme-editor">
-<header class="editor-header"><div><h1>Theme editor</h1><p>Manage the site’s images, documents, comparison table, copy, and logo.</p></div><a class="cta pale" href="/" target="_blank" rel="noopener">Open homepage ↗</a></header>
-<main>
-  <nav class="theme-editor-nav" aria-label="Editor sections"><a href="#edit-media">Images &amp; PDFs</a><a href="#edit-comparison">Comparison table</a><a href="#edit-copy">Text &amp; logo</a></nav>
+<div class="crm-workspace">
+<main class="studio" data-studio data-view="page">
   <form id="content-form">
-    <details id="edit-media" open>
-      <summary>Images and PDFs</summary>
-      <fieldset id="theme-media" disabled>
-        <label class="theme-page-label">Page <select id="theme-page"><option value="/">Homepage</option></select></label>
-        <p id="theme-media-status" role="status"></p>
-        <details id="theme-page-copy"><summary>Text on this page</summary></details>
-        <div id="theme-slots"></div>
-        <div id="theme-documents"></div>
-        <div class="theme-library">
-          <h3>Media library</h3>
-          <p>Images up to 12 MB and PDFs up to 25 MB. Upload a file here to reuse it across pages.</p>
-          <input id="theme-upload" type="file" aria-label="Upload an image or PDF to the library" accept="image/png,image/jpeg,image/webp,image/gif,image/avif,application/pdf,.pdf">
-          <div id="theme-library"></div>
+    <header class="studio-header">
+      <div><h1>Site editor</h1><p id="editor-status" role="status" aria-live="polite">Loading content…</p></div>
+      <div class="studio-actions">
+        <a id="studio-published" class="studio-live" href="/" target="_blank" rel="noopener">Open published page</a>
+        <button id="save" class="cta green" type="submit" disabled>Save changes</button>
+      </div>
+    </header>
+
+    <section class="studio-page-card" aria-label="Selected page">
+      <label for="theme-page">Page</label>
+      <select id="theme-page"><option value="/">Homepage</option></select>
+      <button class="cta pale studio-preview-entry" type="button" data-studio-view="preview">Preview page</button>
+    </section>
+
+    <div class="studio-layout">
+      <section class="studio-canvas" aria-label="Page preview">
+        <div class="studio-canvas-top">
+          <button class="studio-back studio-mobile" type="button" data-studio-view="page">‹ Page</button>
+          <div><h2>Page preview</h2><p id="studio-preview-status" role="status">Loading preview…</p></div>
+          <div class="studio-canvas-controls">
+            <div class="studio-device" role="group" aria-label="Preview device">
+              <button type="button" data-preview-device="desktop" aria-pressed="true">Desktop</button>
+              <button type="button" data-preview-device="phone" aria-pressed="false">Phone</button>
+            </div>
+            <button id="preview" class="studio-refresh" type="button" disabled>Refresh</button>
+          </div>
         </div>
-      </fieldset>
-    </details>
-    <details id="edit-comparison">
-      <summary>Homepage comparison table</summary>
-      <p>Edit the headings, years, and values shown in the returns table.</p>
-      <div id="theme-comparison"></div>
-    </details>
-    <div id="edit-copy"></div>
-    <div class="editor-logo"><div><h2>Logo</h2><p>Upload a PNG, JPEG, or WebP up to 400 KB. It will appear in the header, comparison table, and footer.</p><input id="upload" type="file" accept="image/png,image/jpeg,image/webp"><button id="reset-logo" type="button" class="text-link">Use Gridacre logo</button></div><img id="logo-preview" src="/assets/gridacre-wordmark-dark.webp" alt="Current logo"></div>
-    <div id="fields"></div>
-    <div class="editor-toolbar"><p id="editor-status" role="status" aria-live="polite">Loading content…</p><select id="preview-page" class="preview-select" aria-label="Page to preview"><option value="/">Homepage</option><option value="/investment/9">Solarize Africa</option></select><button id="preview" class="cta pale" type="button" disabled>Preview changes</button><button id="save" class="cta green" type="submit" disabled>Save changes</button></div>
+        <div class="studio-frame-window" id="studio-frame-window">
+          <iframe id="preview-frame" title="Selected page preview" sandbox="allow-same-origin"></iframe>
+        </div>
+      </section>
+
+      <section class="studio-inspector" aria-label="Editing controls">
+        <div class="studio-inspector-top">
+          <button class="studio-back studio-mobile" type="button" data-studio-view="page">‹ Page</button>
+          <h2>Edit page</h2>
+        </div>
+        <nav class="studio-section-list" aria-label="Editor sections">
+          <button type="button" data-studio-view="text"><span aria-hidden="true">Aa</span><span>Text</span></button>
+          <button type="button" data-studio-view="images"><span aria-hidden="true">▧</span><span>Images</span></button>
+          <button type="button" data-studio-view="documents"><span aria-hidden="true">▤</span><span>PDFs</span></button>
+          <button type="button" data-studio-view="comparison"><span aria-hidden="true">▦</span><span>Comparison</span></button>
+          <button type="button" data-studio-view="brand"><span aria-hidden="true">◈</span><span>Branding</span></button>
+          <button type="button" data-studio-view="library"><span aria-hidden="true">⊞</span><span>Library</span></button>
+        </nav>
+        <div class="studio-panels">
+          <fieldset id="theme-media" disabled>
+            <section data-studio-panel="text">
+              <h3>Page text</h3>
+              <div id="theme-page-copy"></div>
+            </section>
+            <section data-studio-panel="images" hidden>
+              <h3>Page images</h3><div id="theme-slots"></div>
+            </section>
+            <section data-studio-panel="documents" hidden>
+              <h3>Page PDFs</h3><div id="theme-pdf-slots"></div><div id="theme-documents"></div>
+            </section>
+            <section data-studio-panel="library" hidden>
+              <h3>Media library</h3>
+              <p>Upload images up to 12 MB and PDFs up to 25 MB to reuse across pages.</p>
+              <input id="theme-upload" type="file" aria-label="Upload to media library" accept="image/png,image/jpeg,image/webp,image/gif,image/avif,application/pdf,.pdf">
+              <div id="theme-library"></div>
+            </section>
+          </fieldset>
+          <section data-studio-panel="comparison" hidden>
+            <h3>Homepage comparison</h3><div id="theme-comparison"></div>
+          </section>
+          <section data-studio-panel="brand" hidden>
+            <h3>Site branding</h3>
+            <div class="studio-logo">
+              <img id="logo-preview" src="/assets/gridacre-wordmark-dark.webp" alt="Current logo">
+              <label>Upload logo <input id="upload" type="file" accept="image/png,image/jpeg,image/webp"></label>
+              <p>PNG, JPEG, or WebP up to 400 KB.</p>
+              <button id="reset-logo" type="button" class="text-link">Use Gridacre logo</button>
+            </div>
+            <div id="brand-fields"></div>
+          </section>
+        </div>
+      </section>
+    </div>
   </form>
   <!-- EDITOR SESSION -->
-  <dialog id="preview-dialog" aria-label="Page preview"><button class="close" aria-label="Close preview">×</button><iframe id="preview-frame" title="Page preview" src="about:blank"></iframe></dialog>
-</main>
+</main></div>
 </body>
 </html>

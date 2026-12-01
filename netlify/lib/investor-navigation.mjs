@@ -43,6 +43,7 @@ export function investorOverlays({ preview = false, logo, dashboard = preview ? 
   const links = {
     wallet: [walletPage || dashboard + '#cash-balances', 'View balances'],
     documents: [activity, 'View account activity'],
+    ...(!preview ? { settings: ['/investor/sessions', 'Manage signed-in devices'] } : {}),
     contact: [site + '/#contact', 'Contact Gridacre'],
     feedback: [site + '/#contact', 'Contact Gridacre']
   };
