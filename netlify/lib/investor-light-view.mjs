@@ -130,22 +130,22 @@ const core = [
   { label:'Community Solar in Brazil', color:'brazil', percent:33, range:[14,16] }
 ];
 function build(paths, preview) {
-  return `${logoBar(paths)}<main id="main" class="core-screen" data-core>
+  return `${logoBar(paths)}<main id="main" class="core-screen" data-core${preview ? ' data-core-estimates' : ''}>
     <header><h1>Gridacre Core</h1><p>Diversify your portfolio across our three core markets to minimize risk and maximize return.</p></header>
     <div class="core-dial" aria-label="Portfolio allocation">
       <svg viewBox="0 0 360 186" aria-hidden="true"><defs><pattern id="core-hatch" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(26)"><path d="M0 0v6" stroke="#d9ded8" stroke-width="2"/></pattern></defs>
         ${core.map(({ color }, index) => `<path class="arc-${color}" data-core-arc="${index}" d="M0 0"/><text class="arc-${color}" data-core-arc-label="${index}" text-anchor="middle"></text>`).join('')}
       </svg>
-      <div class="core-estimate"><output data-core-estimate>10–12%</output><span data-core-name>Gridacre Core</span></div>
+      <div class="core-estimate"><output data-core-estimate>${preview ? '10–12%' : '100%'}</output><span data-core-name>${preview ? 'Gridacre Core' : 'Allocated'}</span></div>
     </div>
-    <section class="core-weights" aria-label="Portfolio allocations">${core.map(({ label,color,percent,range },index) => `<article class="core-weight ${color}" data-core-weight data-min="${range[0]}" data-max="${range[1]}">
+    <section class="core-weights" aria-label="Portfolio allocations">${core.map(({ label,color,percent,range },index) => `<article class="core-weight ${color}" data-core-weight${preview ? ` data-min="${range[0]}" data-max="${range[1]}"` : ''}>
       <img src="/assets/index-${color}.webp" alt="">
       <label for="core-weight-${index}"><output data-core-percent>${percent}%</output><span>${label}</span></label>
       <button type="button" class="core-lock" aria-label="Lock ${label} allocation" aria-pressed="false" data-core-lock>${glyph('lock')}</button>
       <input id="core-weight-${index}" type="range" min="0" max="100" value="${percent}" data-core-slider>
     </article>`).join('')}</section>
     <button class="light-cta" type="button" data-light-dialog="core-confirm">Build portfolio</button>
-    ${preview ? '<p class="light-footnote">Sample allocation and estimated returns</p>' : '<p class="light-footnote">Illustrative estimates from the original design</p>'}
+    ${preview ? '<p class="light-footnote">Sample allocation and estimated returns</p>' : ''}
   </main>${sheet('Your portfolio','core-confirm',`<dl class="core-review">${core.map(({label},index) => `<div><dt>${label}</dt><dd data-core-review="${index}"></dd></div>`).join('')}</dl><p>Investment orders require a connected investment provider.</p>`) }`;
 }
 

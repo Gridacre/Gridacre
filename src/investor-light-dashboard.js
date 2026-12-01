@@ -49,6 +49,7 @@ if (core) {
   const arcLabels = [...core.querySelectorAll('[data-core-arc-label]')];
   const review = [...document.querySelectorAll('[data-core-review]')];
   const center = core.querySelector('[data-core-estimate]');
+  const showEstimates = core.hasAttribute('data-core-estimates');
   const centerName = core.querySelector('[data-core-name]');
   const locked = inputs.map(() => false);
   let weights = inputs.map(input => Number(input.value));
@@ -69,8 +70,10 @@ if (core) {
       outputs[index].textContent = weight + '%';
       review[index].textContent = weight + '%';
       card.style.setProperty('--fill', weight + '%');
-      totals[0] += weight * Number(card.dataset.min) / 100;
-      totals[1] += weight * Number(card.dataset.max) / 100;
+      if (showEstimates) {
+        totals[0] += weight * Number(card.dataset.min) / 100;
+        totals[1] += weight * Number(card.dataset.max) / 100;
+      }
       const end = edge - weight * 1.76;
       const gap = Math.min(11, (edge - end) / 2.5);
       const startAngle = edge - gap;
@@ -86,9 +89,10 @@ if (core) {
       edge = end;
     }
     const band = active === -1 ? totals.map(Math.round) : [cards[active].dataset.min, cards[active].dataset.max];
-    center.value = band.join('–') + '%';
+    const allocation = weights[active] ?? weights.reduce((total, weight) => total + weight, 0);
+    center.value = (showEstimates ? band.join('–') : allocation) + '%';
     center.textContent = center.value;
-    centerName.textContent = names[active] ?? 'Gridacre Core';
+    centerName.textContent = names[active] ?? (showEstimates ? 'Gridacre Core' : 'Allocated');
   }
   for (const [index, input] of inputs.entries()) {
     input.addEventListener('input', () => { weights = allocateWeights(weights, locked, index, Number(input.value)); active = index; render(); });

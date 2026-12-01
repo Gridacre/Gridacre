@@ -16,11 +16,35 @@ function escapeReference(value) {
   })[character]);
 }
 
+const referenceArtwork = [
+  [/\/about-us\/about-us-banner\.(?:webp|png)$/i, '/assets/africa-hero.webp'],
+  [/\/connecting-communities-energea-community-solar-brazil\/Energea_connect_2(?:\.webp)?$/i, '/assets/hero.webp'],
+  [/\/Hecate_Global_Renewables\.png$/i, '/assets/hero.webp'],
+  [/\/south-africa-backup-power-math\/open-graph-img-1200x630\.png$/i, '/assets/africa-hero.webp'],
+  [/\/infrastructure-investments-not-created-equal\.png$/i, '/assets/lulekani.webp'],
+  [/\/retirement-investing-autopilot-index-funds-private-markets\/1200x627\.png$/i, '/assets/retirement.webp'],
+  [/\/ira-investing-energy-infrastructure-og\.png$/i, '/assets/retirement.webp'],
+  [/\/renewable-energy-cash-flow-feed\.jpg$/i, '/assets/hero.webp'],
+  [/\/npr-social-landing\.jpg$/i, '/assets/hero.webp'],
+  [/\/IRA_open_graph_img\.png$/i, '/assets/retirement.webp'],
+  [/\/films-og\.png$/i, '/assets/contact.webp'],
+  [/\/market-intelligence\/Energea_-_Market_Intelligence_Report_.*\.jpg$/i, '/assets/hero.webp']
+];
+
+function brandedReferenceArtwork(url) {
+  if (!url.startsWith('https://res.cloudinary.com/energea/')) return url;
+  return referenceArtwork.find(([pattern]) => pattern.test(url))?.[1] ?? url;
+}
+
+function brandReferenceImages(html) {
+  return html.replace(/https:\/\/res\.cloudinary\.com\/energea\/[^"'\s<>&)]+/gi, brandedReferenceArtwork);
+}
+
 function referenceImage(url) {
   if (typeof url === 'string' && /^\/assets\/[\w.-]+$/.test(url)) return url;
   try {
     const source = new URL(url);
-    return ['res.cloudinary.com', 'www.energea.com'].includes(source.hostname) && source.protocol === 'https:' ? source.href : '';
+    return ['res.cloudinary.com', 'www.energea.com'].includes(source.hostname) && source.protocol === 'https:' ? brandedReferenceArtwork(source.href) : '';
   } catch {
     return '';
   }
@@ -52,13 +76,17 @@ const currentOfferings = [
   ['/investment/7', 'U.S. Energy Infrastructure', '7.3%', 'Realized IRR', 'View Portfolio', 'us']
 ];
 
+const investorEntryPaths = new Set(['/get-started', '/signup', '/sign-up', '/register', '/create-account', '/investor/signup']);
+const retiredPages = new Set(['/mobile', '/preview/mobile', ...investorEntryPaths]);
+
 function renderCatalog(path, title, routes) {
   const symbol = path === '/articles' ? 'Articles' : 'Explore Gridacre';
   const items = Object.entries(routes)
+    .filter(([href]) => !retiredPages.has(href))
     .filter(([href]) => path !== '/articles' || (!mainPages.has(href) && !/^\/(?:investment|product|market)\//.test(href)))
     .sort(([, left], [, right]) => left.title.localeCompare(right.title));
   return '<section class="reference-catalog reveal"><p class="eyebrow">' + symbol + '</p><h1>' + title +
-    '</h1><p class="intro-text">Browse ' + (path === '/articles' ? 'news, market analysis, and insights from Gridacre.' : 'the public pages in this portfolio recreation.') +
+    '</h1><p class="intro-text">Browse ' + (path === '/articles' ? 'news, market analysis, and insights from Gridacre.' : 'Gridacre pages and resources.') +
     '</p><label>Search <input type="search" data-page-filter placeholder="Search by title"></label>' +
     '<p data-page-count aria-live="polite">' + items.length + ' results</p><div class="reference-listing">' +
     items.map(([href, entry]) => catalogEntry(entry, href)).join('') + '</div></section>';
@@ -84,29 +112,6 @@ function renderInvestments(routes) {
   return renderIndexBuilder(routes, true) +
     '<section class="investment-list"><p class="eyebrow">Open Portfolios</p><p>4 open · every one starts at $100</p>' +
     '<div class="builder-offerings">' + offerings.join('') + '</div><p class="offering-disclosure">Realized IRR is calculated in real time since each portfolio’s inception, net of management fees, and reflects Class A share performance. Past performance is not indicative of future results. All investments involve risk and may result in partial or total loss.</p></section>';
-}
-
-function renderOnboarding() {
-  return `<section class="reference-catalog onboarding">
-    <p class="eyebrow">Get Started</p>
-    <div data-onboarding-screen>
-      <h1 tabindex="-1">Are you an individual or a business?</h1>
-      <div class="onboarding-options"><button type="button" data-onboarding-next="1">Individual</button>
-      <button type="button" data-onboarding-next="1">Business or Trust</button></div>
-    </div>
-    <div data-onboarding-screen hidden>
-      <h1 tabindex="-1">First, please confirm the following.</h1>
-      <p class="intro-text">The portfolio preview demonstrates the account setup flow.</p>
-      <button class="cta green" type="button" data-onboarding-next="2">Continue</button>
-      <p class="onboarding-back"><button class="text-link" type="button" data-onboarding-next="0">Back</button></p>
-    </div>
-    <div data-onboarding-screen hidden>
-      <h1 tabindex="-1">Let's create your account!</h1>
-      <p class="intro-text">This portfolio demonstration ends here.</p>
-      <a class="cta green" href="/investments">Explore Investments</a>
-      <p class="onboarding-back"><button class="text-link" type="button" data-onboarding-next="1">Back</button></p>
-    </div>
-  </section>`;
 }
 
 function portfolioMedia(id, type = 'image') {
@@ -163,7 +168,7 @@ function renderPortfolio(portfolio) {
     (sources ? '<picture>' + sources + '</picture>' : '') + '<div><h1>' + escapeReference(portfolio.title) + '</h1><p>' +
     escapeReference(portfolio.summary) + '</p><div class="hero-actions">' +
     (video ? '<button class="cta light" data-modal="referenceVideo" data-video="' + escapeReference(video) + '">Watch Video <i>▷</i></button>' : '') +
-    '<button class="cta green investment-login" data-modal="login">Log In <i>↪</i></button></div></div></section>';
+    '<!-- INVESTOR LOGIN --><button class="cta green investment-login" data-modal="login">Log In</button><!-- /INVESTOR LOGIN --></div></div></section>';
   const details = '<section class="portfolio-section"><h2 class="reveal">Details</h2><div class="details-grid reveal">' +
     '<article class="detail-card"><h3>Portfolio Metrics</h3><dl><div><dt>Realized Portfolio IRR</dt><dd>' +
     irr + '</dd></div><div><dt>Total Invested</dt><dd>' + money(portfolio.raised) +
@@ -273,13 +278,23 @@ function renderDividendReinvestment(preview) {
 function brandReferencePage(path, html, logo, brand) {
   const brandName = escapeReference(brand || 'Gridacre');
   const wordmark = escapeReference(logo || '/assets/gridacre-wordmark-light.webp');
-  if (path === '/referral-program') {
-    return html.replace(/<svg\b[^>]*alt="Gridacre Logo"[^>]*>[\s\S]*?<\/svg>/,
-      () => `<img class="referral-wordmark" src="${wordmark}" alt="${brandName}" width="75" height="27">`);
+  const darkWordmark = escapeReference(logo || '/assets/gridacre-wordmark-dark.webp');
+  const branded = brandReferenceImages(html)
+    .replaceAll('alt="Gridacre mobile app preview"', 'alt=""')
+    .replace(/(alt="Market Intelligence Report Issue \d+ PDF) preview"/gi, '$1 cover"')
+    .replace(/<svg\b([^>]*alt="Gridacre Logo"[^>]*)>[\s\S]*?<\/svg>/gi, (_, attributes) => {
+    if (/\bjss19\b/.test(attributes)) {
+      return `<img class="reference-comparison-wordmark" src="${darkWordmark}" alt="${brandName}" width="100" height="36">`;
+    }
+    return `<img class="referral-wordmark" src="${wordmark}" alt="${brandName}" width="75" height="27">`;
+  });
+  if (path === '/about-us') {
+    return branded.replace(/<p\b[^>]*>From the start, we set out[^<]*<a href="\/mobile">Gridacre mobile app<\/a>[\s\S]*?<\/p>/,
+      '<p>Gridacre focuses on making renewable energy investing more accessible.</p>');
   }
-  if (path !== '/annual-report') return html;
+  if (path !== '/annual-report') return branded;
 
-  return html
+  return branded
     .replace(/https:\/\/res\.cloudinary\.com[^"'\s<>()]+\/annual-report-banner\.webp/i, '/assets/hero.webp')
     .replace(/<img\b[^>]*src="(https:\/\/res\.cloudinary\.com[^"]+\/((?:20)\d{2})[^"]+\.webp)"[^>]*>/gi, (_, photo, year) =>
       `<div class="annual-cover annual-cover-${year}" role="img" aria-label="${year} annual report cover">
@@ -293,6 +308,7 @@ function brandReferencePage(path, html, logo, brand) {
 
 async function getReferencePage(path, logo, brand) {
   const { routes, rules } = await getReferenceData();
+  if (retiredPages.has(path)) return null;
   if (path === '/site-map') return { title: 'Site Map', html: renderCatalog(path, 'Site Map', routes), css: '' };
   const entry = Object.hasOwn(routes, path) ? routes[path] : null;
   if (!entry) return null;
@@ -305,8 +321,7 @@ async function getReferencePage(path, logo, brand) {
     const portfolio = referencePortfolioData.portfolio[portfolioId];
     return { title: portfolio.title + ' — Gridacre', html: renderPortfolio(portfolio), css: '' };
   }
-  if (path === '/get-started') return { title: 'Get Started', html: renderOnboarding(), css: '' };
-  if (entry.html) return { title: entry.title, html: brandReferencePage(path, entry.html, logo, brand), css: entry.styles.map(id => rules[id]).join('\n') };
+  if (entry.html) return { title: entry.title, html: brandReferencePage(path, entry.html, logo, brand), css: brandReferenceImages(entry.styles.map(id => rules[id]).join('\n')) };
 
   const photo = referenceImage(entry.image);
   const video = entry.video?.startsWith('https://res.cloudinary.com/energea/video/') ? entry.video : '';

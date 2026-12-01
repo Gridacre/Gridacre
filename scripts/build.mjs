@@ -26,7 +26,6 @@ const components = {
   globeScript: 'globe.js', builderScript: 'builder.js', publicChartsScript: 'public-charts.js',
   themeStylesheet: 'theme.css', themeEditorScript: 'theme-editor.js',
   transitionScript: 'transitions.js',
-  mobilePreview: 'mobile-preview.html', mobilePreviewScript: 'mobile-preview.js',
   portfolioStylesheet: 'portfolio.css', homepageScript: 'home.js', portfolioScript: 'portfolio.js', editorScript: 'admin.js'
 };
 const partials = Object.fromEntries(await Promise.all(['header', 'footer', 'dialog'].map(async name => [name, await read('src/' + name + '.html')])));

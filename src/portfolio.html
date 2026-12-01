@@ -13,17 +13,16 @@
     <img src="/assets/africa-hero.webp" alt="Rooftop solar panels in Cape Town with a mountain range in the distance" fetchpriority="high">
     <div><h1>{{africaTitle}}</h1><p>{{africaSubtitle}}</p><div class="hero-actions">
       <button class="cta light" data-modal="africaVideo">{{africaVideo}} <i>▷</i></button>
-      <button class="cta green" data-modal="login">{{navLogin}} <i>↪</i></button>
+      <!-- INVESTOR LOGIN --><button class="cta green" data-modal="login">{{navLogin}}</button><!-- /INVESTOR LOGIN -->
     </div></div>
   </section>
   <section class="portfolio-section">
     <h2 class="reveal">{{detailsTitle}}</h2>
-    <div class="details-grid reveal">
+    <div class="details-grid details-grid-summary reveal">
       <article class="detail-card"><h3>{{metricsTitle}}</h3><dl><div><dt>Realized Portfolio IRR</dt><dd>{{africaRate}}</dd></div><div><dt>Total Invested</dt><dd>{{africaInvested}}</dd></div><div><dt>Target Raise</dt><dd>{{africaRaise}}</dd></div></dl></article>
       <article class="detail-card"><h3>{{scheduleTitle}}</h3><dl><div><dt>Distributions</dt><dd>Monthly</dd></div><div><dt>Target Term</dt><dd>Open-ended</dd></div><div><dt>Liquidity</dt><dd>3-year hold period</dd></div></dl></article>
       <article class="detail-card"><h3>{{structureTitle}}</h3><dl><div><dt>Tax Document</dt><dd>1099-DIV / 1099-B</dd></div><div><dt>Offering Structure</dt><dd>Reg A+ Tier 2</dd></div><div><dt>Investment Minimum</dt><dd>$100</dd></div></dl></article>
 
-      <article class="detail-card allocation"><h3>{{allocationsTitle}}</h3><div class="donut" role="img" aria-label="Illustrative allocations for project equity, loans, short-term investments, and cash"></div><ul class="chart-legend"><li>Project Equity</li><li>Loans</li><li>Short-Term Investments</li><li>Cash</li></ul></article>
       <article class="detail-card overview"><h3>{{overviewTitle}}</h3><p>{{africaOverview}}</p><p>{{africaOperations}}</p><p>{{africaDistributions}}</p></article>
     </div>
   </section>
@@ -31,10 +30,8 @@
   <section class="portfolio-section" id="historical">
     <h2 class="reveal">{{historyTitle}}</h2>
     <div class="history-card reveal">
-      <div class="history-head"><div><p>IRR</p><strong data-count>{{africaRate}}</strong></div><ul class="bar-legend"><li>Dividend Yield</li><li>Appreciation</li></ul></div>
-      <div class="history-badges"><span><strong>5.8%</strong> Avg Dividend Yield</span><span><strong>4.5%</strong> Avg Appreciation</span></div>
-      <div class="chart"><div class="chart-axis" aria-hidden="true"><span>15%</span><span>10%</span><span>5%</span><span>0%</span></div><div class="bar-plot" role="group" aria-label="Illustrative monthly returns" data-series="5.4:3.9,5.8:4.8,5.6:5.2,5.5:4.3,5.6:4.8,5.8:5.3,5.9:6.2,5.9:4.9,5.8:5.2,6:6.1,5.9:4.8"></div></div>
-      <p class="chart-note">Illustrative chart for this portfolio recreation. Historical performance does not guarantee future results.</p>
+      <a class="cta green" href="/performance">View performance</a>
+      <p class="chart-note">Past performance does not guarantee future results.</p>
     </div>
   </section>
 

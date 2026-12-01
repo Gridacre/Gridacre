@@ -158,18 +158,13 @@ const title = dialog.querySelector('#dialog-title');
 const copy = dialog.querySelector('#dialog-copy');
 const extra = dialog.querySelector('#dialog-extra');
 const descriptions = {
-  login: 'This portfolio demo shows the homepage experience. It does not accept credentials.',
-  account: 'Explore the investment journey in the homepage walkthrough. This portfolio demo does not open accounts or collect personal information.',
-  notifications: 'There are no notifications in this portfolio preview.',
-  contact: 'The contact panel is part of the portfolio demonstration. Messages are not collected here.',
-  metric1: 'Illustrative snapshot of total capital invested in projects.',
-  metric2: 'Illustrative snapshot of realized internal rate of return. Past performance does not guarantee future results.',
-  metric3: 'Illustrative snapshot of total energy-generating capacity in megawatts.',
-  performance: 'The table reproduces a historical comparison for illustration. The figures are presented as a snapshot and should not be used to make financial decisions.',
+  contact: 'Contact details are currently unavailable.',
+  metric1: 'Total capital invested in projects.',
+  metric2: 'Internal rate of return accounts for the size and timing of cash flows. Past performance does not guarantee future results.',
+  metric3: 'Total generating capacity, measured in megawatts.',
+  performance: 'This comparison shows historical results. Past performance does not guarantee future results.',
   trend1: 'Energy infrastructure includes assets such as solar projects that produce electricity over a long operating life.',
-  trend2: 'Private markets include investments made outside public stock exchanges, such as private equity, private credit, and infrastructure.',
-  portfolio: 'This portfolio card is included for the homepage walkthrough. Select Solarize Africa to explore the recreated investment page.',
-  retirement: 'This section demonstrates how the homepage presents retirement investing. It does not open an IRA or accept funds.'
+  trend2: 'Private markets include investments made outside public stock exchanges, such as private equity, private credit, and infrastructure.'
 };
 document.querySelectorAll('[data-modal]').forEach(button => {
   button.addEventListener('click', () => {

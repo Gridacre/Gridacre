@@ -10,6 +10,37 @@ test('the Netlify function fails closed without site configuration', async () =>
   assert.equal(response.headers.get('cache-control'), 'no-store');
 });
 
+test('investor login forms retain the browser origin and reject cross-site submissions', async () => {
+  const handler = createHandler({
+    SUPABASE_URL: 'https://supabase.example',
+    SUPABASE_PUBLISHABLE_KEY: 'test-key',
+    SUPABASE_SECRET_KEY: 'test-secret',
+    GRIDACRE_EDITOR_EMAIL: 'editor@example.com'
+  });
+  const origin = 'https://gridacre.example';
+  for (const entry of ['/get-started', '/signup', '/sign-up', '/register', '/create-account', '/investor/signup', '/get-started?r=legacy']) {
+    const start = await handler(new Request(origin + entry));
+    assert.equal(start.status, 302);
+    assert.equal(start.headers.get('location'), '/dashboard');
+  }
+  const dashboard = await handler(new Request(origin + '/dashboard'));
+  assert.equal(dashboard.headers.get('location'), '/investor/login');
+  const path = origin + '/investor/login';
+  const form = await handler(new Request(path));
+  assert.equal(form.status, 200);
+  assert.equal(form.headers.get('referrer-policy'), 'same-origin');
+  const html = await form.text();
+  assert.match(html, /action="\/investor\/login"/);
+  assert.doesNotMatch(html, /\b(?:simulation|demo|preview)\b/i);
+
+  for (const [requestOrigin, status] of [[origin, 401], ['https://other.example', 403], ['null', 403]]) {
+    const response = await handler(new Request(path, {
+      method: 'POST', headers: { origin: requestOrigin }, body: new URLSearchParams({ email: 'test@example.com' })
+    }));
+    assert.equal(response.status, status);
+  }
+});
+
 const origin = process.env.GRIDACRE_TEST_URL;
 const email = process.env.GRIDACRE_TEST_EDITOR_EMAIL;
 const password = process.env.GRIDACRE_TEST_EDITOR_PASSWORD;

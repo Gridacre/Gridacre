@@ -42,7 +42,7 @@ Use Node.js 22.13 or newer and run `npm ci`.
 - `npm run build:netlify` prepares the public assets and server bundle for Netlify.
 - `npm test` runs the route, editor and rendering checks.
 
-The theme ships with the starting design and site snapshots. Some reference media uses links to its original host. Replace those assets with media you own or have permission to resell before distributing the theme commercially. The visitor investment, contact, and signup screens are demonstrations. The Supabase account in this guide is for the site editor.
+The theme ships with the starting design and site snapshots. Some reference media uses links to its original host. Replace those assets with media you own or have permission to resell before distributing the theme commercially. Public investor links open the dashboard sign-in. Create and enroll investor accounts in Supabase as described below.
 
 ## Set up the investor dashboard
 
@@ -69,7 +69,7 @@ For a fictional sample dashboard, run `node scripts/dashboard-preview.mjs` and s
 
 Re-run `supabase/investor-dashboard.sql` to enable the market value chart on an existing installation. It reads recorded share prices and activity for the last year and uses the most recent applicable share price for each day. Import dated adjusted principal into `gridacre_position_principal` using the investor UUID and portfolio ID. Import reported cash balances into `gridacre_cash_balances` with account type `cash` or `ira_cash`. Enter both figures in positive US cents, or zero for a confirmed zero balance. The dashboard uses the latest available record and shows a dash for missing records.
 
-The signed-in hamburger menu exposes the account and public links. Account panels explain the remaining provider requirements for transfers, investment actions, automation, and tax documents. Add Funds and Sell open information panels until a provider is connected.
+The signed-in hamburger menu includes Crypto Deposits. Investment execution, automatic investing and tax documents require their respective provider integrations.
 
 
 ### Investor dashboard reference map
@@ -84,4 +84,22 @@ The recording is a mobile reference for the signed-in area. The public Gridacre 
 | Portfolio and projects, 00:25–00:40 | Core allocation, Portfolio Assets, individual portfolio and project screens, project stats, week-by-week generation, and performance. |
 | Wallet and transfers, 00:42–00:47 | Wallet account picker, individual wallet and Traditional IRA cards. Cash wallet → Withdraw funds → amount → Choose a bank → completion. Traditional IRA → Add Funds → amount, funding source, and contribution year. |
 
-The wallet preview uses fictional balances and sample bank choices and runs the flow through a demo confirmation. The signed-in site accepts no real transfers until a provider is connected. The year picker illustrates the current and prior contribution years. The preview includes a review step between amount entry and confirmation. That intermediate screen is not visible in the recording. Registration pre-setup branches and IRA institution-to-institution transfer forms in the reference are outside the implemented wallet flow.
+The wallet preview uses fictional balances. The bank transfer screens in the recording are historical design references. The shipped wallet uses the manual crypto flow below.
+
+## Enable manual crypto deposits
+
+1. In your own Supabase SQL Editor, run `supabase/crypto-deposits.sql` after `supabase/investor-dashboard.sql`. If you are updating an existing deployment, run the updated crypto SQL again immediately before deploying the code update. It preserves existing claims and adds a reported amount column.
+2. Open `netlify/lib/crypto-destinations.mjs` in GitHub and independently compare each full receiving address with the Receive screen in your wallet. The module rejects incorrect checksums. The address list is separate from the content editor. Keep private keys and recovery phrases entirely outside this project.
+3. Once you have verified the addresses and have a way to verify investor ownership of payments, set `GRIDACRE_CRYPTO_DEPOSITS_ENABLED=true` in Netlify’s production Functions environment and redeploy. The default is disabled. Sign in at `/dashboard/deposits` and verify the displayed address, clipboard value, and decoded QR on the live deployment for every network. For continuous monitoring, run those comparisons from a separate system using your independently verified address list.
+4. The investor submits the amount received in BTC, USDT, or USDC, along with the transaction ID. The reported amount is visible in Deposit history and for review in Supabase. Use the verified on-chain amount to calculate any USD credit. In Supabase, use **Table Editor → gridacre_crypto_deposits** to find pending claims. Verify the chain, destination, exact asset or token contract, amount, and required confirmations. Also verify the investor actually sent the payment. With shared receiving addresses, a transaction ID can be copied by anyone. Approve only when you have independent ownership evidence, such as a wallet signature from a previously verified sending address.
+5. In the SQL Editor, approve the specific verified row with the following query. Replace the example ID, USD cents, and note with the verified values. A null credit amount marks the claim rejected instead. Each transaction can be credited only once. Review notes stay private.
+
+```sql
+select public.gridacre_review_crypto_deposit(
+  '00000000-0000-0000-0000-000000000000'::uuid,
+  12500,
+  'Verified the transfer and linked the sending wallet to the investor.'
+);
+```
+
+Approved amounts appear in **Deposit history** and separately as **Approved crypto deposits** on the regular wallet. Deposit approval does not spend funds or place an investment. IRA funding and withdrawals are outside this flow. The private preview contains no receiving addresses or live submission endpoints.

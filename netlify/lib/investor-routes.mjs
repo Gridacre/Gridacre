@@ -1,6 +1,6 @@
 import { createSessionClient, readCookie, cookieSecurity } from './session.mjs';
 import { cryptoDepositBody } from './investor-crypto-view.mjs';
-import { cryptoDestinations } from './crypto-destinations.mjs';
+import { cryptoDestinations, depositAmountPattern } from './crypto-destinations.mjs';
 import { investorLightPage, lightInvestorRoutes } from './investor-light-view.mjs';
 import { investorActivityCsv, investorDashboardPage, investorLoginPage } from './investor-dashboard-view.mjs';
 
@@ -129,18 +129,26 @@ export function createInvestorRoutes(url, key, { cryptoEnabled = false } = {}) {
         const selected = params.get('asset');
         const destination = cryptoDestinations.find(item => item.id === selected);
         let message = '';
+        let amount = '';
+        let transaction = '';
         let status = 200;
         if (!read) {
-          if (!cryptoEnabled) return reply(request, 'Crypto deposits are disabled.', 503);
+          if (!cryptoEnabled) return reply(request, 'Crypto deposits are unavailable.', 503);
           if (!request.headers.get('content-type')?.startsWith('application/x-www-form-urlencoded')) return reply(request, 'Use the deposit form.', 415);
           const input = await request.text();
           if (input.length > 400) return reply(request, 'Deposit request is too large.', 413);
-          const txid = new URLSearchParams(input).get('txid')?.trim().replace(/^0x/i, '').toLowerCase();
+          const form = new URLSearchParams(input);
+          amount = form.get('amount')?.trim() ?? '';
+          transaction = form.get('txid')?.trim() ?? '';
+          const txid = transaction.replace(/^0x/i, '').toLowerCase();
           if (!destination || !txid || !/^[a-f0-9]{64}$/.test(txid)) {
             message = 'Enter a valid transaction ID for the selected asset.';
             status = 400;
+          } else if (!new RegExp('^' + depositAmountPattern(destination.decimals) + '$').test(amount)) {
+            message = 'Enter a positive amount in ' + destination.asset + ', with up to ' + destination.decimals + ' decimal places.';
+            status = 400;
           } else {
-            const { error } = await client.rpc('gridacre_submit_crypto_deposit', { p_asset:destination.id, p_txid:txid });
+            const { error } = await client.rpc('gridacre_submit_crypto_deposit', { p_asset: destination.id, p_txid: txid, p_amount: amount });
             if (!error) return redirect(request, '/dashboard/deposits?asset=' + destination.id + '&submitted=1', session.cookies);
             if (error.code !== '22023') throw error;
             message = 'You have too many pending deposits. Wait for review before submitting more.';
@@ -152,11 +160,11 @@ export function createInvestorRoutes(url, key, { cryptoEnabled = false } = {}) {
         let rows = [];
         if (cryptoEnabled) {
           const { data, error } = await client.from('gridacre_crypto_deposits')
-            .select('id,asset,txid,status,credited_cents,created_at').order('created_at', { ascending:false }).limit(50);
+            .select('id,asset,txid,status,credited_cents,created_at,reported_amount').order('created_at', { ascending:false }).limit(50);
           if (error) throw error;
           rows = data;
         }
-        const depositBody = await cryptoDepositBody({ selected, enabled:cryptoEnabled, rows, message });
+        const depositBody = await cryptoDepositBody({ selected, enabled: cryptoEnabled, rows, message, amount, txid: transaction });
         return reply(request, investorLightPage(data, { screen, depositBody }), status, undefined, {}, session.cookies);
       }
       const { data: total, error } = await client.rpc('gridacre_crypto_total');

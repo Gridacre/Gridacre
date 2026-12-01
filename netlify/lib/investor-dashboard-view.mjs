@@ -164,7 +164,7 @@ function holdingDetail(holding, id) {
 
 export function investorLoginPage({ error = '', forbidden = false } = {}) {
   return frame('Investor sign-in', `<div class="login"><h1>Investor sign-in</h1>
-<p>View your holdings, dividends and account activity.</p>
+<p>Sign in with the email on your Gridacre investor account.</p>
 ${error ? '<p class="notice" role="alert">' + escape(error) + '</p>' : ''}
 ${forbidden ? '<p><a href="/investor/login">Try signing in again</a></p>' : `<form action="/investor/login" method="post">
 <label>Email <input name="email" type="email" required autocomplete="username" maxlength="254"></label>

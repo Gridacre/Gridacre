@@ -1,31 +1,6 @@
 const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const scrollBehavior = reducedMotion ? 'auto' : 'smooth';
 
-const plot = document.querySelector('.bar-plot');
-const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov'];
-plot.dataset.series.split(',').forEach((item, index) => {
-  const [dividend, appreciation] = item.split(':').map(Number);
-  const total = dividend + appreciation;
-  const column = document.createElement('button');
-  column.type = 'button';
-  column.className = 'chart-column';
-  column.style.setProperty('--bar-height', total / 15 * 91 + '%');
-  column.style.setProperty('--dividend', dividend / total * 100 + '%');
-  column.setAttribute('aria-label', months[index] + ': ' + dividend + '% dividend yield and ' + appreciation + '% appreciation, illustrative');
-  const stack = document.createElement('span');
-  stack.className = 'chart-stack';
-  stack.append(document.createElement('i'));
-  const label = document.createElement('span');
-  label.className = 'chart-month';
-  label.textContent = months[index];
-  const tooltip = document.createElement('span');
-  tooltip.className = 'chart-tooltip';
-  tooltip.textContent = total.toFixed(1) + '% combined';
-  tooltip.setAttribute('aria-hidden', 'true');
-  column.append(stack, label, tooltip);
-  plot.append(column);
-});
-
 const rail = document.querySelector('[data-gallery]');
 const galleryCards = [...rail.querySelectorAll('button')];
 const photoDialog = document.querySelector('#photo-dialog');

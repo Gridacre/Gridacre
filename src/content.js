@@ -2,7 +2,7 @@ export const groups = {
   'Brand and navigation': {
     brand: 'Gridacre',
     navInvestments: 'Investments', navResources: 'Resources', navWealth: 'Wealth',
-    navAbout: 'About Us', navLogin: 'Log In', navAccount: 'Create Account'
+    navAbout: 'About Us', navLogin: 'Log In', navAccount: 'Investor access'
   },
   Hero: {
     heroLead: 'Invest in', heroAccent: 'Energy', heroLine: 'Infrastructure',
@@ -75,7 +75,7 @@ export const groups = {
     iraButton: 'Learn About IRA Investing',
     contactEyebrow: 'Get in Touch', contactTitle: 'Questions about Gridacre?',
     contactText: 'We would love to hear from you', contactButton: 'Contact Us',
-    footerNote: 'Gridacre is a portfolio demonstration. The projects and figures illustrate the design. The site does not accept investments or create accounts.'
+    footerNote: 'Renewable energy investing'
   }
 };
 

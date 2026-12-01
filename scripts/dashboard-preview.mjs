@@ -1,3 +1,4 @@
+import { cryptoDepositBody } from '../netlify/lib/investor-crypto-view.mjs';
 import { investorLightPage, dashboardPaths } from '../netlify/lib/investor-light-view.mjs';
 import { cp, mkdir, readFile, writeFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
@@ -80,6 +81,7 @@ body.phone-preview {
 .phone-preview .investor-panel { width:min(366px,calc(100% - 24px)) }
 `;
 
+const depositBody = await cryptoDepositBody({ preview: true });
 await mkdir(resolve(output, 'assets'), { recursive: true });
 await Promise.all([
   writeFile(resolve(output, 'dashboard-dark.html'), phone),
@@ -87,7 +89,7 @@ await Promise.all([
   writeFile(resolve(output, 'dashboard-dark-desktop.html'), dashboard),
   writeFile(resolve(output, 'dashboard-preview.html'), investorLightPage(sample, { preview: true, phone: false })),
   ...Object.entries(dashboardPaths(true)).filter(([screen]) => screen !== 'dark').map(([screen, filename]) =>
-    writeFile(resolve(output, filename.slice(1)), investorLightPage(sample, { preview: true, screen, asset: 'nhimbe' }))),
+    writeFile(resolve(output, filename.slice(1)), investorLightPage(sample, { preview: true, screen, asset: 'nhimbe', depositBody }))),
   ...['lulekani','bosmansdam','brazil','nhimbe','usa'].map(asset =>
     writeFile(resolve(output, 'dashboard-project-' + asset + '.html'), investorLightPage(sample, { preview: true, screen:'project', asset }))),
   writeFile(resolve(output, 'sample-account-activity.csv'), investorActivityCsv(sample)),
@@ -97,6 +99,7 @@ await Promise.all([
   cp(new URL('../public/assets/gridacre-wordmark-dark.webp', import.meta.url), resolve(output, 'dashboard-wordmark-dark.webp')),
   ...['body.ttf', 'medium.ttf', 'semibold.ttf', 'heading.ttf','index-brazil.webp','index-us.webp','index-africa.webp','lulekani.webp','nhimbe.webp','globe-land.json','gridacre-wordmark-dark.webp'].map(name =>
     cp(new URL('../public/assets/' + name, import.meta.url), resolve(output, 'assets', name))),
-  ...['investor-navigation.css', 'investor-navigation.js', 'investor-dashboard.js', 'investor-light-dashboard.css', 'investor-light-dashboard.js', 'investor-transfers.js', 'globe.js', 'builder.js'].map(name =>
+  cp(new URL('crypto-deposit-preview.js', import.meta.url), resolve(output, 'investor-crypto.js')),
+  ...['investor-navigation.css', 'investor-navigation.js', 'investor-dashboard.js', 'investor-light-dashboard.css', 'investor-light-dashboard.js', 'globe.js', 'builder.js'].map(name =>
     cp(new URL('../src/' + name, import.meta.url), resolve(output, name)))
 ]);

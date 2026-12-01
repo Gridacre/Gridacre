@@ -3,10 +3,14 @@ import { bech32, base58check } from '@scure/base';
 import { keccak_256 } from '@noble/hashes/sha3.js';
 
 export const cryptoDestinations = Object.freeze([
-  Object.freeze({ id: 'btc', asset: 'BTC', name: 'Bitcoin', network: 'Bitcoin Mainnet', address: 'bc1qe7jkhslkvqmaqzze6p7yk6kw6wr0arug2c6a2k' }),
-  Object.freeze({ id: 'usdt', asset: 'USDT', name: 'Tether', network: 'Tron (TRC-20)', address: 'TYrCW5bS1UxM1NeUVSuS8kXuytBC53zMEB', contract: 'TR7NHqjeKQxGTCi8q8ZY4pL8otSzgjLj6t' }),
-  Object.freeze({ id: 'usdc', asset: 'USDC', name: 'USD Coin', network: 'Base', address: '0xa8ad9a2bF3c9341bAC1c7CEb63a26cd29F401811', contract: '0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913' })
+  Object.freeze({ id: 'btc', decimals: 8, asset: 'BTC', name: 'Bitcoin', network: 'Bitcoin Mainnet', address: 'bc1qe7jkhslkvqmaqzze6p7yk6kw6wr0arug2c6a2k' }),
+  Object.freeze({ id: 'usdt', decimals: 6, asset: 'USDT', name: 'Tether', network: 'Tron (TRC-20)', address: 'TYrCW5bS1UxM1NeUVSuS8kXuytBC53zMEB', contract: 'TR7NHqjeKQxGTCi8q8ZY4pL8otSzgjLj6t' }),
+  Object.freeze({ id: 'usdc', decimals: 6, asset: 'USDC', name: 'USD Coin', network: 'Base', address: '0xa8ad9a2bF3c9341bAC1c7CEb63a26cd29F401811', contract: '0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913' })
 ]);
+
+export function depositAmountPattern(decimals) {
+  return `(?=.*[1-9])(?:0|[1-9][0-9]{0,11})(?:\\.[0-9]{1,${decimals}})?`;
+}
 
 const tron = base58check(bytes => createHash('sha256').update(bytes).digest());
 

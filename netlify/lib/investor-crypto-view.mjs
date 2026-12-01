@@ -1,8 +1,8 @@
 import QRCode from 'qrcode';
-import { cryptoDestinations } from './crypto-destinations.mjs';
+import { cryptoDestinations, depositAmountPattern } from './crypto-destinations.mjs';
 import { escape, money } from './investor-dashboard-view.mjs';
 
-export async function cryptoDepositBody({ selected, enabled = false, preview = false, rows = [], message = '' } = {}) {
+export async function cryptoDepositBody({ selected, enabled = false, preview = false, rows = [], message = '', amount = '', txid = '' } = {}) {
   const route = preview ? '/dashboard-deposits.html' : '/dashboard/deposits';
   const active = cryptoDestinations.find(item => item.id === selected) ?? cryptoDestinations[0];
   const usable = enabled && !preview;
@@ -13,7 +13,8 @@ export async function cryptoDepositBody({ selected, enabled = false, preview = f
   const history = rows.map(row => {
     const item = cryptoDestinations.find(candidate => candidate.id === row.asset);
     const status = row.status === 'approved' ? 'Credited' : row.status === 'rejected' ? 'Rejected' : 'Pending review';
-    return `<li><div><b>${item?.asset ?? ''}</b><small>${escape(row.txid)}</small></div><strong>${row.status === 'approved' ? money(BigInt(row.credited_cents)) + ' · ' : ''}${status}</strong></li>`;
+    return `<li><div><b>${item?.asset ?? ''}</b>${row.reported_amount ? `<small>${escape(row.reported_amount)} ${item?.asset ?? ''} reported</small>` : ''}
+      <small>${escape(row.txid)}</small></div><strong>${row.status === 'approved' ? money(BigInt(row.credited_cents)) + ' · ' : ''}${status}</strong></li>`;
   }).join('');
   return `<main id="main" class="crypto-deposit-screen">
     <h1>Deposit crypto</h1>
@@ -28,11 +29,15 @@ export async function cryptoDepositBody({ selected, enabled = false, preview = f
       <p data-copy-status role="status"></p>
       <p>Compare the full address against the address you verified separately before sending.</p>
       ${active.contract ? `<details><summary>Supported token contract</summary><code>${active.contract}</code></details>` : ''}`
-      : `<p>${preview ? 'Preview only. Live addresses and payments are disabled.' : 'Crypto deposits are currently disabled.'}</p>`}
+      : `<p>${preview ? 'Preview only. Live addresses and payments are disabled.' : 'Crypto deposits are unavailable.'}</p>`}
     </section>
     ${usable || preview ? `<form class="crypto-submission" action="${route}?asset=${active.id}" method="post"${preview ? ' data-demo-deposit' : ''}>
       <h2>Submit a transaction</h2>
-      <label for="deposit-txid">Transaction ID</label><input id="deposit-txid" name="txid" autocomplete="off" spellcheck="false" maxlength="66" required pattern="(?:0[xX])?[A-Fa-f0-9]{64}">
+      ${usable ? `<label for="deposit-amount">Amount sent (${active.asset})</label>
+      <input id="deposit-amount" name="amount" type="text" inputmode="decimal" autocomplete="off" maxlength="21"
+        required pattern="${depositAmountPattern(active.decimals)}" value="${escape(amount)}" aria-describedby="deposit-amount-hint">
+      <p id="deposit-amount-hint">Enter the amount after any withdrawal fee.</p>` : ''}
+      <label for="deposit-txid">Transaction ID</label><input id="deposit-txid" name="txid" autocomplete="off" spellcheck="false" maxlength="66" value="${escape(txid)}" required pattern="(?:0[xX])?[A-Fa-f0-9]{64}">
       <button class="light-cta" type="submit">Submit for review</button>
       <p data-deposit-message role="status">${escape(message)}</p>
     </form>` : ''}

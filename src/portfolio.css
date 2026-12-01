@@ -19,6 +19,7 @@
 .detail-card dd{margin:0;text-align:right;flex:none}
 .detail-card dt::after{content:"ⓘ";font-size:.78em;margin-left:6px;color:var(--deep);vertical-align:super}
 .detail-card.overview{grid-column:span 2;padding:15px}
+.details-grid-summary .detail-card.overview{grid-column:1 / -1}
 .overview p{font-size:.92rem;line-height:1.65;padding:7px 0}
 .donut{width:min(77%,220px);aspect-ratio:1;margin:30px auto 20px;border-radius:50%;background:conic-gradient(#b7f68b 0 16%,#f4f4f6 16% 17%,#95e362 17% 49%,#f4f4f6 49% 50%,#d9e4d6 50% 88%,#f4f4f6 88% 89%,#01362e 89% 99%,#f4f4f6 99%);mask:radial-gradient(circle,transparent 43%,#000 44%)}
 .chart-legend,.bar-legend{display:flex;justify-content:center;gap:6px 13px;flex-wrap:wrap;list-style:none;padding:0;margin:0 0 15px;font-size:.73rem}

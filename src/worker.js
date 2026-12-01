@@ -1,5 +1,5 @@
 import { groups, defaults } from './content.js';
-import { home, portfolio, editor, referenceTemplate, referenceStylesheet, referenceScript, globeScript, builderScript, publicChartsScript, externalReferenceAssets, transitionScript, mobilePreview, mobilePreviewScript, stylesheet, portfolioStylesheet, homepageScript, portfolioScript, editorScript, themeStylesheet, themeEditorScript, assets } from './compiled.js';
+import { home, portfolio, editor, referenceTemplate, referenceStylesheet, referenceScript, globeScript, builderScript, publicChartsScript, externalReferenceAssets, transitionScript, stylesheet, portfolioStylesheet, homepageScript, portfolioScript, editorScript, themeStylesheet, themeEditorScript, assets } from './compiled.js';
 
 const secured = {
   'content-security-policy': "default-src 'self'; img-src 'self' data: https://res.cloudinary.com https://www.energea.com; style-src 'self'; script-src 'self'; font-src 'self' https://www.energea.com; frame-src 'self'; media-src 'self' https://res.cloudinary.com; base-uri 'none'; form-action 'self'; frame-ancestors 'self'",
@@ -19,6 +19,10 @@ async function getContent(db) {
   const row = await db.read();
   const stored = row ? JSON.parse(row.payload) : {};
   const { theme, ...content } = stored;
+  if (content.footerNote === 'Gridacre is a portfolio demonstration. The projects and figures illustrate the design. The site does not accept investments or create accounts.') {
+    content.footerNote = defaults.footerNote;
+  }
+  if (content.navAccount === 'Create Account') content.navAccount = defaults.navAccount;
   return { content: { ...defaults, ...content }, theme: validateTheme(theme) || themeDefaults(), revision: row?.revision ?? 0 };
 }
 
@@ -74,7 +78,7 @@ async function buildPage(path, content, theme, { signedIn, preview } = {}) {
 }
 
 function addInvestorLinks(html, signedIn, navigation) {
-  const linked = html.replace(/<!-- INVESTOR LOGIN --><button class="([^"]+)" data-modal="login">([^<]*)<\/button><!-- \/INVESTOR LOGIN -->/g,
+  const linked = html.replace(investorLoginMarkup,
     (_, classes, label) => '<a class="' + classes + '" href="/dashboard">' + (signedIn ? 'My Dashboard' : label) + '</a>')
     .replace(/<!-- INVESTOR CTA -->(.*?)<!-- \/INVESTOR CTA -->/g,
       (_, original) => signedIn ? '<a class="cta green" href="/dashboard">My Dashboard <i>→</i></a>' : original);
@@ -85,6 +89,8 @@ function addInvestorLinks(html, signedIn, navigation) {
     .replace('</head>', '<link rel="stylesheet" href="/investor-navigation.css"><script src="/investor-navigation.js" defer></script></head>');
 }
 
+const investorLoginMarkup = /<!-- INVESTOR LOGIN --><button class="([^"]+)" data-modal="login">([^<]*)<\/button><!-- \/INVESTOR LOGIN -->/g;
+
 const sources = {
   '/theme.css': [themeStylesheet, 'text/css; charset=utf-8'],
   '/theme-editor.js': [themeEditorScript, 'text/javascript; charset=utf-8'],
@@ -94,8 +100,6 @@ const sources = {
   '/reference.css': [referenceStylesheet, 'text/css; charset=utf-8'],
   '/reference.js': [referenceScript, 'text/javascript; charset=utf-8'],
   '/transitions.js': [transitionScript, 'text/javascript; charset=utf-8'],
-  '/preview/mobile': [mobilePreview, 'text/html; charset=utf-8'],
-  '/mobile-preview.js': [mobilePreviewScript, 'text/javascript; charset=utf-8'],
   '/admin': [editor, 'text/html; charset=utf-8'],
   '/style.css': [stylesheet, 'text/css; charset=utf-8'],
   '/portfolio.css': [portfolioStylesheet, 'text/css; charset=utf-8'],
@@ -125,7 +129,7 @@ export default {
       }
       if (path === '/api/theme/pages' && request.method === 'GET') {
         const { routes } = await getReferenceData();
-        return json(Object.entries(routes).map(([value, entry]) => ({ value, label: value === '/' ? 'Homepage' : entry.title })));
+        return json(Object.entries(routes).filter(([value]) => !retiredPages.has(value)).map(([value, entry]) => ({ value, label: value === '/' ? 'Homepage' : entry.title })));
       }
       if (path === '/api/theme/slots' && request.method === 'GET') {
         const route = url.searchParams.get('page') || '/';
@@ -171,6 +175,10 @@ export default {
         return json({ content, theme, revision: revision + 1 });
       }
       if (request.method !== 'GET' && request.method !== 'HEAD') return json({ error: 'Method not allowed.' }, 405);
+      if (retiredPages.has(path)) {
+        const destination = investorEntryPaths.has(path) ? (env.investorPortal ? '/dashboard' : '/investments') : '/';
+        return new Response(null, { status: 302, headers: { location: destination, 'cache-control': 'no-store' } });
+      }
       const file = filePattern.exec(path);
       if (file) return serveMedia(request, env.BUCKET, file[1]);
       if (Object.hasOwn(sources, path)) {
@@ -198,7 +206,7 @@ export default {
           }
           const headers = { 'cache-control': 'no-store' };
           if (page.usesInlineStyles) headers['content-security-policy'] = secured['content-security-policy'].replace("style-src 'self'", "style-src 'self' 'unsafe-inline'");
-          const html = env.investorPortal ? addInvestorLinks(page.html, env.investorSignedIn, env.investorNavigation) : page.html;
+          const html = env.investorPortal ? addInvestorLinks(page.html, env.investorSignedIn, env.investorNavigation) : page.html.replace(investorLoginMarkup, '');
           return respond(request.method === 'HEAD' ? null : html, 'text/html; charset=utf-8', 200, headers);
         }
       }

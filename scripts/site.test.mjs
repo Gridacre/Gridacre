@@ -40,25 +40,28 @@ test('homepage branding and copy can be previewed and saved through authenticate
   assert.match(await portfolioPage.text(), /<h1>Solarize Africa<\/h1>/);
   assert.equal((await send('/assets/globe-land.json')).headers.get('content-type'), 'application/json; charset=utf-8');
   assert.equal((await send('/investment/8')).status, 404);
-  const mobilePreview = await send('/preview/mobile');
-  assert.equal(mobilePreview.status, 200);
-  assert.match(mobilePreview.headers.get('content-security-policy'), /frame-src 'self'/);
-  const mobileHtml = await mobilePreview.text();
-  assert.match(mobileHtml, /value="375" selected/);
-  assert.match(mobileHtml, /href="\/investment\/9" target="phone-preview"/);
-  assert.match(mobileHtml, /href="\/product\/1" target="phone-preview"/);
+  for (const path of ['/mobile', '/preview/mobile']) {
+    const retired = await send(path);
+    assert.equal(retired.status, 302);
+    assert.equal(retired.headers.get('location'), '/');
+  }
+  const getStarted = await send('/get-started');
+  assert.equal(getStarted.status, 302);
+  assert.equal(getStarted.headers.get('location'), '/investments');
+  const investorStart = await worker.fetch(new Request('https://test.invalid/get-started'), { ...env, investorPortal: true });
+  assert.equal(investorStart.headers.get('location'), '/dashboard');
+  assert.doesNotMatch(homepageBefore, /View app preview|portfolio demonstration/i);
   const builderPage = await (await send('/product/1')).text();
   assert.equal((builderPage.match(/data-allocation>/g) || []).length, 4);
   assert.match(builderPage, /data-auto-rotate/);
   const usPage = await (await send('/investment/7')).text();
   assert.match(usPage, /Investment Allocations.*Historical Performance.*data-project-globe.*Sandlot.*Risk Management/s);
   assert.equal((await send('/public-charts.js')).status, 200);
-  assert.match(mobileHtml, /<iframe id="phone-preview" name="phone-preview" src="\/"/);
-  assert.equal((await send('/mobile-preview.js')).status, 200);
+  assert.equal((await send('/mobile-preview.js')).status, 404);
 
   const initial = await (await send('/api/editor', { editor: true })).json();
   const logo = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jc7sAAAAASUVORK5CYII=';
-  const payload = { content: { ...initial.content, heroLead: 'Build & Test <script>', africaTitle: 'Solarize <Africa>', logo }, revision: initial.revision };
+  const payload = { content: { ...initial.content, heroLead: 'Build & Test <script>', footerNote: 'Gridacre is a portfolio demonstration. The projects and figures illustrate the design. The site does not accept investments or create accounts.', africaTitle: 'Solarize <Africa>', logo }, revision: initial.revision };
   const preview = await send('/api/preview', { method: 'POST', editor: true, payload });
   assert.equal(preview.status, 200);
   assert.match(await preview.text(), /Build &amp; Test &lt;script&gt;/);
@@ -77,6 +80,7 @@ test('homepage branding and copy can be previewed and saved through authenticate
   const homepage = await (await send('/')).text();
   assert.match(homepage, /Build &amp; Test &lt;script&gt;/);
   assert.ok(homepage.includes(logo));
+  assert.doesNotMatch(homepage, /portfolio demonstration/i);
   const savedPortfolio = await (await send('/investment/9')).text();
   assert.match(savedPortfolio, /<h1>Solarize &lt;Africa&gt;<\/h1>/);
   assert.ok(savedPortfolio.includes(logo));
