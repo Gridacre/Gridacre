@@ -1,0 +1,138 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow"><title>{{africaTitle}} — {{brand}}</title>
+<link rel="icon" href="/assets/gridacre-mark.png"><link rel="stylesheet" href="/style.css"><link rel="stylesheet" href="/theme.css"><link rel="stylesheet" href="/portfolio.css">
+<script defer src="/home.js"></script><script defer src="/transitions.js"></script><script type="module" src="/portfolio.js"></script><script type="module" src="/globe.js"></script>
+</head>
+<body class="portfolio-page">
+{{>header}}
+<main id="home">
+  <section class="africa-hero">
+    <img src="/assets/africa-hero.webp" alt="Rooftop solar panels in Cape Town with a mountain range in the distance" fetchpriority="high">
+    <div><h1>{{africaTitle}}</h1><p>{{africaSubtitle}}</p><div class="hero-actions">
+      <button class="cta light" data-modal="africaVideo">{{africaVideo}} <i>▷</i></button>
+      <button class="cta green" data-modal="login">{{navLogin}} <i>↪</i></button>
+    </div></div>
+  </section>
+  <section class="portfolio-section">
+    <h2 class="reveal">{{detailsTitle}}</h2>
+    <div class="details-grid reveal">
+      <article class="detail-card"><h3>{{metricsTitle}}</h3><dl><div><dt>Realized Portfolio IRR</dt><dd>{{africaRate}}</dd></div><div><dt>Total Invested</dt><dd>{{africaInvested}}</dd></div><div><dt>Target Raise</dt><dd>{{africaRaise}}</dd></div></dl></article>
+      <article class="detail-card"><h3>{{scheduleTitle}}</h3><dl><div><dt>Distributions</dt><dd>Monthly</dd></div><div><dt>Target Term</dt><dd>Open-ended</dd></div><div><dt>Liquidity</dt><dd>3-year hold period</dd></div></dl></article>
+      <article class="detail-card"><h3>{{structureTitle}}</h3><dl><div><dt>Tax Document</dt><dd>1099-DIV / 1099-B</dd></div><div><dt>Offering Structure</dt><dd>Reg A+ Tier 2</dd></div><div><dt>Investment Minimum</dt><dd>$100</dd></div></dl></article>
+
+      <article class="detail-card allocation"><h3>{{allocationsTitle}}</h3><div class="donut" role="img" aria-label="Illustrative allocations for project equity, loans, short-term investments, and cash"></div><ul class="chart-legend"><li>Project Equity</li><li>Loans</li><li>Short-Term Investments</li><li>Cash</li></ul></article>
+      <article class="detail-card overview"><h3>{{overviewTitle}}</h3><p>{{africaOverview}}</p><p>{{africaOperations}}</p><p>{{africaDistributions}}</p></article>
+    </div>
+  </section>
+
+  <section class="portfolio-section" id="historical">
+    <h2 class="reveal">{{historyTitle}}</h2>
+    <div class="history-card reveal">
+      <div class="history-head"><div><p>IRR</p><strong data-count>{{africaRate}}</strong></div><ul class="bar-legend"><li>Dividend Yield</li><li>Appreciation</li></ul></div>
+      <div class="history-badges"><span><strong>5.8%</strong> Avg Dividend Yield</span><span><strong>4.5%</strong> Avg Appreciation</span></div>
+      <div class="chart"><div class="chart-axis" aria-hidden="true"><span>15%</span><span>10%</span><span>5%</span><span>0%</span></div><div class="bar-plot" role="group" aria-label="Illustrative monthly returns" data-series="5.4:3.9,5.8:4.8,5.6:5.2,5.5:4.3,5.6:4.8,5.8:5.3,5.9:6.2,5.9:4.9,5.8:5.2,6:6.1,5.9:4.8"></div></div>
+      <p class="chart-note">Illustrative chart for this portfolio recreation. Historical performance does not guarantee future results.</p>
+    </div>
+  </section>
+
+  <section class="portfolio-section projects">
+    <div class="project-map reveal"><h2>{{mapTitle}}</h2><div class="globe-frame"><canvas class="project-globe" data-project-globe aria-label="Globe showing Solarize Africa projects">Drag the globe or use the asset list to see projects.</canvas><div class="globe-controls" aria-label="Map controls"><button type="button" data-zoom="1" aria-label="Zoom in">+</button><button type="button" data-zoom="-1" aria-label="Zoom out">−</button></div><p data-map-selection role="status">Select a project to locate it on the map.</p></div></div>
+    <div class="reveal"><h2>{{assetsTitle}}</h2><ul class="asset-list">
+      <li><button type="button" data-longitude="30.31" data-latitude="-23.88" aria-pressed="false"><span><strong>SPAR Lulekani</strong><small>System size · 372 kW</small></span><span class="asset-status ">Cash Flowing</span></button></li>
+      <li><button type="button" data-longitude="18.71" data-latitude="-33.91" aria-pressed="false"><span><strong>Anchor Foods</strong><small>System size · 119 kW</small></span><span class="asset-status ">Cash Flowing</span></button></li>
+      <li><button type="button" data-longitude="18.48" data-latitude="-34.05" aria-pressed="false"><span><strong>CPOA - Avondrust</strong><small>System size · 87 kW</small></span><span class="asset-status ">Cash Flowing</span></button></li>
+      <li><button type="button" data-longitude="18.54" data-latitude="-33.82" aria-pressed="false"><span><strong>CPOA - Trianon</strong><small>System size · 147 kW</small></span><span class="asset-status ">Cash Flowing</span></button></li>
+      <li><button type="button" data-longitude="18.56" data-latitude="-33.94" aria-pressed="false"><span><strong>Connaught Park</strong><small>System size · 471 kW</small></span><span class="asset-status ">Cash Flowing</span></button></li>
+      <li><button type="button" data-longitude="27.92" data-latitude="-32.99" aria-pressed="false"><span><strong>Baysville School</strong><small>System size · 104 kW</small></span><span class="asset-status ">Cash Flowing</span></button></li>
+      <li><button type="button" data-longitude="18.72" data-latitude="-34.05" aria-pressed="false"><span><strong>Zandvliet Care Facility</strong><small>System size · 138 kW</small></span><span class="asset-status ">Cash Flowing</span></button></li>
+      <li><button type="button" data-longitude="18.49" data-latitude="-33.98" aria-pressed="false"><span><strong>CPOA - Quadrant Gardens</strong><small>System size · 107 kW</small></span><span class="asset-status ">Cash Flowing</span></button></li>
+      <li><button type="button" data-longitude="18.44" data-latitude="-34.03" aria-pressed="false"><span><strong>CPOA - Constantia Place</strong><small>System size · 144 kW</small></span><span class="asset-status ">Cash Flowing</span></button></li>
+      <li><button type="button" data-longitude="18.63" data-latitude="-33.9" aria-pressed="false"><span><strong>Laerskool Havinga</strong><small>System size · 84 kW + storage</small></span><span class="asset-status ">Cash Flowing</span></button></li>
+      <li><button type="button" data-longitude="18.56" data-latitude="-33.86" aria-pressed="false"><span><strong>Bosmansdam High School</strong><small>System size · 80 kW + storage</small></span><span class="asset-status ">Cash Flowing</span></button></li>
+      <li><button type="button" data-longitude="18.47" data-latitude="-34.08" aria-pressed="false"><span><strong>CPOA - Eventide</strong><small>System size · 44 kW</small></span><span class="asset-status ">Cash Flowing</span></button></li>
+      <li><button type="button" data-longitude="20.12" data-latitude="-33.79" aria-pressed="false"><span><strong>High School Montagu</strong><small>System size · 71 kW</small></span><span class="asset-status ">Cash Flowing</span></button></li>
+      <li><button type="button" data-longitude="19.91" data-latitude="-33.8" aria-pressed="false"><span><strong>Robertson Preparatory School</strong><small>System size · 115 kW</small></span><span class="asset-status ">Cash Flowing</span></button></li>
+      <li><button type="button" data-longitude="20.44" data-latitude="-34.02" aria-pressed="false"><span><strong>Swellendam Secondary School</strong><small>System size · 72 kW</small></span><span class="asset-status ">Cash Flowing</span></button></li>
+      <li><button type="button" data-longitude="28.05" data-latitude="-26.15" aria-pressed="false"><span><strong>YO Residence</strong><small>System size · 281 kW</small></span><span class="asset-status ">Cash Flowing</span></button></li>
+      <li><button type="button" data-longitude="31.1" data-latitude="-18.15" aria-pressed="false"><span><strong>Nhimbe Fresh</strong><small>System size · 0.51 MW</small></span><span class="asset-status sold">Sold</span></button></li>
+
+    </ul></div>
+  </section>
+
+  <section class="portfolio-section" id="risks">
+    <div class="reveal"><p class="eyebrow"><i>◈</i> Addressing risks and opportunities</p><h2>{{riskTitle}}</h2><a class="offering" href="https://res.cloudinary.com/energea/image/upload/Energea_Portfolio_3_Africa_LP_-_2026_-_PQA_v2_hn8f5l" target="_blank" rel="noopener">{{riskLink}} <i>↗</i></a></div>
+    <div class="risk-grid reveal">
+      <details name="portfolio-risk"><summary>Foreign Country</summary><div class="risk-copy"><p>Operating in a foreign country can expose projects to policy changes, unexpected fees and taxes, and contractual disputes.</p><div><h3>Mitigating factors</h3><span>Solution ✓</span><p>Gridacre works with local partners and develops practices suited to the specific markets where it operates.</p></div></div></details>
+      <details name="portfolio-risk"><summary>Foreign Exchange Rates</summary><div class="risk-copy"><p>Cash flows denominated in a local currency can rise or fall in U.S. dollar terms as exchange rates move.</p><div><h3>Mitigating factors</h3><span>Solution ✓</span><p>The portfolio monitors currency exposure and considers the currency of a project’s contracts and operating costs before investing.</p></div></div></details>
+      <details name="portfolio-risk"><summary>Load Shedding</summary><div class="risk-copy"><p>Grid interruptions can affect electricity supply and change how a facility uses the power generated by a solar project.</p><div><h3>Mitigating factors</h3><span>Solution ✓</span><p>Battery backup systems can let sites use solar power during grid interruptions.</p></div></div></details>
+      <details name="portfolio-risk"><summary>Customer Default</summary><div class="risk-copy"><p>A customer may make late payments or fail to meet its obligations under a contract.</p><div><h3>Mitigating factors</h3><span>Solution ✓</span><p>Customer underwriting and a diversified set of contracts reduce exposure to any single customer.</p></div></div></details>
+      <details name="portfolio-risk"><summary>Theft / Damage</summary><div class="risk-copy"><p>Projects can be damaged by theft, severe weather, or equipment failures.</p><div><h3>Mitigating factors</h3><span>Solution ✓</span><p>Security measures, maintenance, and applicable insurance reduce exposure to physical losses.</p></div></div></details>
+      <details name="portfolio-risk"><summary>Solar Irradiance</summary><div class="risk-copy"><p>Solar output changes with the weather and can differ from long-term forecasts.</p><div><h3>Mitigating factors</h3><span>Solution ✓</span><p>Production estimates use long-term site data and account for seasonal variability.</p></div></div></details>
+      <details name="portfolio-risk"><summary>Construction</summary><div class="risk-copy"><p>Delays, cost increases, or construction defects can affect project returns.</p><div><h3>Mitigating factors</h3><span>Solution ✓</span><p>Contracts can define deadlines, testing standards, and remedies for delays.</p></div></div></details>
+      <details name="portfolio-risk"><summary>Materials / Equipment</summary><div class="risk-copy"><p>Equipment availability, price changes, and defects can add costs or cause delays.</p><div><h3>Mitigating factors</h3><span>Solution ✓</span><p>Supplier review, warranties, and procurement planning help manage equipment risk.</p></div></div></details>
+
+    </div>
+  </section>
+
+  <section class="portfolio-section gallery-section">
+    <div class="intro reveal"><p class="eyebrow"><i>◇</i> {{galleryEyebrow}}</p><h2>{{galleryTitle}}</h2></div>
+    <div class="gallery-rail reveal" tabindex="0" aria-label="Project photo gallery" data-gallery>
+      <button class="gallery-card" type="button"><img src="/assets/nhimbe.webp" alt="" loading="lazy"><span>Nhimbe Fresh [SOLD] · 0.51 MW</span></button>
+      <button class="gallery-card" type="button"><img src="/assets/lulekani.webp" alt="" loading="lazy"><span>SPAR Lulekani · 372 kW</span></button>
+      <button class="gallery-card" type="button"><img src="/assets/anchor.webp" alt="" loading="lazy"><span>Anchor Foods · 119 kW</span></button>
+      <button class="gallery-card" type="button"><img src="/assets/zandvliet.webp" alt="" loading="lazy"><span>Zandvliet Care Facility · 138 kW</span></button>
+      <button class="gallery-card" type="button"><img src="/assets/avondrust.webp" alt="" loading="lazy"><span>CPOA - Avondrust · 188 kW</span></button>
+      <button class="gallery-card" type="button"><img src="/assets/connaught.webp" alt="" loading="lazy"><span>Connaught Park · 471 kW</span></button>
+      <button class="gallery-card" type="button"><img src="/assets/baysville.webp" alt="" loading="lazy"><span>Baysville School · 104 kW</span></button>
+      <button class="gallery-card" type="button"><img src="/assets/constantia.webp" alt="" loading="lazy"><span>CPOA - Constantia Place · 144 kW</span></button>
+      <button class="gallery-card" type="button"><img src="/assets/yo.webp" alt="" loading="lazy"><span>YO Residence · 281 kW</span></button>
+
+    </div>
+    <div class="gallery-controls"><button type="button" data-gallery-move="-1" aria-label="Previous photos">←</button><button type="button" data-gallery-move="1" aria-label="Next photos">→</button></div>
+    <dialog id="photo-dialog" aria-labelledby="photo-caption"><button class="close" type="button" aria-label="Close photo">×</button><img alt=""><p id="photo-caption"></p><div class="gallery-controls"><button type="button" data-photo-move="-1" aria-label="Previous photo">←</button><button type="button" data-photo-move="1" aria-label="Next photo">→</button></div></dialog>
+  </section>
+
+  <section class="portfolio-section timeline-section">
+    <div class="intro reveal"><p class="eyebrow"><i>↗</i> {{timelineEyebrow}}</p><h2>{{timelineTitle}}</h2></div>
+    <ol class="timeline">
+      <li class="reveal"><time>March ’26</time><article><h3>SPAR Lulekani Acquisition</h3><p>Solarize Africa acquired the remaining equity in the SPAR Lulekani rooftop solar project in South Africa, bringing ownership to 100%.</p></article></li>
+      <li class="reveal"><time>December ’25</time><article><h3>Project Operational: YO Residence</h3><p>The YO Residence solar project turned on and began generating electricity.</p></article></li>
+      <li class="reveal"><time>December ’25</time><article><h3>New Project: YO Residence</h3><p>Solarize Africa acquired a 281 kW project at YO Residence.</p></article></li>
+      <li class="reveal"><time>November ’25</time><article><h3>Notes from the Field: Solarize Africa</h3><p>The team shared an update from the South Africa portfolio and its operating projects.</p></article></li>
+      <li class="reveal"><time>February ’25</time><article><h3>New O&amp;M Partner: Ntoza Solar</h3><p>Ntoza Solar was contracted to handle operations and maintenance across the South Africa portfolio.</p></article></li>
+      <li class="reveal"><time>January ’25</time><article><h3>Transfer of Project Ownership and Management</h3><p>Gridacre consolidated ownership and management of its Solarize Africa assets, including projects previously managed in part by the Sun Exchange.</p></article></li>
+      <li class="reveal" hidden><time>December ’24</time><article><h3>Agreement With The Sun Exchange</h3><p>Gridacre established a structure to take over rights and management for the remaining projects.</p></article></li>
+
+    </ol>
+    <button class="timeline-more text-link" type="button" aria-expanded="false">See More</button>
+  </section>
+  <section class="portfolio-section" id="documents">
+    <h2 class="reveal">{{documentsTitle}}</h2>
+    <div class="docs-grid reveal">
+      <a href="https://res.cloudinary.com/energea/image/upload/Energea_Portfolio_3_Africa_LP_-_2026_-_PQA_v2_hn8f5l" target="_blank" rel="noopener">Solarize South Africa - Offering Circular <i>↗</i></a>
+      <a href="https://res.cloudinary.com/energea/image/upload/Port_3_Retail_v2hqfk" target="_blank" rel="noopener">Solarize Africa - Source Fact Sheet <i>↗</i></a>
+      <a href="https://www.sec.gov/edgar/browse/?CIK=0001865547" target="_blank" rel="noopener">View all SEC filings <i>↗</i></a>
+    </div>
+    <h3 class="memos-title reveal">{{memosTitle}}</h3>
+    <div class="docs-grid reveal">
+      <a href="https://res.cloudinary.com/energea/image/upload/v1/energea/project-docs/kawasucloganqc87pzpi" target="_blank" rel="noopener">Solarize Africa - Project Memo - SPAR Lulekani <small>PDF</small><i>↗</i></a>
+      <a href="https://res.cloudinary.com/energea/image/upload/v1/energea/project-docs/eedbprvi8b5rpkm4goap" target="_blank" rel="noopener">Solarize Africa - Project Memo - Anchor Foods <small>PDF</small><i>↗</i></a>
+      <a href="https://res.cloudinary.com/energea/image/upload/v1/energea/project-docs/n6xcdjzsxqokoxsrhyux" target="_blank" rel="noopener">Solarize Africa - Project Memo - CPOA - Avondrust <small>PDF</small><i>↗</i></a>
+      <a href="https://res.cloudinary.com/energea/image/upload/v1/energea/project-docs/lb4eijdygta6wqovnmvv" target="_blank" rel="noopener">Solarize Africa - Project Memo - CPOA - Trianon <small>PDF</small><i>↗</i></a>
+      <a href="https://res.cloudinary.com/energea/image/upload/v1/energea/project-docs/fqlu5eu6wgo7osy1ml9l" target="_blank" rel="noopener">Solarize Africa - Project Memo - Connaught Park <small>PDF</small><i>↗</i></a>
+      <a href="https://res.cloudinary.com/energea/image/upload/v1/energea/project-docs/kuijvbhowcnmgilji37m" target="_blank" rel="noopener">Solarize Africa - Project Memo - Baysville School <small>PDF</small><i>↗</i></a>
+      <a href="https://res.cloudinary.com/energea/image/upload/v1/energea/project-docs/qpsl9a0fnyqfzyuuuvwm" target="_blank" rel="noopener">Solarize Africa - Project Memo - Zandvliet Care Facility <small>PDF</small><i>↗</i></a>
+      <a href="https://res.cloudinary.com/energea/image/upload/v1/energea/project-docs/g8jvcycbbvnscefmwvqg" target="_blank" rel="noopener">Solarize Africa - Project Memo - CPOA - Quadrant Gardens <small>PDF</small><i>↗</i></a>
+      <a href="https://res.cloudinary.com/energea/image/upload/v1/energea/project-docs/hxewi8xtuwve0lhwrqly" target="_blank" rel="noopener">Solarize Africa - Project Memo - CPOA - Constantia Place <small>PDF</small><i>↗</i></a>
+      <a href="https://res.cloudinary.com/energea/image/upload/v1/energea/project-docs/oxwxb0gehfuwnoma1ws3" target="_blank" rel="noopener">Solarize Africa - Project Memo - Laerskool Havinga <small>PDF</small><i>↗</i></a>
+
+    </div>
+  </section>
+</main>
+{{>footer}}
+{{>dialog}}
+</body>
+</html>

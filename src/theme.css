@@ -1,0 +1,45 @@
+.theme-editor-nav{display:flex;gap:10px;flex-wrap:wrap;margin:0 0 16px}
+.theme-editor-nav a{padding:8px 12px;background:#fff;border-radius:12px;text-decoration:underline}
+.theme-editor fieldset{border:0;padding:0;margin:0;min-width:0}
+.theme-editor select{display:block;width:100%;max-width:520px;padding:9px 11px;border:1px solid #a9b8b3;border-radius:8px;color:var(--ink);background:#fff;font:inherit}
+.theme-page-label{margin:15px 0}
+.theme-slot,.theme-document-row{display:grid;align-items:start;gap:14px;padding:12px 0;border-bottom:1px solid #e3e8e3}
+.theme-slot{grid-template-columns:96px minmax(0,1fr)}
+.theme-slot img{width:96px;height:76px;object-fit:contain;margin:auto;background:#edf2ed;border-radius:8px}
+.theme-slot-main{display:grid;justify-items:start;gap:8px;min-width:0}
+.theme-slot-main strong{overflow-wrap:anywhere}
+.theme-slot-main input,.theme-slot-main select{max-width:100%}
+.theme-pdf-link{background:#f2f6f1;padding:10px;border-radius:8px;text-decoration:underline}
+.theme-slots-group h3,#theme-documents h3,.theme-library h3{font-size:1.25rem;margin:16px 0 5px}
+#theme-documents>select,#theme-documents>input,.theme-library input{margin:8px 0}
+.theme-document-row{grid-template-columns:minmax(0,1fr) auto auto;align-items:center}
+.theme-table-row{display:grid;grid-template-columns:repeat(4,minmax(0,1fr)) 82px;gap:6px;margin-bottom:8px}
+.theme-table-row label,.theme-table-row button{font-size:.73rem}
+#theme-comparison>.cta{margin-top:6px}
+#theme-media-status{color:var(--deep);min-height:22px}
+#theme-library{display:flex;gap:9px 14px;flex-wrap:wrap}
+.theme-documents{width:100%;padding-inline:clamp(18px,5vw,65px)}
+.theme-documents .docs-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px;margin-top:15px}
+.theme-documents .docs-grid>a{padding:14px;border-radius:12px;background:var(--paper);display:flex;justify-content:space-between;gap:10px}
+@media(max-width:550px){.theme-slot{grid-template-columns:64px minmax(0,1fr)}.theme-slot img{width:64px;height:64px}.theme-document-row{grid-template-columns:minmax(0,1fr) auto}.theme-table-row{grid-template-columns:repeat(4,minmax(0,1fr))}.theme-table-row button{grid-column:1/-1}.theme-documents .docs-grid{grid-template-columns:1fr}}
+
+.theme-login {
+  display: grid;
+  gap: 1rem;
+  max-width: 26rem;
+}
+.theme-login label {
+  display: grid;
+  gap: .4rem;
+}
+.theme-login input {
+  width: 100%;
+  padding: .7rem;
+  border: 1px solid currentColor;
+  border-radius: .35rem;
+  background: #fff;
+  color: #192522;
+}
+.theme-login .cta {
+  justify-self: start;
+}

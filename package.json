@@ -1,0 +1,17 @@
+{
+  "name": "gridacre-netlify",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "dev": "npm run build && node scripts/local.mjs",
+    "test": "npm run build && node --test scripts/*.test.mjs",
+    "build:netlify": "node scripts/build.mjs --netlify"
+  },
+  "dependencies": {
+    "@supabase/supabase-js": "2.120.0"
+  },
+  "engines": {
+    "node": ">=22.13.0"
+  }
+}

@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<title>Content editor</title>
+<!-- HOST SETTINGS -->
+<link rel="icon" href="/assets/gridacre-mark.png"><link rel="stylesheet" href="/style.css"><link rel="stylesheet" href="/theme.css"><script type="module" src="/admin.js"></script>
+</head>
+<body class="editor theme-editor">
+<header class="editor-header"><div><h1>Theme editor</h1><p>Manage the site’s images, documents, comparison table, copy, and logo.</p></div><a class="cta pale" href="/" target="_blank" rel="noopener">Open homepage ↗</a></header>
+<main>
+  <nav class="theme-editor-nav" aria-label="Editor sections"><a href="#edit-media">Images &amp; PDFs</a><a href="#edit-comparison">Comparison table</a><a href="#edit-copy">Text &amp; logo</a></nav>
+  <form id="content-form">
+    <details id="edit-media" open>
+      <summary>Images and PDFs</summary>
+      <fieldset id="theme-media" disabled>
+        <label class="theme-page-label">Page <select id="theme-page"><option value="/">Homepage</option></select></label>
+        <p id="theme-media-status" role="status"></p>
+        <details id="theme-page-copy"><summary>Text on this page</summary></details>
+        <div id="theme-slots"></div>
+        <div id="theme-documents"></div>
+        <div class="theme-library">
+          <h3>Media library</h3>
+          <p>Images up to 12 MB and PDFs up to 25 MB. Upload a file here to reuse it across pages.</p>
+          <input id="theme-upload" type="file" aria-label="Upload an image or PDF to the library" accept="image/png,image/jpeg,image/webp,image/gif,image/avif,application/pdf,.pdf">
+          <div id="theme-library"></div>
+        </div>
+      </fieldset>
+    </details>
+    <details id="edit-comparison">
+      <summary>Homepage comparison table</summary>
+      <p>Edit the headings, years, and values shown in the returns table.</p>
+      <div id="theme-comparison"></div>
+    </details>
+    <div id="edit-copy"></div>
+    <div class="editor-logo"><div><h2>Logo</h2><p>Upload a PNG, JPEG, or WebP up to 400 KB. It will appear in the header, comparison table, and footer.</p><input id="upload" type="file" accept="image/png,image/jpeg,image/webp"><button id="reset-logo" type="button" class="text-link">Use Gridacre logo</button></div><img id="logo-preview" src="/assets/gridacre-wordmark-dark.webp" alt="Current logo"></div>
+    <div id="fields"></div>
+    <div class="editor-toolbar"><p id="editor-status" role="status" aria-live="polite">Loading content…</p><select id="preview-page" class="preview-select" aria-label="Page to preview"><option value="/">Homepage</option><option value="/investment/9">Solarize Africa</option></select><button id="preview" class="cta pale" type="button" disabled>Preview changes</button><button id="save" class="cta green" type="submit" disabled>Save changes</button></div>
+  </form>
+  <!-- EDITOR SESSION -->
+  <dialog id="preview-dialog" aria-label="Page preview"><button class="close" aria-label="Close preview">×</button><iframe id="preview-frame" title="Page preview" src="about:blank"></iframe></dialog>
+</main>
+</body>
+</html>
