@@ -8,7 +8,7 @@ const routes = new Set([...Object.keys(lightInvestorRoutes), '/dashboard/activit
 const privateHeaders = {
   'cache-control': 'private, no-store',
   'x-content-type-options': 'nosniff',
-  'referrer-policy': 'no-referrer',
+  'referrer-policy': 'same-origin',
   'x-robots-tag': 'noindex, nofollow',
   'content-security-policy': "default-src 'none'; style-src 'self'; font-src 'self'; script-src 'self'; img-src 'self'; connect-src 'self'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'"
 };
