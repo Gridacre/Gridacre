@@ -1,11 +1,11 @@
 import { createHash } from 'node:crypto';
-import { bech32, base58check } from '@scure/base';
+import { bech32, bech32m, base58check } from '@scure/base';
 import { keccak_256 } from '@noble/hashes/sha3.js';
 
 export const cryptoDestinations = Object.freeze([
-  Object.freeze({ id: 'btc', decimals: 8, asset: 'BTC', name: 'Bitcoin', network: 'Bitcoin Mainnet', address: 'bc1qe7jkhslkvqmaqzze6p7yk6kw6wr0arug2c6a2k' }),
-  Object.freeze({ id: 'usdt', decimals: 6, asset: 'USDT', name: 'Tether', network: 'Tron (TRC-20)', address: 'TYrCW5bS1UxM1NeUVSuS8kXuytBC53zMEB', contract: 'TR7NHqjeKQxGTCi8q8ZY4pL8otSzgjLj6t' }),
-  Object.freeze({ id: 'usdc', decimals: 6, asset: 'USDC', name: 'USD Coin', network: 'Base', address: '0xa8ad9a2bF3c9341bAC1c7CEb63a26cd29F401811', contract: '0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913' })
+  Object.freeze({ id: 'btc', decimals: 8, asset: 'BTC', name: 'Bitcoin', network: 'Bitcoin Mainnet', address: 'bc1qc9atczdkenjpcqvvcdqnnvwf7t8f7gn5q635jw' }),
+  Object.freeze({ id: 'usdt', decimals: 6, asset: 'USDT', name: 'Tether', network: 'Tron (TRC-20)', address: 'TXy2xewhDeEt13RbwaxyiQS6RwB1wdg6Gf', contract: 'TR7NHqjeKQxGTCi8q8ZY4pL8otSzgjLj6t' }),
+  Object.freeze({ id: 'usdc', decimals: 6, asset: 'USDC', name: 'USD Coin', network: 'Base', address: '0x94504F4B34CDADf88955da22576625E0F1F50a15', contract: '0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913' })
 ]);
 
 export function depositAmountPattern(decimals) {
@@ -39,5 +39,27 @@ for (const destination of cryptoDestinations) {
   if (!validateDestination(destination.id, destination.address) ||
       (destination.contract && !validateDestination(destination.id, destination.contract))) {
     throw new Error('Invalid crypto configuration for ' + destination.id);
+  }
+}
+
+export function validateWithdrawalDestination(id, address) {
+  if (id === 'usdc' && /^0x0{40}$/.test(address)) return false;
+  if (validateDestination(id, address)) return true;
+  if (id === 'usdc') {
+    return /^0x[0-9a-fA-F]{40}$/.test(address) &&
+      (address.slice(2) === address.slice(2).toLowerCase() || address.slice(2) === address.slice(2).toUpperCase()) &&
+      !/^0x0{40}$/.test(address);
+  }
+  if (id !== 'btc') return false;
+  try {
+    if (/^bc1/i.test(address)) {
+      const { prefix, words } = bech32m.decode(address);
+      const size = bech32m.fromWords(words.slice(1)).length;
+      return prefix === 'bc' && words[0] >= 1 && words[0] <= 16 && size >= 2 && size <= 40;
+    }
+    const bytes = tron.decode(address);
+    return bytes.length === 21 && [0, 5].includes(bytes[0]);
+  } catch {
+    return false;
   }
 }

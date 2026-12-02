@@ -1,6 +1,6 @@
 import { renderAdminNavigation } from '../../src/admin-shell.js';
 import { cryptoDestinations } from './crypto-destinations.mjs';
-import { escape, money } from './investor-dashboard-view.mjs';
+import { escape, money, moneyDisplayHead } from './investor-dashboard-view.mjs';
 
 export const adminInvestorsPath = '/admin/investors';
 const pageSize = 25;
@@ -21,7 +21,7 @@ function page(request, body, status = 200) {
   const accounts = params.get('view') === 'accounts';
   const html = `<!doctype html><html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1"><title>Investor operations | Gridacre</title>
-<link rel="stylesheet" href="/style.css"><link rel="stylesheet" href="/theme.css"></head>
+<link rel="stylesheet" href="/style.css"><link rel="stylesheet" href="/theme.css">${moneyDisplayHead}</head>
 <body class="editor theme-editor crm-shell${accounts && params.has('investor') ? ' crm-account-selected' : ''}">${renderAdminNavigation(accounts ? 'investors' : 'deposits')}
 <div class="crm-workspace"><header class="crm-topbar">
 <form action="${adminInvestorsPath}" method="get" role="search">

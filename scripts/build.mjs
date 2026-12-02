@@ -1,3 +1,5 @@
+import { productionBars } from '../netlify/lib/investor-catalog.mjs';
+import referenceCatalog from '../netlify/lib/investor-catalog-data.mjs';
 import { cp, mkdir, readFile, readdir, writeFile } from 'node:fs/promises';
 import { gzipSync } from 'node:zlib';
 
@@ -25,7 +27,7 @@ const components = {
   referenceTemplate: 'reference.html', referenceStylesheet: 'reference.css', referenceScript: 'reference.js',
   globeScript: 'globe.js', builderScript: 'builder.js', publicChartsScript: 'public-charts.js',
   themeStylesheet: 'theme.css', themeEditorScript: 'theme-editor.js',
-  transitionScript: 'transitions.js',
+  transitionScript: 'transitions.js', pageLoaderStyles: 'page-loader.css', moneyDisplayStyles: 'money-display.css', moneyDisplayScript: 'money-display.js',
   portfolioStylesheet: 'portfolio.css', homepageScript: 'home.js', portfolioScript: 'portfolio.js', editorScript: 'admin.js'
 };
 const partials = Object.fromEntries(await Promise.all(['header', 'footer', 'dialog'].map(async name => [name, await read('src/' + name + '.html')])));
@@ -43,6 +45,8 @@ await writeFile(file('dist/server/index.js'), [
   'const externalReferenceAssets = ' + externalReferenceAssets + ';',
   'const referencePortfolioData = ' + await read('src/reference-portfolios.json') + ';',
   'const referenceDataEncoded = ' + JSON.stringify(gzipSync(await read('src/reference-data.json'), { level: 9 }).toString('base64')) + ';',
+  'const referenceImpactData = ' + JSON.stringify(referenceCatalog.publicImpact) + ';',
+  'const referenceImpactChart = ' + JSON.stringify(productionBars(referenceCatalog.publicImpact.monthly)) + ';',
   await read('src/reference-routes.js'),
   await read('src/reference-faq.js'),
   await read('src/theme.js'),

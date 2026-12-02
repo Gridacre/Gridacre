@@ -1,7 +1,7 @@
 import { cp, mkdir, readFile, writeFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
 import worker from '../dist/server/index.js';
-import { investorChat, investorControls, investorOverlays } from '../netlify/lib/investor-navigation.mjs';
+import { investorChat, investorControls, investorOverlays, publicPreviewSite } from '../netlify/lib/investor-navigation.mjs';
 
 const output = resolve(process.argv[2] || 'dist/mobile-reference');
 const routes = new Map(Object.entries({
@@ -13,9 +13,9 @@ const routes = new Map(Object.entries({
   '/annual-report': '/mobile-reference-annual-reports.html',
   '/account/dividend-reinvestment': '/mobile-reference-reinvestment.html',
   '/dashboard': '/dashboard-phone.html',
+  '/dashboard/deposits': '/dashboard-deposits.html',
   '/dashboard/wallet': '/dashboard-wallet.html'
 }));
-const legacySite = 'https://gridacre.kingeck-7858.chatgpt.site';
 const environment = {
   contentStore: { read: async () => null },
   investorPortal: true,
@@ -32,14 +32,13 @@ function resolveLinks(html) {
   const links = html.replace(/\bhref="(\/[^"?#]*)([^"]*)"/g, (attribute, path, suffix) => {
     if (attribute === 'href="/"') return attribute;
     if (routes.has(path)) return 'href="' + routes.get(path) + suffix + '"';
-    if (/^\/(assets\/|mobile-reference|[\w-]+\.css)/.test(path)) return attribute;
-    return 'href="' + legacySite + path + suffix + '"';
+    if (/^\/(assets\/|mobile-reference|dashboard-[\w-]+\.html|[\w-]+\.css)/.test(path)) return attribute;
+    return 'href="' + publicPreviewSite + path + suffix + '"';
   });
   return links
     .replace(/\/assets\/[\w.-]+(?=[\s"'()<>])/g, path =>
       externalAssets[path]?.replaceAll('&', '&amp;') || path)
-    .replaceAll('href="/"', 'href="/mobile-reference.html"')
-    .replace('href="/mobile-reference.html">Log Out', 'href="/">Log Out');
+    .replace(/href="\/"(?! data-preview-logout)/g, 'href="/mobile-reference.html"');
 }
 await mkdir(output, { recursive: true });
 await cp(new URL('../dist/public/', import.meta.url), output, { recursive: true });

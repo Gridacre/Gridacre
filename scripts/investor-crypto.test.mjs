@@ -1,3 +1,5 @@
+import { investorActivityCsv, recentAccountActivity } from '../netlify/lib/investor-dashboard-view.mjs';
+import { investorLightPage } from '../netlify/lib/investor-light-view.mjs';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { cryptoDestinations, depositAmountPattern, validateDestination } from '../netlify/lib/crypto-destinations.mjs';
@@ -44,4 +46,22 @@ test('deposit amounts use exact asset units and are displayed separately from cr
     assert.ok(page.includes('$125.00 · Credited'));
     assert.doesNotMatch(page, /\b(?:simulation|demo|preview)\b/i);
   }
+});
+
+test('the wallet renders its unified cash balance and the cash credit appears in activity exports', () => {
+  const snapshot = {
+    cash_balances: { cash: '300000', ira_cash: '18900' },
+    activity: [{ kind: 'investment', portfolio_id: 'solar', executed_on: '2026-11-29', usd_cents: 45000, shares_micros: 1000000 }],
+    cash_activity: [{ kind: 'crypto_deposit', asset: 'usdc', executed_on: '2026-12-01', usd_cents: '200000' }],
+    portfolios: [{ id: 'solar', name: 'Solar' }]
+  };
+  const wallet = investorLightPage(snapshot, { screen: 'wallet' });
+  assert.match(wallet, /<dt>Available balance .*?<\/dt><dd><span class="wallet-dollar">\$<\/span><span class="wallet-whole">3,000<\/span><span class="wallet-decimals">\.00/);
+  assert.match(wallet, /class="wallet-card-heading"><img class="account-wordmark"/);
+  assert.match(wallet, /class="wallet-card-watermark"[^>]*><img src="\/assets\/gridacre-mark.png"/);
+  assert.match(wallet, /189<\/span><span class="wallet-decimals">\.00/);
+  assert.doesNotMatch(wallet, /Approved crypto deposits/);
+  const rows = recentAccountActivity(snapshot).rows;
+  assert.match(rows.replace(/<[^>]+>/g, '').replace(/\s+/g, ' '), /Crypto deposit · USDC.*Credited.*\$2,000\.00.*Solar.*Investment/);
+  assert.match(investorActivityCsv(snapshot), /"2026-12-01","","Crypto deposit · USDC","2000.00",""/);
 });

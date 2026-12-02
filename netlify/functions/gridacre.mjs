@@ -1,3 +1,5 @@
+import { adminOrders, adminOrdersPath } from '../lib/wallet-orders.mjs';
+import { adminEarnings, adminEarningsPath } from '../lib/manual-earnings.mjs';
 import { adminInvestors, adminInvestorsPath } from '../lib/admin-investors.mjs';
 import worker, { filePattern, isEditorPath } from '../../dist/server/index.js';
 import { createInvestorRoutes, hasInvestorCookie, isInvestorRoute } from '../lib/investor-routes.mjs';
@@ -88,8 +90,12 @@ export function createHandler(env = process.env) {
   const secretKey = env.SUPABASE_SECRET_KEY?.trim();
   const ownerEmail = env.GRIDACRE_EDITOR_EMAIL?.trim().toLowerCase();
   const signupEnabled = env.GRIDACRE_SELF_SIGNUP_ENABLED === 'true';
+  const earningsEnabled = env.GRIDACRE_MANUAL_EARNINGS_ENABLED === 'true';
+  const ordersEnabled = earningsEnabled && env.GRIDACRE_WALLET_ORDERS_ENABLED === 'true';
+  const recurringEnabled = ordersEnabled && env.GRIDACRE_RECURRING_ENABLED === 'true';
+  const operationsPaths = new Set([adminInvestorsPath, adminEarningsPath, adminOrdersPath]);
   const investorRoute = createInvestorRoutes(supabaseUrl, publishableKey, {
-    cryptoEnabled: env.GRIDACRE_CRYPTO_DEPOSITS_ENABLED === 'true', signupEnabled,
+    cryptoEnabled: env.GRIDACRE_CRYPTO_DEPOSITS_ENABLED === 'true', signupEnabled, earningsEnabled, ordersEnabled, recurringEnabled,
     passwordless: env.GRIDACRE_PASSWORDLESS_ENABLED === 'true', siteUrl: env.GRIDACRE_SITE_URL, secretKey, ownerEmail
   });
   return async function handle(request) {
@@ -107,7 +113,7 @@ export function createHandler(env = process.env) {
       const stores = createStores(serviceClient);
       let editor = { authorized: false, cookies: [] };
 
-      if (path === '/admin/login' || path === '/admin/logout' || path === adminInvestorsPath || isEditorPath(path)) {
+      if (path === '/admin/login' || path === '/admin/logout' || operationsPaths.has(path) || isEditorPath(path)) {
         if (!read && request.headers.get('origin') !== url.origin) {
           return json({ error: 'Open the editor on this site to continue.' }, 403);
         }
@@ -123,7 +129,7 @@ export function createHandler(env = process.env) {
           if (editor.access) await serviceClient.auth.admin.signOut(editor.access, 'local');
           return redirect('/admin', 303, expiredCookies());
         }
-        if (!editor.authorized && path === adminInvestorsPath && read) return redirect('/admin');
+        if (!editor.authorized && operationsPaths.has(path) && read) return redirect('/admin');
         if (!editor.authorized) return path === '/admin' && read
           ? loginPage('', method)
           : json({ error: 'Sign in to the editor and try again.' }, 401);
@@ -138,6 +144,10 @@ export function createHandler(env = process.env) {
       let response;
       if (path === adminInvestorsPath) {
         response = await adminInvestors(request, serviceClient);
+      } else if (path === adminEarningsPath) {
+        response = await adminEarnings(request, serviceClient, earningsEnabled);
+      } else if (path === adminOrdersPath) {
+        response = await adminOrders(request, serviceClient, ordersEnabled);
       } else if (path === '/api/theme/upload' || path === '/api/theme/upload/finish') {
         response = method === 'POST' ? await handleUpload(request, path, stores) : json({ error: 'Method not allowed.' }, 405);
       } else if (path === '/api/theme/media' && method === 'POST') {

@@ -60,8 +60,8 @@ function catalogEntry(entry, path) {
 const mainPages = new Set([
   '/', '/investments', '/core', '/get-started', '/about-us', '/impact', '/wealth',
   '/energy-infrastructure-investing', '/investing-in-private-markets', '/how-it-works',
-  '/performance', '/ira', '/annual-report', '/liquidity', '/articles', '/quarterly-webinars',
-  '/faq', '/referral-program', '/reviews', '/npr', '/films', '/globalcitizen',
+  '/performance', '/ira', '/annual-report', '/liquidity', '/articles',
+  '/faq', '/referral-program', '/reviews', '/npr', '/globalcitizen',
   '/mobile', '/rise-of-alternatives', '/suncast', '/developers', '/careers',
   '/press-kit', '/press-kits/gridacre', '/logos', '/styleguide', '/glossary',
   '/market-intelligence', '/ccpa-data-subject-request', '/privacy-policy', '/terms-of-service',
@@ -77,7 +77,7 @@ const currentOfferings = [
 ];
 
 const investorEntryPaths = new Set(['/get-started', '/signup', '/sign-up', '/register', '/create-account', '/investor/signup']);
-const retiredPages = new Set(['/mobile', '/preview/mobile', ...investorEntryPaths]);
+const retiredPages = new Set(['/quarterly-webinars', '/films', '/tax-center','/mobile', '/preview/mobile', ...investorEntryPaths]);
 
 function renderCatalog(path, title, routes) {
   const symbol = path === '/articles' ? 'Articles' : 'Explore Gridacre';
@@ -306,6 +306,18 @@ function brandReferencePage(path, html, logo, brand) {
       anchor.replace(/>$/, ' title="Opens the original publication" >'));
 }
 
+function renderMeasuredImpact(html) {
+  const { total, annual, reporting, operating, updatedThrough } = referenceImpactData;
+  return html
+    .replace(/(Measured generation \(since inception\)<\/span><\/div><div[^>]*>)—/, (_, label) => label + String(Math.round(total/1000)))
+    .replace(/(Measured generation \(TTM\)<\/span><\/div><div[^>]*>)—/, (_, label) => label + String(Math.round(annual/1000)))
+    .replace(/(<span>Projects<\/span><\/div><div[^>]*>)—/, (_, label) => label + String(reporting))
+    .replace(/(Monthly measured production \(MWh\)<\/p>)<span[^>]*MuiSkeleton[^>]*><\/span>/,
+      (_, label) => label + referenceImpactChart)
+    .replace('Reporting coverage: Checking reporting coverage…',
+      `Reporting coverage ${reporting} of ${operating} operating projects through ${updatedThrough}`);
+}
+
 async function getReferencePage(path, logo, brand) {
   const { routes, rules } = await getReferenceData();
   if (retiredPages.has(path)) return null;
@@ -321,7 +333,7 @@ async function getReferencePage(path, logo, brand) {
     const portfolio = referencePortfolioData.portfolio[portfolioId];
     return { title: portfolio.title + ' — Gridacre', html: renderPortfolio(portfolio), css: '' };
   }
-  if (entry.html) return { title: entry.title, html: brandReferencePage(path, entry.html, logo, brand), css: brandReferenceImages(entry.styles.map(id => rules[id]).join('\n')) };
+  if (entry.html) return { title: entry.title, html: brandReferencePage(path, path === '/impact' ? renderMeasuredImpact(entry.html) : entry.html, logo, brand), css: brandReferenceImages(entry.styles.map(id => rules[id]).join('\n')) };
 
   const photo = referenceImage(entry.image);
   const video = entry.video?.startsWith('https://res.cloudinary.com/energea/video/') ? entry.video : '';

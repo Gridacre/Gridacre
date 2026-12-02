@@ -17,8 +17,8 @@ button { font-family:inherit; cursor:pointer }
 .dashboard-shell { width:min(100%,1230px); margin:auto; padding:28px 22px 112px }
 .dashboard-main { display:grid; grid-template-columns:minmax(0,1.55fr) minmax(0,1fr); gap:22px; align-items:start }
 .account-home,.dashboard-details { min-width:0 }
-.app-header { background:#1b1c1a; border-radius:24px; position:relative; padding:17px 17px 5px }
-.account-switch,.more-info,.app-dock button,.mode-tabs button,.period-tabs button { border:0; color:inherit }
+.app-header { background:#1b1c1a; border-radius:24px; position:relative; padding:14px 15px 5px }
+.account-switch,.more-info,.mode-tabs button,.period-tabs button { border:0; color:inherit }
 .account-switch {
   display:flex; align-items:center; padding:5px 9px 5px 6px; background:#252624; border-radius:99px;
   font-size:.75rem; gap:5px;
@@ -39,18 +39,18 @@ button { font-family:inherit; cursor:pointer }
   background:#242523; color:inherit; flex:none;
 }
 .app-icon svg { width:18px; height:18px }
-.more-info { display:block; margin:7px auto 0; padding:10px; background:transparent; color:#a5a8a0; text-transform:uppercase; letter-spacing:.055em; font-size:.65rem }
-.more-info span { margin-left:3px }
+.more-info { display:inline-flex; align-items:center; justify-content:center; gap:5px; margin:3px auto 0; padding:6px 8px; min-height:38px; background:transparent; color:#bec5bb; font-size:.75rem }
+.more-info svg { width:15px; height:15px; flex:none; color:#bed8ab }
 .app-metrics { display:grid; grid-template-columns:minmax(0,1.75fr) repeat(2,minmax(0,1fr)); gap:9px; margin:13px 0 21px }
 .app-metric {
   display:flex; flex-direction:column; justify-content:center; gap:4px; position:relative; min-width:0;
   border:0; border-radius:17px; padding:13px; min-height:80px; text-align:left; background:#1b1c1a; color:#fff;
 }
-.app-metric span,.market-change small { color:#b1b7ad; text-transform:uppercase; font-size:.69rem; letter-spacing:.022em }
+.app-metric>span { color:#b1b7ad; text-transform:uppercase; font-size:.73rem; letter-spacing:.022em }
 .app-metric strong { font:400 clamp(1.15rem,2vw,1.66rem)/1.05 Sequel Head,Sequel,sans-serif; letter-spacing:-.05em; overflow-wrap:anywhere }
 .app-metric.market { padding-right:92px }
 .market-change { position:absolute; right:10px; bottom:13px; display:grid; justify-items:end; gap:2px }
-.market-change small { font-size:.58rem; letter-spacing:0 }
+.market-change small { color:#b1b7ad; font-size:.69rem }
 .market-change b { border-radius:99px; padding:2px 6px; font-size:.68rem; background:var(--lime); color:#152716; white-space:nowrap }
 .market-change b.negative { background:#47423d; color:#f3d5c4 }
 .app-chart { background:#101110; position:relative; padding:0 3px 8px }
@@ -62,6 +62,8 @@ button { font-family:inherit; cursor:pointer }
 .period-tabs button { flex:1; min-width:0 }
 .period-tabs button[aria-pressed=true] { background:#242523; color:#f4f8f0 }
 .performance-plot { position:relative }
+.account-home [data-period-panel] { width:min(100%,540px); margin-inline:auto }
+.account-home .performance-plot>svg { height:auto; aspect-ratio:560 / 312 }
 .performance-plot svg { width:100%; height:clamp(265px,30vw,368px); display:block; overflow:visible }
 .plot-grid,.plot-line,.plot-last,.plot-crosshair { fill:none; vector-effect:non-scaling-stroke }
 .plot-grid { stroke:#292b28; stroke-width:1 }
@@ -86,11 +88,11 @@ button { font-family:inherit; cursor:pointer }
   @keyframes plot-in { from { stroke-dashoffset:100 } to { stroke-dashoffset:0 } }
 }
 .dashboard-details { display:grid; gap:15px }
-.app-breakdown,.activity-card { color-scheme:light; background:#f1f1f4; color:#111713; border-radius:23px; padding:17px }
+.app-breakdown { color-scheme:light; background:#f1f1f4; color:#111713; border-radius:23px; padding:17px }
 .breakdown-title,.activity-card header { display:flex; align-items:center; justify-content:space-between; gap:12px; margin-bottom:13px }
 .breakdown-title h2,.activity-card h2,.dashboard-dialog h2 { font-size:1.23rem }
 .breakdown-title p { color:#515a52; font-size:.75rem }
-.breakdown-title .app-icon,.activity-card .app-icon { background:#161b16; color:#fff }
+.breakdown-title .app-icon { background:#161b16; color:#fff }
 .breakdown-items { display:grid; gap:6px }
 .breakdown-items>div { display:flex; align-items:center; justify-content:space-between; gap:12px; padding:12px; border-radius:15px; background:#fff }
 .breakdown-items dt { font-size:.86rem }
@@ -101,16 +103,9 @@ button { font-family:inherit; cursor:pointer }
 .position-card strong { color:var(--forest); font-size:1rem; margin-top:auto; font-weight:500 }
 .holding-art { width:32px; height:32px; border-radius:50%; object-fit:cover }
 .holding-art.placeholder { background:linear-gradient(145deg,#07372b,#a1ef77) }
-.activity-list { list-style:none; display:grid; gap:5px; margin:0; padding:0 }
-.activity-list li { display:flex; align-items:center; justify-content:space-between; gap:13px; background:#fff; border-radius:13px; padding:10px 12px; font-size:.86rem }
-.activity-list small { display:block; font-size:.73rem; color:#687168 }
-.activity-list strong { color:var(--forest); flex:none }
 .pagination { display:flex; align-items:center; gap:12px; justify-content:flex-end; margin-top:12px; font-size:.83rem }
 .app-dock { position:fixed; z-index:5; bottom:max(12px,env(safe-area-inset-bottom)); left:50%; translate:-50%; width:min(calc(100% - 22px),404px) }
 .app-dock>div { display:flex; padding:5px; gap:3px; align-items:center; border:1px solid #33352f; background:#1d1e1aeb; backdrop-filter:blur(15px); border-radius:999px; box-shadow:0 6px 30px #0005 }
-.app-dock button:not(.app-icon) { min-height:40px; border-radius:999px; padding-inline:11px; flex:1; font-size:.86rem; background:transparent; color:#d1d7ca; white-space:nowrap }
-.app-dock button:hover { background:#30332b }
-.app-dock .app-icon { background:#292b26 }
 .dashboard-dialog {
   border:1px solid #343731; width:min(440px,calc(100% - 22px)); max-height:calc(100dvh - 24px);
   margin:auto; padding:24px; overflow:auto; border-radius:25px; background:#20211e; color:#f7f8f5;
@@ -129,15 +124,22 @@ button { font-family:inherit; cursor:pointer }
 .action { min-height:44px; display:inline-flex; align-items:center; justify-content:center; gap:7px; padding:8px 17px; background:#e9ebe8; color:#17231c; border:0; border-radius:999px; text-decoration:none; font-weight:600; font-size:.82rem; font-family:inherit }
 .action svg { width:17px; height:17px }
 .action.primary { background:var(--lime); color:#152414 }
-.dividend-breakdown>p:first-child { font:400 1.8rem/1.08 Sequel Head,Sequel,sans-serif; letter-spacing:-.038em }
-.dividend-breakdown>p strong { color:var(--forest); font-weight:400 }
+.dividend-received {
+  color:#45574e; font:400 1rem/1.4 Sequel,Arial,sans-serif; letter-spacing:normal;
+}
+.dividend-count { color:#123934; font-weight:600 }
+.dividend-total {
+  display:block; margin-top:5px; color:#123934;
+  font:400 1.7rem/1.1 Sequel Head,Sequel,sans-serif; letter-spacing:-.035em; overflow-wrap:anywhere;
+}
+.dividend-total:has(.wallet-whole-long) { font-size:1.3rem }
 .dividend-breakdown dl { display:grid; grid-template-columns:1fr 1fr; gap:9px; margin-top:15px }
 .dividend-breakdown dl>div { background:#f1f1f4; padding:12px; border-radius:13px }
 .dividend-breakdown dt { font-size:.76rem }
 .dividend-breakdown dd { color:var(--forest); font-size:1.16rem; margin-top:6px }
 .wallet-cards { display:grid; gap:10px }
-.wallet-card { min-height:145px; border-radius:19px; padding:15px; display:flex; flex-direction:column; justify-content:space-between; background:linear-gradient(155deg,#90ef50 45%,#abfa75 45%); color:#183318 }
-.wallet-card.ira_cash { background:linear-gradient(155deg,#07372b 45%,#105543 45%); color:#fff }
+.wallet-card { min-height:145px; border-radius:19px; padding:15px; display:flex; flex-direction:column; justify-content:space-between; background:var(--wallet-step); color:#183318 }
+.wallet-card.ira_cash { --wallet-field:#083529; --wallet-step:#0d533e; color:#fff }
 .wallet-card>p { display:flex; justify-content:space-between; align-items:center; font-weight:650 }
 .wallet-card>p span { text-transform:uppercase; font-size:.61rem; font-weight:400 }
 .wallet-card dt { font-size:.79rem }
@@ -164,14 +166,12 @@ button { font-family:inherit; cursor:pointer }
   .welcome-actions .app-icon { width:34px; height:34px }
   .welcome-actions .app-icon svg { width:16px; height:16px }
   .app-metrics { display:flex; overflow-x:auto; padding:0 12px 3px; margin:10px -12px 16px; scroll-snap-type:x proximity; scrollbar-width:none }
-  .app-metric { min-height:76px; padding:11px 12px; flex:0 0 125px; scroll-snap-align:center }
+  .app-metric { min-height:68px; padding:9px 11px; flex:0 0 125px; scroll-snap-align:center }
   .app-metric.market { flex-basis:270px; padding-right:82px }
   .app-metric strong { font-size:1.31rem }
   .app-chart { padding-inline:0 }
-  .performance-plot svg { height:clamp(255px,84vw,352px) }
   .performance-plot text { font-size:16px }
   .dashboard-main { gap:17px }
-  .account-home { min-height:calc(100svh - 18px) }
   .dashboard-dialog { margin:auto auto 8px; padding:22px 16px; max-height:calc(100dvh - 14px) }
   .dashboard-dialog.light-sheet { margin:auto; }
   .app-breakdown,.activity-card { padding:14px }
@@ -192,3 +192,119 @@ button { font-family:inherit; cursor:pointer }
 
 .login .login-remember { display:flex; align-items:center; gap:8px }
 .login .login-remember input { width:auto }
+
+.account-badge img,.account-avatar img { width:72%; height:72%; object-fit:contain }
+.account-avatar.ira-badge { font-size:.51rem }
+.wallet-card { position:relative; overflow:hidden; isolation:isolate }
+.wallet-card .account-wordmark { display:block; width:88px; height:auto; object-fit:contain }
+.dark-wallet-watermark { position:absolute; display:grid; place-items:center; width:34px; height:34px; inset:auto 15px 15px auto; border-radius:50%; background:#202e221c; pointer-events:none }
+.dark-wallet-watermark img { width:18px; height:18px; object-fit:contain; opacity:.79 }
+.wallet-card.ira_cash .dark-wallet-watermark { background:#ffffff25 }
+.wallet-card.ira_cash .dark-wallet-watermark img { filter:brightness(0) invert(1) }
+.invest-now { display:flex; align-items:center; justify-content:center; gap:11px; min-height:61px; margin:0 0 15px; border-radius:22px; background:#a0df62; color:#142317; text-decoration:none; font-weight:650; font-size:.79rem; text-transform:uppercase }
+.invest-now svg { width:18px; height:18px }
+.paired-emblem { display:flex; align-items:center; justify-content:center; padding-inline:4px }
+.paired-emblem>span { display:grid; place-items:center; flex:none; width:48px; height:48px; border-radius:50%; color:white; background:#123934 }
+.paired-emblem>span:first-child { background:#a0df62 }
+.paired-emblem>span+span { margin-left:-8px; border:2px solid var(--emblem-edge,#fff) }
+.paired-emblem img { display:block; width:66%; height:66%; object-fit:contain }
+.paired-emblem svg { width:20px; height:20px }
+.irr-dialog { --emblem-edge:#242622; background:#242622; border:0; border-radius:24px; text-align:center; width:min(358px,calc(100% - 30px)) }
+.irr-dialog .paired-emblem { margin:5px auto 12px }
+.irr-dialog h2 { margin:0; padding:0; color:#c1c7bb; font:400 .72rem Sequel,Arial,sans-serif; text-transform:uppercase }
+.irr-dialog .return-summary p:first-child { margin-top:8px; color:#fff; font-size:2rem }
+.irr-dialog .return-summary p:nth-child(2) { max-width:38ch; margin-inline:auto; color:#e2e4dc; font-size:.82rem }
+.irr-dialog .return-totals { display:grid; gap:5px; text-align:left }
+.irr-dialog .return-totals>div {
+  display:flex; justify-content:space-between; align-items:center; gap:7px; padding:7px 9px;
+  border-radius:12px; background:#ffffff10; font-size:.77rem;
+}
+.irr-dialog .return-totals dt { display:flex; align-items:center; gap:6px }
+.irr-dialog .return-totals dd { color:#ccf0a6; font-weight:600; text-align:right; overflow-wrap:anywhere }
+.return-icon { display:grid; place-items:center; flex:none; width:27px; height:27px; border-radius:50%; color:#c9e9af; background:#a0df6221 }
+.return-icon svg { width:15px; height:15px }
+.irr-dialog .action.primary { background:#a0df62; min-height:46px; margin:13px auto 12px; font-size:.72rem; text-transform:uppercase }
+@media (max-width:650px) { .irr-dialog { margin:auto; padding:23px 19px } }
+
+@media (prefers-reduced-motion:no-preference) {
+  .invest-now,.action.primary { transition:background-color .18s ease, transform .18s ease }
+  .invest-now:active,.action.primary:active { transform:scale(.98) }
+}
+
+.app-dock-link:hover { background:#30332b }
+.app-dock-link { flex:1; border-radius:999px; color:#d1d7ca; text-decoration:none; display:grid; place-items:center; min-height:40px; padding-inline:7px; font-size:.86rem }
+
+.wallet-dollar { font-size:.63em; margin-right:.14em; font-weight:inherit }
+.wallet-decimals { font-size:.55em; letter-spacing:-.012em }
+.app-metric :is(.wallet-dollar,.wallet-whole,.wallet-decimals) { color:inherit; text-transform:none; letter-spacing:inherit }
+.app-metric .wallet-dollar { font-size:.63em }
+.app-metric .wallet-whole { font-size:inherit }
+.app-metric .wallet-decimals { font-size:.55em }
+:is(.dashboard-page,.performance-sheets) .dashboard-dialog:not(#dividend-sheet) { background:#222824; border:1px solid #ffffff16 }
+:is(.dashboard-page,.performance-sheets) .dashboard-dialog .sheet-close { color:inherit }
+:is(.dashboard-page,.performance-sheets) .dashboard-dialog:not(.light-sheet) .sheet-close { background:#ffffff12 }
+:is(.dashboard-page,.performance-sheets) #account-sheet .account-options button { border-radius:15px }
+:is(.dashboard-page,.performance-sheets) #dividend-sheet { background:#222824; color:#f5f7f1; color-scheme:dark }
+:is(.dashboard-page,.performance-sheets) #dividend-sheet .sheet-close { background:#ffffff12 }
+:is(.dashboard-page,.performance-sheets) #dividend-sheet dl>div { background:#ffffff13; color:inherit }
+:is(.dashboard-page,.performance-sheets) #dividend-sheet p { color:#d5ded6 }
+body:has(.dashboard-dialog[open],.light-sheet[open]) { overflow:hidden }
+.session-screen h1 { font-size:1.85rem; margin-bottom:16px }
+.session-screen>p { margin:13px 0; color:#234638 }
+.session-card { border-radius:24px; background:#153630; color:#f3f6f1; padding:20px }
+.session-card h2 { font-size:1.22rem; margin-bottom:6px }
+.session-card p { color:#d1dfd6; margin-top:6px }
+.session-card .text-link { color:#f3f6f1 }
+.session-card :disabled { opacity:.58; cursor:default }
+
+.light-wallet-card,.wallet-card { --wallet-field:#91f15a; --wallet-step:#a1ff6d; --wallet-turn:22px }
+.light-wallet-card.ira,.wallet-card.ira_cash { --wallet-field:#083529; --wallet-step:#0d533e }
+.wallet-card { isolation:isolate; overflow:hidden; min-height:169px }
+.wallet-card dl { max-width:calc(100% - 43px) }
+.wallet-card dd:has(.wallet-whole-long) { font-size:1.35rem }
+:is(.dashboard-page,.performance-sheets) :is(#dividend-sheet,#wallet-sheet) { color:#f5f7f1; color-scheme:dark }
+:is(.dashboard-page,.performance-sheets) :is(#dividend-sheet,#wallet-sheet) .sheet-close { background:#ffffff12 }
+:is(.dashboard-page,.performance-sheets) #dividend-sheet :is(.dividend-total,dd) { color:#c4ed98 }
+:is(.dashboard-page,.performance-sheets) #dividend-sheet .dividend-count { color:#f5f7f1 }
+:is(.dashboard-page,.performance-sheets) .holding-sheet-content .breakdown-items { background:#ffffff13 }
+:is(.dashboard-page,.performance-sheets) .holding-sheet-content .breakdown-items div { background:#232b26 }
+:is(.dashboard-page,.performance-sheets) .holding-sheet-content .breakdown-items dd { color:#c4ed98 }
+.wallet-card-step { position:absolute; z-index:-1; inset:0 0 auto; height:49%; pointer-events:none; background:var(--wallet-field) }
+.wallet-card-step::before { position:absolute; content:""; top:100%; left:0; width:48%; height:35%; border-bottom-right-radius:var(--wallet-turn); background:var(--wallet-field) }
+.wallet-card-step-corner { position:absolute; top:100%; left:48%; width:var(--wallet-turn); height:var(--wallet-turn); background:var(--wallet-field) }
+.wallet-card-step-corner::after { position:absolute; content:""; inset:0; border-top-left-radius:var(--wallet-turn); background:var(--wallet-step) }
+
+.activity-card { border-radius:23px; color:#f5f7f1; background:#112e29 }
+.activity-card { padding:16px; scroll-margin-top:12px }
+.activity-card h2 { display:flex; align-items:center; gap:8px }
+.activity-card h2 svg,.activity-download svg { width:17px; height:17px; flex:none }
+.activity-card>p { color:#bdcbc3; font-size:.88rem }
+.activity-download {
+  display:inline-flex; flex:none; align-items:center; gap:5px; min-height:41px; padding:0 10px;
+  border-radius:999px; background:#a0df62; color:#173422; text-decoration:none; font-size:.79rem; font-weight:600;
+}
+.activity-list { list-style:none; display:grid; gap:5px; padding:0; margin:0 }
+.activity-list li {
+  display:grid; grid-template-columns:30px minmax(0,1fr) auto; align-items:center; gap:8px;
+  padding:8px 9px; border-radius:13px; background:#ffffff0d; font-size:.84rem;
+}
+.activity-list small { display:block; margin-top:2px; color:#bdcbc3; font-size:.73rem; line-height:1.25 }
+.activity-list strong { color:#c8ef9e; text-align:right; max-width:13ch; overflow-wrap:anywhere }
+.activity-list [data-activity-outgoing] strong { color:#f5f7f1 }
+.activity-event-icon {
+  display:grid; place-items:center; width:27px; height:27px; border-radius:50%;
+  background:#a0df6225; color:#ceefb3;
+}
+[data-activity-outgoing] .activity-event-icon { background:#ffffff13; color:#dfebe1 }
+.activity-event-icon svg { width:14px; height:14px }
+
+.activity-more { margin-top:8px }
+.activity-more summary {
+  list-style:none; display:flex; justify-content:space-between; align-items:center; gap:6px; min-height:42px;
+  padding:7px 10px; border-radius:12px; background:#ffffff13; color:#eef4eb; cursor:pointer; font-size:.83rem;
+}
+.activity-more summary::-webkit-details-marker { display:none }
+.activity-more summary svg { width:16px; height:16px; flex:none; rotate:90deg }
+.activity-more[open] summary { margin-bottom:6px }
+.activity-more[open] summary svg { rotate:-90deg }
+.activity-more:not([open]) .activity-see-less,.activity-more[open] .activity-see-more { display:none }

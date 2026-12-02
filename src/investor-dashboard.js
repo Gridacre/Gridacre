@@ -31,12 +31,14 @@ if (dashboard) {
     }
   });
 
-  function openWalletAtAnchor() {
+  function openLinkedPanel() {
     const wallet = document.getElementById('wallet-sheet');
     if (wallet && location.hash === '#cash-balances' && !wallet.open) wallet.showModal();
+    const history = document.getElementById('activity-history');
+    if (history && location.hash === '#activity-history') history.open = true;
   }
-  openWalletAtAnchor();
-  window.addEventListener('hashchange', openWalletAtAnchor);
+  openLinkedPanel();
+  window.addEventListener('hashchange', openLinkedPanel);
 
   for (const plot of dashboard.querySelectorAll('[data-performance-plot]')) {
     const range = plot.querySelector('[data-plot-inspect]');

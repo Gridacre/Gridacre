@@ -174,3 +174,10 @@
 }
 :is(.annual-cover-2021,.annual-cover-2024) .annual-cover-logo { left:7%; right:auto }
 :is(.annual-cover-2021,.annual-cover-2024) .annual-cover-caption { text-align:right; right:6%; left:auto }
+
+.reference-comparison-wordmark { width:100px; height:auto; vertical-align:middle }
+
+.reference-page .production-chart svg { width:100%; display:block; fill:#9ee65c; max-height:245px }
+.reference-page .production-grid { stroke:#ffffff35; fill:none }
+.reference-page .production-range,.reference-page .production-data dl div { display:flex; justify-content:space-between; gap:8px }
+.reference-page .production-data { padding-block:12px; cursor:pointer }

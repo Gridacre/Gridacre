@@ -41,14 +41,15 @@ ${intent ? `<form action="${magicConfirmPath}" method="post" data-magic-confirm>
 <p><a href="${signup ? '/investor/signup' : '/investor/login'}">Request a new link</a></p></div>`);
 }
 
-export function sessionsPage({ managed, signedOut, remembered }) {
-  return investorAccountFrame('Your sessions', `<div class="login"><h1>Your sessions</h1>
-${signedOut ? '<p role="status">Other devices have been signed out.</p>' : ''}
-${managed ? `<p>${remembered ? 'This device stays signed in for up to seven days of inactivity.' : 'This session lasts up to 30 minutes.'}</p>
-<form action="${manageSessionsPath}" method="post"><button class="action" type="submit">Sign out other devices</button></form>`
-  : '<p>Sign in with an email link to manage trusted devices.</p>'}
-<form action="/investor/logout" method="post"><button class="text-link" type="submit">Sign out on this device</button></form>
-<p><a href="/dashboard">Back to dashboard</a></p></div>`);
+export function sessionsPage({ managed, signedOut, remembered, preview = false }) {
+  return investorAccountFrame('Your sessions', `<section class="login session-screen"><h1>Your sessions</h1>
+  <div class="session-card">
+  <h2>This device</h2>
+  <p>${managed ? (remembered ? 'This device stays signed in for up to seven days of inactivity.' : 'This session lasts up to 30 minutes.') : 'Sign in with an email link to manage trusted devices.'}</p>
+  ${signedOut ? '<p role="status">Other devices have been signed out.</p>' : ''}
+  ${managed ? `<form action="${manageSessionsPath}" method="post"><button class="action primary" type="submit"${preview ? ' disabled' : ''}>Sign out other devices</button></form>` : ''}
+  <form action="/investor/logout" method="post"><button class="text-link" type="submit"${preview ? ' disabled' : ''}>Sign out on this device</button></form>
+  </div><p><a href="${preview ? '/dashboard-phone.html' : '/dashboard'}">Back to dashboard</a></p></section>`);
 }
 
 // Read session_id only after Supabase has verified the matching user and access token.

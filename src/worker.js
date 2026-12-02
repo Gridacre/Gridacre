@@ -96,7 +96,11 @@ function addInvestorLinks(html, signedIn, navigation, signup) {
 
 const investorLoginMarkup = /<!-- INVESTOR LOGIN --><button class="([^"]+)" data-modal="login">([^<]*)<\/button><!-- \/INVESTOR LOGIN -->/g;
 
+const moneyDisplayAssets = '<link rel="stylesheet" href="/money-display.css"><script src="/money-display.js" defer></script>';
+
 const sources = {
+  '/money-display.css': [moneyDisplayStyles, 'text/css; charset=utf-8'],
+  '/money-display.js': [moneyDisplayScript, 'text/javascript; charset=utf-8'],
   '/theme.css': [themeStylesheet, 'text/css; charset=utf-8'],
   '/theme-editor.js': [themeEditorScript, 'text/javascript; charset=utf-8'],
   '/globe.js': [globeScript, 'text/javascript; charset=utf-8'],
@@ -104,6 +108,7 @@ const sources = {
   '/public-charts.js': [publicChartsScript, 'text/javascript; charset=utf-8'],
   '/reference.css': [referenceStylesheet, 'text/css; charset=utf-8'],
   '/reference.js': [referenceScript, 'text/javascript; charset=utf-8'],
+  '/page-loader.css': [pageLoaderStyles, 'text/css; charset=utf-8'],
   '/transitions.js': [transitionScript, 'text/javascript; charset=utf-8'],
   '/admin': [editor, 'text/html; charset=utf-8'],
   '/style.css': [stylesheet, 'text/css; charset=utf-8'],
@@ -213,7 +218,7 @@ export default {
           const headers = { 'cache-control': 'no-store' };
           if (page.usesInlineStyles) headers['content-security-policy'] = secured['content-security-policy'].replace("style-src 'self'", "style-src 'self' 'unsafe-inline'");
           const html = env.investorPortal ? addInvestorLinks(page.html, env.investorSignedIn, env.investorNavigation, env.investorSignup) : page.html.replace(investorLoginMarkup, '');
-          return respond(request.method === 'HEAD' ? null : html, 'text/html; charset=utf-8', 200, headers);
+          return respond(request.method === 'HEAD' ? null : html.replace('</head>', moneyDisplayAssets + '</head>'), 'text/html; charset=utf-8', 200, headers);
         }
       }
       if (Object.hasOwn(assets, path)) {

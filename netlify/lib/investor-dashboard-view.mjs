@@ -1,8 +1,8 @@
+import { accountEmblem, wordmark, pairedEmblem } from './investor-brand.mjs';
 import { accountTimeline } from './investor-timeline.mjs';
 import { measureAccount } from './investor-metrics.mjs';
 import { icon, investorOverlays } from './investor-navigation.mjs';
 
-const usd = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' });
 const digits = new Intl.NumberFormat('en-US');
 const dayFormat = new Intl.DateTimeFormat('en-US', { dateStyle: 'medium', timeZone: 'UTC' });
 const types = { investment: 'Investment', sale: 'Share sale', dividend: 'Cash dividend', reinvestment: 'Reinvested dividend' };
@@ -13,7 +13,8 @@ export const escape = value => String(value ?? '').replace(/[&<>"']/g, char => (
 
 export function amountString(units, precision) {
   const divisor = 10n ** BigInt(precision);
-  return String(units / divisor) + '.' + String(units % divisor).padStart(precision, '0');
+  const absolute = units < 0n ? -units : units;
+  return (units < 0n ? '-' : '') + String(absolute / divisor) + '.' + String(absolute % divisor).padStart(precision, '0');
 }
 
 export function money(cents) {
@@ -23,6 +24,24 @@ export function money(cents) {
   return (cents < 0n ? '−' : '') + '$' + digits.format(absolute / 100n) + '.' + fractional;
 }
 
+export function balanceMarkup(cents) {
+  if (cents == null) return '—';
+  const negative = cents < 0n;
+  const value = money(negative ? -cents : cents);
+  return `<span class="wallet-dollar">${negative ? '−' : ''}$</span><span class="wallet-whole${value.length>16 ? ' wallet-whole-long' : ''}">${value.slice(1,-3)}</span><span class="wallet-decimals">${value.slice(-3)}</span>`;
+}
+export function dividendHeadline(snapshot, dividends) {
+  const count = snapshot.activity.filter(event => event.kind === 'dividend' || event.kind === 'reinvestment').length;
+  return `You have received <strong class="dividend-count">${count} ${count === 1 ? 'dividend' : 'dividends'}</strong> totalling <strong class="dividend-total">${balanceMarkup(dividends)}</strong>`;
+}
+
+export const pageLoaderHead = '<link rel="stylesheet" href="/page-loader.css"><script src="/transitions.js" defer></script>';
+export const pageLoader = '<div class="page-loader" aria-hidden="true"><img src="/assets/gridacre-mark.png" alt="" width="54" height="54"></div>';
+
+export const moneyDisplayHead = '<link rel="stylesheet" href="/money-display.css"><script src="/money-display.js" defer></script>';
+
+export const walletStep = '<div class="wallet-card-step" aria-hidden="true"><span class="wallet-card-step-corner"></span></div>';
+
 export const rate = new Intl.NumberFormat('en-US', { style: 'percent', maximumFractionDigits: 1, minimumFractionDigits: 1 });
 export const periods = [['1D', 1], ['7D', 7], ['1M', 30], ['1Y', 365]];
 const portfolioArt = {
@@ -31,14 +50,22 @@ const portfolioArt = {
 const compact = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD', notation: 'compact', maximumFractionDigits: 1 });
 const rangeDay = new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' });
 
-export function investorAccountFrame(title, body, { preview = false, signedIn = false, lightLink = '' } = {}) {
+export function investorAccountFrame(title, body, { preview = false, signedIn = false, lightLink = '', activityRows } = {}) {
   const css = preview ? '/dashboard-preview.css' : '/investor-dashboard.css';
   const header = signedIn ? '' : '<header class="login-header"><a href="/"><img src="/assets/gridacre-wordmark-dark.webp" width="112" alt="Gridacre"></a></header>';
   return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex,nofollow"><title>${escape(title)} | Gridacre</title>
-<link rel="stylesheet" href="${css}"><link rel="stylesheet" href="/investor-navigation.css"><script src="/investor-navigation.js" defer></script>${signedIn ? '<script src="/investor-dashboard.js" defer></script>' : ''}</head>
-<body${signedIn ? ' class="dashboard-page"' : ''}><a class="skip" href="#main">Skip to content</a>${header}
-<main id="main" ${signedIn ? 'class="dashboard-shell"' : ''}>${body}</main>${signedIn ? investorOverlays({ preview, dashboard: lightLink || undefined }) : ''}</body></html>`;
+<link rel="stylesheet" href="${css}"><link rel="stylesheet" href="/investor-navigation.css"><script src="/investor-navigation.js" defer></script>${signedIn ? '<script src="/investor-dashboard.js" defer></script>' : ''}${moneyDisplayHead}${pageLoaderHead}</head>
+<body${signedIn ? ' class="dashboard-page"' : ''}>${pageLoader}<a class="skip" href="#main">Skip to content</a>${header}
+<main id="main" ${signedIn ? 'class="dashboard-shell"' : ''}>${body}</main>${signedIn ? investorOverlays({ preview, dashboard: lightLink || undefined, activityRows, dashboardLinks: [
+  ['Portfolio Performance', preview ? '/dashboard-portfolio.html' : '/dashboard/portfolio'],
+  ['Build Portfolio', preview ? '/dashboard-build.html' : '/dashboard/build'],
+  ['Portfolio Assets', preview ? '/dashboard-assets.html' : '/dashboard/assets'],
+  ['Historical Performance', preview ? '/dashboard-historical.html' : '/dashboard/historical'],
+  ['Returns Calculator', preview ? '/dashboard-calculator.html' : '/dashboard/calculator'],
+  ['Dividends', preview ? '/dashboard-dividends.html' : '/dashboard/dividends'],
+  ['My Impact', preview ? '/dashboard-impact.html' : '/dashboard/impact']
+] }) : ''}</body></html>`;
 }
 
 function datum(label, value, title) {
@@ -47,7 +74,7 @@ function datum(label, value, title) {
 
 function dialog(id, title, content, type = '') {
   return `<dialog class="dashboard-dialog ${type}" id="${id}" aria-labelledby="${id}-title"><button type="button" class="app-icon sheet-close" aria-label="Close" data-investor-close>${icon('close')}</button>
-  <h2 id="${id}-title">${title}</h2>${content}</dialog>`;
+  ${type === 'irr-dialog' ? pairedEmblem(icon('chart')) : ''}<h2 id="${id}-title">${title}</h2>${content}</dialog>`;
 }
 
 export function sparkline(data, id, names, inspectOnLoad, showDividends = false) {
@@ -80,7 +107,7 @@ export function sparkline(data, id, names, inspectOnLoad, showDividends = false)
   }).join('');
   const points = data.flatMap(({ date, value, entries, dividends }, index) => {
     if (value === null) return [];
-    const rows = showDividends ? `<div><span>Dividends Paid</span><b>${money(dividends)}</b></div>` : entries.map(event => `<div><span>${escape(types[event.kind])} · ${escape(names.get(event.portfolio_id))}</span><b>${money(BigInt(event.usd_cents))}</b></div>`).join('');
+    const rows = showDividends ? `<div><span>Dividends Paid</span><b>${balanceMarkup(dividends)}</b></div>` : entries.map(event => `<div><span>${escape(types[event.kind])} · ${escape(names.get(event.portfolio_id))}</span><b>${balanceMarkup(BigInt(event.usd_cents))}</b></div>`).join('');
     return [{ x: x(index), y: y(value), date, value, rows }];
   });
   const latest = points.at(-1);
@@ -100,7 +127,7 @@ export function sparkline(data, id, names, inspectOnLoad, showDividends = false)
     <input class="plot-inspect" id="inspect-${id}" type="range" min="0" max="${points.length - 1}" value="${inspectOnLoad ? Math.floor(points.length * .63) : points.length - 1}" data-plot-inspect${inspectOnLoad ? " data-plot-preview" : ""}>
     <output class="plot-detail" for="inspect-${id}" hidden data-plot-detail></output>
     <template data-plot-data>${points.map(point => `<div data-x="${point.x.toFixed(2)}" data-y="${point.y.toFixed(2)}" data-label="${day(point.date)} · ${money(point.value)}"><time datetime="${point.date}">${day(point.date)}</time>
-      <div><span>Market value</span><b>${money(point.value)}</b></div>${point.rows}</div>`).join('')}</template>
+      <div><span>Market value</span><b>${balanceMarkup(point.value)}</b></div>${point.rows}</div>`).join('')}</template>
   </div><div class="plot-dates"><span>${rangeDay.format(new Date(data[0].date + 'T00:00:00Z'))}</span><span>${rangeDay.format(new Date(data.at(-1).date + 'T00:00:00Z'))}</span></div>`;
 }
 
@@ -124,12 +151,10 @@ function coreButton(label, iconName, attributes) {
   return `<button type="button" class="app-icon" aria-label="${label}" ${attributes}>${icon(iconName)}</button>`;
 }
 
-function dock() {
+function dock(preview) {
   return `<nav class="app-dock" aria-label="Dashboard shortcuts"><div>
-    <button type="button" id="cash-balances" data-dashboard-dialog="wallet-sheet" data-wallet-target="cash">Wallet</button>
-    <button type="button" data-investor-panel="auto">Auto-Invest</button>
-    ${coreButton('Notifications', 'bell', 'data-investor-panel="notifications"')}
-    ${coreButton('Open investor menu', 'menu', 'data-investor-menu aria-controls="investor-menu"')}
+    <a id="cash-balances" class="app-dock-link" href="${preview ? '/dashboard-wallet.html' : '/dashboard/wallet'}">Wallet</a>
+    <a class="app-dock-link" href="${preview ? '/dashboard-recurring.html' : '/dashboard/recurring'}">Auto-Invest</a>
   </div></nav>`;
 }
 
@@ -139,8 +164,8 @@ function walletSheet(balances, preview) {
     <button type="button" data-wallet-option="ira_cash" aria-pressed="false">IRA</button></div>
     ${[['Cash Balance','cash'],['IRA Cash Balance','ira_cash']].map(([label, key]) => `
     <div data-wallet-panel="${key}"${key === 'cash' ? '' : ' hidden'}>
-      <section class="wallet-card ${key}"><p>Gridacre <span>Virtual card</span></p><dl>${datum(label, money(balances[key] == null ? null : BigInt(balances[key])))}</dl></section>
-      ${key === 'cash' ? `<div class="wallet-actions"><a class="action primary" href="${preview ? '/dashboard-deposits.html' : '/dashboard/deposits'}">Deposit crypto</a></div>`
+      <section class="wallet-card ${key}">${walletStep}<p>${wordmark(key === 'ira_cash')} <span>Virtual card</span></p><span class="dark-wallet-watermark" aria-hidden="true"><img src="/assets/gridacre-mark.png" width="20" height="20" alt=""></span><dl>${datum(label, balanceMarkup(balances[key] == null ? null : BigInt(balances[key])))}</dl></section>
+      ${key === 'cash' ? `<div class="wallet-actions"><a class="action primary" href="${preview ? '/dashboard-wallet.html' : '/dashboard/wallet'}">Open wallet</a><a class="action" href="${preview ? '/dashboard-deposits.html' : '/dashboard/deposits'}">Deposit crypto</a></div>`
       : '<p class="wallet-help">Crypto deposits are available for the regular wallet.</p>'}
     </div>`).join('')}`,'light-sheet');
 }
@@ -150,12 +175,12 @@ function holdingDetail(holding, id) {
   const name = escape(holding.name);
   return dialog(id, name, `<div class="holding-sheet-content">
      ${image ? `<img class="holding-art" src="/assets/index-${image}.webp" alt="">` : '<span class="holding-art placeholder"></span>'}
-     <p class="holding-value">${money(holding.value)}</p>
+     <p class="holding-value">${balanceMarkup(holding.value)}</p>
      <dl class="breakdown-items">
       ${datum('Shares owned', amountString(holding.shares, 6))}
       ${datum('Current share price', holding.usd_micros == null ? '—' : '$' + amountString(BigInt(holding.usd_micros), 6))}
-      ${datum('Dividends', money(holding.dividends))}
-      ${datum('Adjusted principal', money(holding.adjusted_principal_cents == null ? null : BigInt(holding.adjusted_principal_cents)))}
+      ${datum('Dividends', balanceMarkup(holding.dividends))}
+      ${datum('Adjusted principal', balanceMarkup(holding.adjusted_principal_cents == null ? null : BigInt(holding.adjusted_principal_cents)))}
       ${datum('Personal return (IRR)', holding.irr === null ? '—' : rate.format(holding.irr))}
      </dl>
      <div class="holding-actions"><button class="action primary" type="button" data-investor-panel="add" data-portfolio="${name}">Add funds</button><button class="action" type="button" data-investor-panel="sell" data-portfolio="${name}">Sell</button></div>
@@ -200,66 +225,124 @@ ${error ? '<p class="notice" role="alert">' + escape(error) + '</p>' : ''}
 </form><p><a href="/investor/signup">Back to signup</a> · <a href="/investor/login">Sign in</a></p></div>`);
 }
 
-export function investorDashboardPage(snapshot, { preview = false, page = 1, lightLink = '' } = {}) {
+function cashLabel(event) {
+  const suffix = event.asset ? ' · ' + event.asset.toUpperCase() : '';
+  return { crypto_deposit: 'Crypto deposit' + suffix, crypto_withdrawal: 'Crypto withdrawal' + suffix,
+    earnings_payout: 'Earnings payout' }[event.kind];
+}
+
+function accountActivity(snapshot) {
+  return [...snapshot.activity, ...(snapshot.cash_activity || [])]
+    .sort((first, second) => first.executed_on.localeCompare(second.executed_on));
+}
+
+export function recentAccountActivity(snapshot, { page = 1, limit = 25 } = {}) {
+  const events = accountActivity(snapshot);
+  const pages = Math.max(1, Math.ceil(events.length / limit));
+  const current = Math.min(page, pages);
+  const index = new Map(snapshot.portfolios.map(portfolio => [portfolio.id, portfolio.name]));
+  const entries = events.slice().reverse().slice((current - 1) * limit, current * limit).map(event => {
+    const cash = cashLabel(event);
+    const label = cash || index.get(event.portfolio_id);
+    const detail = cash ? (event.kind === 'crypto_withdrawal' ? 'Sent' : 'Credited') : types[event.kind];
+    const outgoing = event.kind === 'investment' || event.kind === 'crypto_withdrawal';
+    const symbol = event.kind === 'dividend' ? 'cash' : event.kind === 'reinvestment' ? 'repeat' : outgoing ? 'arrowOut' : 'arrowIn';
+    return `<li${outgoing ? ' data-activity-outgoing' : ''}><span class="activity-event-icon">${icon(symbol)}</span>
+      <div><span>${escape(label || detail || 'Account activity')}</span><small>${detail} · ${day(event.executed_on)}</small></div>
+      <strong>${balanceMarkup(BigInt(event.usd_cents))}</strong></li>`;
+  });
+  return { rows:entries.join(''), entries, pages, current };
+}
+
+export function renderAccountActivity(snapshot, { preview = false, page = 1, historyHref } = {}) {
+  const limit = historyHref ? 3 : preview ? Number.MAX_SAFE_INTEGER : 12;
+  const { entries, pages, current } = recentAccountActivity(snapshot, { page, limit });
+  const exportUrl = preview ? '/sample-account-activity.csv' : '/dashboard/activity.csv';
+  const pager = historyHref || pages <= 1 ? '' : `<nav class="pagination" aria-label="Account activity pages">
+    ${current > 1 ? `<a href="?page=${current - 1}#activity">Newer</a>` : ''}
+    <span>Page ${current} of ${pages}</span>
+    ${current < pages ? `<a href="?page=${current + 1}#activity">Older</a>` : ''}</nav>`;
+  const visible = entries.slice(0,3);
+  const additional = entries.slice(3);
+  const more = historyHref ? (pages > 1 ? `<a class="activity-history-link" href="${historyHref}">See more activity ${icon('chevron')}</a>` : '') :
+    additional.length ? `<details class="activity-more" id="activity-history">
+    <summary><span class="activity-see-more">See more activity</span><span class="activity-see-less">See less activity</span>${icon('chevron')}</summary>
+    <ul class="activity-list">${additional.join('')}</ul>${pager}</details>` : pager;
+  return `<section class="activity-card" id="activity" aria-labelledby="activity-title">
+    <header><h2 id="activity-title">${icon('document')} Account activity</h2><a class="activity-download" href="${exportUrl}" aria-label="Download account activity" download>${icon('download')} <span>CSV</span></a></header>
+    ${visible.length ? `<ul class="activity-list">${visible.join('')}</ul>${more}` : '<p>Recorded deposits, investments, sales and dividends will appear here.</p>'}
+  </section>`;
+}
+
+export function renderHoldingCards(holdings) {
+  const positions = holdings.map((holding, index) => {
+    const image = portfolioArt[holding.id];
+    return `<button class="position-card" type="button" data-dashboard-dialog="holding-${index}">
+      ${image ? `<img class="holding-art" src="/assets/index-${image}.webp" alt="">` : '<span class="holding-art placeholder"></span>'}
+      <span>${escape(holding.name)}</span><strong>${balanceMarkup(holding.value)}</strong></button>`;
+  }).join('');
+  return {
+    positions,
+    dialogs:holdings.map((holding, index) => holdingDetail(holding, 'holding-' + index)).join('')
+  };
+}
+
+export function investorPerformanceSections(snapshot, { preview = false, lightLink = '', includeHoldings = true } = {}) {
   const model = measureAccount(snapshot);
   const index = new Map(snapshot.portfolios.map(portfolio => [portfolio.id, portfolio.name]));
-  const maxPage = Math.max(1, Math.ceil(snapshot.activity.length / 25));
-  const currentPage = Math.min(page, maxPage);
-  const events = snapshot.activity.slice().reverse().slice((currentPage - 1) * 25, currentPage * 25);
   const exportUrl = preview ? '/sample-account-activity.csv' : '/dashboard/activity.csv';
   const timeline = accountTimeline(snapshot);
   const previous = timeline.at(-31).value;
   const change = model.value === null || previous === null ? null : model.value - previous;
-  const positions = model.holdings.map((holding, index) => {
-    const image = portfolioArt[holding.id];
-    return `<button class="position-card" type="button" data-dashboard-dialog="holding-${index}">
-      ${image ? `<img class="holding-art" src="/assets/index-${image}.webp" alt="">` : '<span class="holding-art placeholder"></span>'}
-      <span>${escape(holding.name)}</span><strong>${money(holding.value)}</strong></button>`;
-  }).join('');
+  const holdings = includeHoldings ? renderHoldingCards(model.holdings) : null;
   const shares = model.holdings.reduce((total, holding) => total + holding.shares, 0n);
   const principal = model.holdings.every(holding => holding.adjusted_principal_cents != null)
     ? model.holdings.reduce((total, holding) => total + BigInt(holding.adjusted_principal_cents), 0n) : null;
   const balances = snapshot.cash_balances || {};
-  const activity = events.map(event => `<li><div><span>${escape(index.get(event.portfolio_id))}</span><small>${types[event.kind]} · ${day(event.executed_on)}</small></div><strong>${usd.format(event.usd_cents / 100)}</strong></li>`).join('');
-  const pager = maxPage <= 1 ? '' : `<nav class="pagination" aria-label="Account activity pages">
-    ${currentPage > 1 ? `<a href="?page=${currentPage - 1}#activity">Previous</a>` : ''}
-    <span>Page ${currentPage} of ${maxPage}</span>
-    ${currentPage < maxPage ? `<a href="?page=${currentPage + 1}#activity">Next</a>` : ''}</nav>`;
   const accountSheet = dialog('account-sheet','Choose an account', `<div class="account-options">
-    <button type="button" data-investor-close><span class="account-badge">G</span>All accounts <b>✓</b></button>
-    <button type="button" data-dashboard-dialog="wallet-sheet" data-wallet-target="cash"><span class="account-badge">G</span>Gridacre Wallet</button>
+    <button type="button" data-investor-close>${accountEmblem('account-badge')}All accounts <b>✓</b></button>
+    <button type="button" data-dashboard-dialog="wallet-sheet" data-wallet-target="cash">${accountEmblem('account-badge')}Gridacre Wallet</button>
     <button type="button" data-dashboard-dialog="wallet-sheet" data-wallet-target="ira_cash"><span class="account-badge ira-badge">I</span>IRA Cash Balance</button></div>`);
   const irrSheet = dialog('irr-sheet','Internal rate of return', `<div class="return-summary"><p>${model.irr === null ? '—' : rate.format(model.irr)}</p>
     <p>The internal rate of return (IRR) measures investment performance using the dates of investments, sales and cash dividends and the current market value of your holdings.</p>
-    <dl class="return-totals">${datum('Total invested', money(model.invested))}${datum('Total gain or loss', money(model.gain))}</dl>
-    <a class="action primary" href="${exportUrl}" download>Download account activity ${icon('download')}</a></div>`);
-  const dividendSheet = dialog('dividend-sheet','Dividend payments', `<div class="dividend-breakdown"><p>You have received <strong>${snapshot.activity.filter(event => event.kind === 'dividend' || event.kind === 'reinvestment').length} dividends</strong> totalling <strong>${money(model.dividends)}</strong></p>
-    <dl>${datum('Automatically reinvested', money(model.reinvested))}${datum('Paid in cash', money(model.cashDividends))}</dl>
+    <dl class="return-totals">${datum(`<span class="return-icon">${icon('cash')}</span> Total invested`, balanceMarkup(model.invested))}
+    ${datum(`<span class="return-icon">${icon('chart')}</span> Total gain or loss`, balanceMarkup(model.gain))}</dl>
+    <a class="action primary" href="${exportUrl}" download>Download account activity ${icon('download')}</a></div>`,'irr-dialog');
+  const dividendSheet = dialog('dividend-sheet','Dividend payments', `<div class="dividend-breakdown"><p class="dividend-received">${dividendHeadline(snapshot, model.dividends)}</p>
+    <dl>${datum('Automatically reinvested', balanceMarkup(model.reinvested))}${datum('Paid in cash', balanceMarkup(model.cashDividends))}</dl>
     <p>Reinvested dividends purchase additional shares. Cash dividends are recorded separately in your account activity.</p></div>`,'light-sheet');
   const greeting = preview ? 'Welcome, Richard' : 'Welcome back';
-  return investorAccountFrame('My Dashboard', `<div class="dashboard-main"><section class="account-home" aria-label="Dashboard home">
+  const overview = `<section class="account-home" aria-label="Dashboard home">
     <header class="app-header">
-      <button class="account-switch" type="button" data-dashboard-dialog="account-sheet" aria-haspopup="dialog"><span class="account-avatar">G</span><span class="account-avatar ira-badge">I</span> All accounts <span aria-hidden="true">▾</span></button>
+      <button class="account-switch" type="button" data-dashboard-dialog="account-sheet" aria-haspopup="dialog">${accountEmblem('account-avatar')}<span class="account-avatar ira-badge" aria-hidden="true">IRA</span> All accounts <span aria-hidden="true">▾</span></button>
       <div class="welcome-row"><span class="welcome-avatar" aria-hidden="true">${preview ? 'R' : 'G'}</span><div><h1>${greeting}</h1><p>${preview ? 'Preview · Sample account' : 'Account summary as of ' + day(snapshot.as_of)}</p></div>
         <div class="welcome-actions">${coreButton('Notifications','bell','data-investor-panel="notifications"')}${coreButton('Open investor menu','menu','data-investor-menu aria-controls="investor-menu"')}</div></div>
-      <div class="dashboard-view-links"><button class="more-info" type="button" data-dashboard-dialog="irr-sheet">More information <span aria-hidden="true">▾</span></button>${lightLink ? `<a class="more-info" href="${lightLink}">Dashboard home</a>` : ''}</div>
+      <div class="dashboard-view-links"><button class="more-info" type="button" data-dashboard-dialog="irr-sheet">${icon('chart')} More information ${icon('chevron')}</button>${lightLink ? `<a class="more-info" href="${lightLink}">${icon('home')} Dashboard overview</a>` : ''}</div>
     </header>
     <div class="app-metrics" aria-label="Account balances" tabindex="0">
-      <div class="app-metric market"><span>Market value</span><strong>${money(model.value)}</strong>${change === null ? '' : `<div class="market-change"><small>Last 30 days</small><b class="${change < 0n ? 'negative' : ''}">${change >= 0n ? '+' : ''}${money(change)}</b></div>`}</div>
-      <button class="app-metric" type="button" data-dashboard-dialog="dividend-sheet"><span>Total dividends</span><strong>${money(model.dividends)}</strong></button>
+      <div class="app-metric market"><span>Market value</span><strong>${balanceMarkup(model.value)}</strong>${change === null ? '' : `<div class="market-change"><small>in last 30 days</small><b class="${change < 0n ? 'negative' : ''}">${change >= 0n ? '+' : ''}${balanceMarkup(change)}</b></div>`}</div>
+      <button class="app-metric" type="button" data-dashboard-dialog="dividend-sheet"><span>Total dividends</span><strong>${balanceMarkup(model.dividends)}</strong></button>
       <button class="app-metric" type="button" data-dashboard-dialog="irr-sheet"><span>IRR</span><strong>${model.irr === null ? '—' : rate.format(model.irr)}</strong></button>
     </div>
+    <a class="invest-now" href="${preview ? '/dashboard-build.html' : '/dashboard/build'}">Invest now <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="m3 17 6-6 4 3 7-8m-5 0h5v5"/></svg></a>
     ${model.value === null ? '<p class="chart-notice" role="status">A share price is missing. Market value will appear when shares are priced.</p>' : ''}
     ${chartMarkup(timeline, index, preview)}
-    </section>
-    <div class="dashboard-details"><section class="app-breakdown" aria-labelledby="breakdown-title">
+    </section>`;
+  const breakdown = includeHoldings ? `<section class="app-breakdown" aria-labelledby="breakdown-title">
       <div class="breakdown-title"><div><h2 id="breakdown-title">Portfolio Breakdown</h2><p>Total overview</p></div>${coreButton('Portfolio settings','settings','data-investor-panel="settings"')}</div>
-      <dl class="breakdown-items">${datum('Shares owned', amountString(shares, 6))}${datum('Adjusted principal', money(principal))}${datum('Market value', money(model.value))}</dl>
-      ${positions ? `<div class="position-cards">${positions}</div>` : '<p class="empty-holdings">You have no current holdings.</p>'}
-    </section>
-    <section class="activity-card" id="activity"><header><h2>Account activity</h2><a class="app-icon" href="${exportUrl}" aria-label="Download account activity" download>${icon('download')}</a></header>
-    ${activity ? `<ul class="activity-list">${activity}</ul>` : '<p>Recorded investments, sales and dividends will appear here.</p>'}${pager}</section></div>
-  </div>${dock()}${accountSheet}${irrSheet}${dividendSheet}${walletSheet(balances, preview)}${model.holdings.map((holding, index) => holdingDetail(holding, 'holding-' + index)).join('')}`, { preview, signedIn: true, lightLink });
+      <dl class="breakdown-items">${datum('Shares owned', amountString(shares, 6))}${datum('Adjusted principal', balanceMarkup(principal))}${datum('Market value', balanceMarkup(model.value))}</dl>
+      ${holdings.positions ? `<div class="position-cards">${holdings.positions}</div>` : '<p class="empty-holdings">You have no current holdings.</p>'}
+    </section>` : '';
+  const dialogs = accountSheet + irrSheet + dividendSheet + walletSheet(balances, preview)
+    + (holdings?.dialogs || '');
+  return { overview, breakdown, dialogs };
+}
+
+export function investorDashboardPage(snapshot, { preview = false, page = 1, lightLink = '' } = {}) {
+  const { overview, breakdown, dialogs } = investorPerformanceSections(snapshot, { preview, lightLink });
+  return investorAccountFrame('My Dashboard', `<div class="dashboard-main">${overview}
+    <div class="dashboard-details">${breakdown}${renderAccountActivity(snapshot, { preview, page })}</div>
+  </div>${dock(preview)}${dialogs}`, { preview, signedIn:true, lightLink, activityRows:recentAccountActivity(snapshot, { limit:3 }).rows });
 }
 
 
@@ -271,9 +354,13 @@ export function investorActivityCsv(snapshot) {
     return '"' + text.replace(/"/g, '""') + '"';
   };
   const header = ['Date', 'Portfolio', 'Activity', 'Amount (USD)', 'Shares'];
-  const rows = snapshot.activity.map(event => [
-    event.executed_on, index.get(event.portfolio_id), types[event.kind],
-    amountString(BigInt(event.usd_cents), 2), amountString(BigInt(event.shares_micros), 6)
-  ]);
+  const rows = accountActivity(snapshot).map(event => {
+    const cash = cashLabel(event);
+    return [
+      event.executed_on, cash ? '' : index.get(event.portfolio_id),
+      cash || types[event.kind],
+      amountString(BigInt(event.usd_cents), 2), cash ? '' : amountString(BigInt(event.shares_micros), 6)
+    ];
+  });
   return [header, ...rows].map(row => row.map(csvCell).join(',')).join('\r\n') + '\r\n';
 }

@@ -273,10 +273,6 @@ dialog video{display:block;width:100%;border-radius:15px;background:#001c18}
 .contact .app-preview{width:100%;max-height:none;mask-image:linear-gradient(#000 0 60%,#000e 72%,transparent 100%)}
 .motion .contact .app-preview-frame .app-preview{transform:translateY(24px);transition:transform .9s var(--motion)}
 .motion .contact .app-preview-frame.shown .app-preview{transform:none}
-.page-loader{display:grid;place-items:center;position:fixed;inset:0;z-index:1000;background:var(--white);pointer-events:none;opacity:0;visibility:hidden;transition:opacity .23s,visibility .23s}
-.page-loader.visible{opacity:1;visibility:visible;pointer-events:auto}
-.page-loader img{width:54px;height:54px;opacity:.55;filter:grayscale(1);animation:loader-pulse 1.05s ease-in-out infinite alternate}
-@keyframes loader-pulse{from{opacity:.22;transform:scale(.88)}to{opacity:.68;transform:scale(1.05)}}
 @media(max-width:650px){.contact .app-preview-frame{width:min(72%,240px);margin-top:5px}}
 
 .footer-links{display:flex;gap:14px;flex-wrap:wrap}

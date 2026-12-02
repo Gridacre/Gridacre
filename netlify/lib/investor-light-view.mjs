@@ -1,19 +1,22 @@
+import { corePortfolios as core } from '../../src/builder.js';
+import { accountEmblem, wordmark } from './investor-brand.mjs';
+import { measuredProduction, renderAssets, renderProject } from './investor-catalog.mjs';
 import { measureAccount } from './investor-metrics.mjs';
 import { accountTimeline } from './investor-timeline.mjs';
-import { amountString, day, escape, money, periods, rate, sparkline } from './investor-dashboard-view.mjs';
+import { amountString, balanceMarkup, day, dividendHeadline, escape, investorPerformanceSections, money, moneyDisplayHead, pageLoader, pageLoaderHead, periods, rate, recentAccountActivity, renderAccountActivity, renderHoldingCards, sparkline, walletStep } from './investor-dashboard-view.mjs';
 import { icon, investorOverlays } from './investor-navigation.mjs';
 
 const routeSlugs = {
-  home: '', portfolio: '/portfolio', build: '/build', assets: '/assets', project: '/project',
-  wallet: '/wallet', deposits: '/deposits', dividends: '/dividends', historical: '/historical', calculator: '/calculator', dark: '/performance'
+  home: '', portfolio: '/portfolio', build: '/build', recurring: '/recurring', assets: '/assets', project: '/project',
+  wallet: '/wallet', deposits: '/deposits', dividends: '/dividends', historical: '/historical', calculator: '/calculator', impact: '/impact', dark: '/performance'
 };
 
 export const lightInvestorRoutes = Object.fromEntries(Object.entries(routeSlugs).map(([name, slug]) => ['/dashboard' + slug, name]));
 
 const previewPaths = {
-  home: '/dashboard-phone.html', portfolio: '/dashboard-portfolio.html', build: '/dashboard-build.html',
+  home: '/dashboard-phone.html', portfolio: '/dashboard-portfolio.html', build: '/dashboard-build.html', recurring: '/dashboard-recurring.html',
   assets: '/dashboard-assets.html', project: '/dashboard-project.html', wallet: '/dashboard-wallet.html', deposits: '/dashboard-deposits.html',
-  dividends: '/dashboard-dividends.html', historical: '/dashboard-historical.html', calculator: '/dashboard-calculator.html', dark: '/dashboard-dark.html'
+  dividends: '/dashboard-dividends.html', historical: '/dashboard-historical.html', calculator: '/dashboard-calculator.html', impact: '/dashboard-impact.html', dark: '/dashboard-dark.html'
 };
 
 export function dashboardPaths(preview = false, phone = true) {
@@ -26,7 +29,9 @@ const metricIcons = {
   chart:'M5 19V9m7 10V4m7 15v-6',
   bank:'M3 9h18L12 4 3 9Zm2 2v7m5-7v7m4-7v7m5-7v7M3 20h18',
   stack:'M4 6c0-2 16-2 16 0s-16 2-16 0Zm0 0v12c0 2 16 2 16 0V6M4 12c0 2 16 2 16 0',
-  lock:'M7 10V7a5 5 0 0 1 10 0v3M5 10h14v11H5z'
+  lock:'M7 10V7a5 5 0 0 1 10 0v3M5 10h14v11H5z',
+  invest:'m3 17 6-6 4 3 7-8m-5 0h5v5',
+  add:'M12 5v14M5 12h14'
 };
 function glyph(name) {
   return '<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"><path d="' + metricIcons[name] + '"/></svg>';
@@ -34,62 +39,74 @@ function glyph(name) {
 function control(label, name, attrs) {
   return `<button type="button" class="light-icon" aria-label="${label}" ${attrs}>${icon(name)}</button>`;
 }
-const menuButton = control('Open investor menu', 'menu', 'data-investor-menu aria-controls="investor-menu"');
+const menuButton = control('Open investor menu', 'menu', 'data-investor-menu aria-haspopup="dialog" aria-controls="investor-menu"');
+const bellButton = control('Notifications','bell','data-investor-panel="notifications" aria-haspopup="dialog" aria-controls="investor-panel"');
 const closeButton = control('Close', 'close', 'data-investor-close');
 
 function accountMark(ira = false) {
-  return `<span class="light-account-mark${ira ? ' ira' : ''}" aria-hidden="true">${ira ? 'I' : 'G'}</span>`;
+  return ira ? '<span class="light-account-mark ira" aria-hidden="true">IRA</span>' : accountEmblem();
 }
 function logoBar(paths, back = false) {
-  return `<header class="light-logo-bar">${back ? `<a class="light-back" href="${paths.home}" aria-label="Dashboard home">‹</a>` : ''}<a class="light-brand" href="${paths.home}"><img src="/assets/gridacre-wordmark-dark.webp" alt="Gridacre" width="112" height="32"></a>${menuButton}</header>`;
+  return `<header class="light-logo-bar">${back ? `<a class="light-back" href="${paths.home}" aria-label="Dashboard home">‹</a>` : ''}<a class="light-brand" href="${paths.home}">${wordmark()}</a><div class="light-logo-actions">${bellButton}${menuButton}</div></header>`;
 }
 function sheet(title, id, body) {
-  return `<dialog id="${id}" class="light-sheet" aria-labelledby="${id}-title"><div class="light-sheet-head"><h2 id="${id}-title">${title}</h2>${closeButton}</div>${body}</dialog>`;
-}
-function accountChoices(paths) {
-  return sheet('Choose an account','light-account-sheet',`<div class="light-account-options">
-    <button type="button" data-investor-close>${accountMark()}${accountMark(true)} <span>All accounts</span><b aria-hidden="true">✓</b></button>
-    <a href="${paths.wallet}">${accountMark()} <span>Individual Account</span></a>
-    <a href="${paths.wallet}?account=ira">${accountMark(true)} <span>Gridacre Traditional IRA</span></a>
-  </div>`);
+  return `<dialog id="${id}" class="light-sheet"${id === 'core-confirm' ? '' : ' data-account-sheet'} aria-labelledby="${id}-title"><div class="light-sheet-head"><h2 id="${id}-title">${title}</h2>${closeButton}</div>${body}</dialog>`;
 }
 function screenLinks(paths) {
-  return [['Portfolio Performance', paths.portfolio], ['Build Portfolio', paths.build], ['Portfolio Assets', paths.assets], ['Historical Performance', paths.historical], ['Returns Calculator', paths.calculator], ['Dark Performance Dashboard', paths.dark]];
+  return [
+    ['Portfolio Performance', paths.portfolio, 'chart'], ['Build Portfolio', paths.build, 'layers'],
+    ['Portfolio Assets', paths.assets, 'globe'], ['Historical Performance', paths.historical, 'calendar'],
+    ['Returns Calculator', paths.calculator, 'settings'], ['Dividends', paths.dividends, 'cash'],
+    ['Performance Dashboard', paths.dark, 'chart'], ['My Impact', paths.impact, 'leaf']
+  ];
 }
-function accountHeader(paths, snapshot, preview) {
-  return `<header class="light-home-header">
-    <button class="light-account-switch" type="button" data-light-dialog="light-account-sheet" aria-haspopup="dialog">${accountMark()}${accountMark(true)} All accounts <span aria-hidden="true">▾</span></button>
-    <div class="light-welcome"><span class="light-profile" aria-hidden="true">${preview ? 'R' : 'G'}</span><div><h1>${preview ? 'Welcome, Richard' : 'Welcome back'}</h1><p>${preview ? 'Sample account' : 'Account summary as of ' + day(snapshot.as_of)}</p></div><div class="light-welcome-actions">${control('Notifications','bell','data-investor-panel="notifications"')}${menuButton}</div></div>
-    <button class="light-more" type="button" data-light-dialog="light-more-sheet" aria-haspopup="dialog">More information <span aria-hidden="true">▾</span></button>
-  </header>`;
-}
-
 const impactLabels = ['U.S. homes powered for 1 year', 'Smartphones charged', 'Tons of CO₂ avoided', 'Trees planted'];
 const sampleImpact = {
   actual: { energy: '420', values: ['0.04','36k','0.30','5'] },
   lifetime: { energy: '3,092', values: ['0.28','267k','2.19','36'] }
 };
 function impactCard(preview) {
-  return `<section class="impact-card" aria-labelledby="impact-title">
-    <h2 id="impact-title">My Impact</h2>
-    <div class="impact-intro" data-impact-copy="actual" hidden>${preview ? 'Your investments have generated ' + sampleImpact.actual.energy + ' MWh of clean energy. For perspective, that’s equal to:' : 'Actual impact is unavailable for this account.'}</div>
-    <div class="impact-intro" data-impact-copy="lifetime">${preview ? 'Your investments with Gridacre will create ' + sampleImpact.lifetime.energy + ' MWh of clean energy over the course of your projects’ lifespans. For perspective, that’s equal to:' : 'Lifetime impact is unavailable for this account.'}</div>
+  const symbols = ['home','phone','leaf','globe'];
+  return `<section class="impact-card" id="my-impact" aria-labelledby="impact-title">
+    <header class="impact-heading"><span class="dashboard-panel-icon">${icon('leaf')}</span><h2 id="impact-title">My Impact</h2></header>
     <div class="light-segmented" role="group" aria-label="Impact period"><button type="button" data-impact-tab="actual" aria-pressed="false">Actual</button><button type="button" data-impact-tab="lifetime" aria-pressed="true">Lifetime</button></div>
-    ${Object.entries(sampleImpact).map(([period, { values }]) => `<div class="impact-metrics" data-impact-panel="${period}"${period === 'actual' ? ' hidden' : ''}>
-      ${impactLabels.map((label,index) => `<article class="impact-tile"><div class="impact-glyph">${glyph('bolt')}</div><strong>${preview ? values[index] : '—'}</strong><p>${label}</p></article>`).join('')}
+    ${Object.entries(sampleImpact).map(([period, { energy, values }]) => `<div data-impact-panel="${period}"${period === 'actual' ? ' hidden' : ''}>
+      ${preview ? `<div class="impact-intro"><strong>${energy}<small> MWh</small></strong><span>${period==='actual' ? 'Clean energy generated' : 'Projected lifetime generation'}</span></div>
+      <div class="impact-metrics">${impactLabels.map((label,index) => `<article class="impact-tile"><div class="impact-glyph">${icon(symbols[index])}</div><strong>${values[index]}</strong><p>${label}</p></article>`).join('')}</div>` :
+        '<p class="impact-intro">Your account’s impact data is currently unavailable.</p>'}
     </div>`).join('')}
   </section>`;
 }
+
 function home(paths, snapshot, preview) {
-  const more = sheet('More information','light-more-sheet',`<div class="light-screen-links">${screenLinks(paths).map(([label, href]) => `<a href="${href}">${label}</a>`).join('')}<a href="${paths.dividends}">Dividends</a><a href="${paths.wallet}">Gridacre Wallet</a></div>`);
-  return accountHeader(paths, snapshot, preview) + '<main id="main" class="impact-main">' + impactCard(preview) + '</main>' + accountChoices(paths) + more;
+  const { overview, dialogs } = investorPerformanceSections(snapshot, { preview, includeHoldings:false });
+  return `<main id="main" class="impact-main">
+    <div class="performance-intro">${overview}</div>
+    <nav class="dashboard-quick-links" aria-label="Account shortcuts">
+      <a href="${paths.wallet}">${icon('cash')} Wallet</a>
+      <a href="${paths.portfolio}">${icon('chart')} Portfolio</a>
+      <a href="${paths.recurring}">${icon('repeat')} Auto-Invest</a>
+    </nav>
+    ${renderAccountActivity(snapshot, { preview, historyHref:paths.dark + '#activity-history' })}
+    <div class="dashboard-impact-link" id="my-impact">
+      <a id="measured-production" href="${paths.impact}">${icon('leaf')} <span>My Impact and production</span> ${icon('chevron')}</a>
+    </div>
+  </main><div class="performance-sheets">${dialogs}</div>`;
+}
+
+function impact(paths, preview) {
+  return logoBar(paths,true) + `<main id="main" class="impact-main">
+    <h1 class="impact-page-title">Impact and production</h1>
+    <div class="impact-sections">${impactCard(preview)}${measuredProduction()}</div>
+  </main>`;
 }
 
 function details(label, value) {
   return `<div><dt>${label}</dt><dd>${value}</dd></div>`;
 }
-function portfolio(paths, snapshot, preview) {
+function portfolio(paths, snapshot, preview, page) {
   const model = measureAccount(snapshot);
+  const holdings = renderHoldingCards(model.holdings);
   const names = new Map(snapshot.portfolios.map(portfolio => [portfolio.id, portfolio.name]));
   const timeline = accountTimeline(snapshot);
   const principal = model.holdings.length && model.holdings.every(holding => holding.adjusted_principal_cents != null)
@@ -107,31 +124,30 @@ function portfolio(paths, snapshot, preview) {
     <div class="period-tabs" role="group" aria-label="Market value period">${periods.map(([id]) => `<button type="button" data-chart-period="${id}" aria-pressed="${id === '7D'}" aria-controls="light-period-${id}">${id}</button>`).join('')}</div>
     </div>` : '<p class="light-empty">Market value history will appear when share prices are available.</p>';
   return `${logoBar(paths, true)}<main class="light-performance" id="main">
+    <section class="light-breakdown" aria-labelledby="breakdown-title">
+      <div class="light-breakdown-header"><div><h1 id="breakdown-title">Portfolio Breakdown</h1><p>Total overview</p></div>${control('Account settings','settings','data-investor-panel="settings"')}</div>
+      <dl>${details('Shares owned', amountString(shares, 6))}${details('Current share price', price == null ? '—' : '$' + amountString(BigInt(price), 6))}${details('Market value', balanceMarkup(model.value))}</dl>
+      ${holdings.positions ? `<div class="position-cards">${holdings.positions}</div>` : '<p class="light-empty">You have no current holdings.</p>'}
+    </section>
     <section class="light-value-card" aria-labelledby="market-title">
-      <h1 id="market-title">Market value</h1><strong class="light-value">${money(model.value)}</strong>
+      <h2 id="market-title">Market value</h2><strong class="light-value">${balanceMarkup(model.value)}</strong>
       <div class="light-chart-legend"><span>Market value</span><span>Dividends Paid</span></div>${chart}
     </section>
     <div class="light-metric-row">
-      <article><span>Adjusted principal</span>${glyph('bank')}<strong>${money(principal)}</strong></article>
-      <a href="${paths.dividends}"><span>Dividends</span>${glyph('stack')}<strong>${money(model.dividends)}</strong></a>
+      <article><span>Adjusted principal</span>${glyph('bank')}<strong>${balanceMarkup(principal)}</strong></article>
+      <a href="${paths.dividends}"><span>Dividends</span>${glyph('stack')}<strong>${balanceMarkup(model.dividends)}</strong></a>
       <article><span>IRR</span>${glyph('chart')}<strong>${model.irr === null ? '—' : rate.format(model.irr)}</strong></article>
     </div>
-    <section class="light-breakdown">
-      <div class="light-breakdown-header"><div><h2>Portfolio Breakdown</h2><p>Total overview</p></div>${control('Account settings','settings','data-investor-panel="settings"')}</div>
-      <dl>${details('Shares owned', amountString(shares, 6))}${details('Current share price', price == null ? '—' : '$' + amountString(BigInt(price), 6))}${details('Market value', money(model.value))}</dl>
-    </section>
-    <details class="light-activity" id="activity"><summary>Account activity</summary><a href="${preview ? '/sample-account-activity.csv' : '/dashboard/activity.csv'}" download>Download account activity</a></details>
-  </main>`;
+    ${renderAccountActivity(snapshot, { preview, page })}
+  </main><div class="performance-sheets">${holdings.dialogs}</div>`;
 }
 
-const core = [
-  { label:'Solar in the USA', color:'us', percent:34, range:[7,9] },
-  { label:'Solarize South Africa', color:'africa', percent:33, range:[9,11] },
-  { label:'Community Solar in Brazil', color:'brazil', percent:33, range:[14,16] }
-];
-function build(paths, preview) {
+function build(paths, preview, cash) {
+  const available = preview ? '100000' : cash;
+  const max = available != null && BigInt(available) > 0n && BigInt(available) <= 1000000000000n
+    ? amountString(BigInt(available),2) : '';
   return `${logoBar(paths)}<main id="main" class="core-screen" data-core${preview ? ' data-core-estimates' : ''}>
-    <header><h1>Gridacre Core</h1><p>Diversify your portfolio across our three core markets to minimize risk and maximize return.</p></header>
+    <header><h1>Gridacre Core</h1><p>Diversify your portfolio across four core portfolios in a single investment.</p></header>
     <div class="core-dial" aria-label="Portfolio allocation">
       <svg viewBox="0 0 360 186" aria-hidden="true"><defs><pattern id="core-hatch" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(26)"><path d="M0 0v6" stroke="#d9ded8" stroke-width="2"/></pattern></defs>
         ${core.map(({ color }, index) => `<path class="arc-${color}" data-core-arc="${index}" d="M0 0"/><text class="arc-${color}" data-core-arc-label="${index}" text-anchor="middle"></text>`).join('')}
@@ -146,82 +162,52 @@ function build(paths, preview) {
     </article>`).join('')}</section>
     <button class="light-cta" type="button" data-light-dialog="core-confirm">Build portfolio</button>
     ${preview ? '<p class="light-footnote">Sample allocation and estimated returns</p>' : ''}
-  </main>${sheet('Your portfolio','core-confirm',`<dl class="core-review">${core.map(({label},index) => `<div><dt>${label}</dt><dd data-core-review="${index}"></dd></div>`).join('')}</dl><p>Investment orders require a connected investment provider.</p>`) }`;
+  </main>${sheet('Your portfolio','core-confirm',`<dl class="core-review">${core.map(({label,percent},index) => `<div><dt>${label}</dt><dd data-core-review="${index}">${percent}%</dd></div>`).join('')}</dl>
+  <form method="get" action="${preview ? '/dashboard-choose.html' : paths.build}" class="core-checkout">
+    <input type="hidden" name="view" value="renewable">
+    ${core.map(({percent},index) => `<input type="hidden" name="weight${index}" value="${percent}" data-core-checkout-weight>`).join('')}
+    <label class="transaction-amount">Total to invest (USD)<span><b aria-hidden="true">$</b><input name="total" inputmode="decimal" type="number" min="0.01" max="${max || '10000000000'}" step="0.01" placeholder="0.00" required></span></label>
+    ${max ? `<button type="button" class="account-balance-pill" data-core-use-balance="${max}">${accountEmblem()} Use available balance · ${money(BigInt(available))}</button>` : ''}
+    <button type="submit" class="light-cta">Continue</button>
+  </form>`)}
+  <nav class="core-other" aria-label="Other ways to invest">
+    <a href="${preview ? '/dashboard-choose.html' : paths.build+'?view=renewable'}">Choose portfolios individually</a>
+    <a href="${preview ? '/dashboard-build-private.html' : paths.build+'?view=private'}">Private markets</a>
+  </nav>`;
 }
 
-const projects = [
-  { id:'lulekani', name:'Spar Markets – Lulekani', region:'Solarize South Africa', image:'lulekani', latitude:-23.88, longitude:31.12, status:'Cash flowing', size:'25 kW' },
-  { id:'bosmansdam', name:'Bosmansdam High School', region:'Solarize South Africa', image:'index-africa', latitude:-33.86, longitude:18.55, status:'Construction', size:'78 kW' },
-  { id:'brazil', name:'Community Solar in Brazil', region:'Community solar', image:'index-brazil', latitude:-19.37, longitude:-44.18, status:'Portfolio', size:null },
-  { id:'nhimbe', name:'Nhimbe Fresh', region:'Solarize Africa', image:'nhimbe', latitude:-18.52, longitude:32.10, status:'Cash flowing', size:'500 kW' },
-  { id:'usa', name:'Solar in the USA', region:'Solar infrastructure', image:'index-us', latitude:37.87, longitude:-97.12, status:'Portfolio', size:null }
-];
-
-function assets(paths, preview) {
-  return `${logoBar(paths, true)}<main class="asset-screen" id="main">
-    <h1>Portfolio Assets</h1>
-    <section class="asset-map">
-      <div><canvas data-project-globe data-lime-pins data-center-longitude="-56" data-center-latitude="8" data-auto-rotate aria-label="Globe of portfolio projects"></canvas></div>
-      <div class="asset-list">${projects.map(project => `<article class="asset-card">
-        <button type="button" data-longitude="${project.longitude}" data-latitude="${project.latitude}" data-project="${project.name}" data-project-name="${project.name}" aria-label="Locate ${project.name} on globe"><img src="/assets/${project.image}.webp" alt=""></button>
-        <span>${project.region}</span><a href="${preview ? '/dashboard-project-' + project.id + '.html' : paths.project + '?asset=' + project.id}">${project.name}</a><b class="${project.status === 'Construction' ? 'construction' : ''}">${project.status}</b>${project.size ? `<strong>${project.size}</strong>` : ''}
-      </article>`).join('')}</div>
-      <p class="sr-only" data-map-selection role="status"></p>
-    </section>
-  </main>`;
-}
-const generation = [470, 580, 537, 639, 775, 646, 510];
-function projectPage(paths, key, preview) {
-  const project = projects.find(item => item.id === key) ?? projects[2];
-  const nhimbe = project.id === 'nhimbe';
-  return `<main class="project-screen" id="main">
-    <div class="project-photo"><img src="/assets/${project.image}.webp" alt=""><a href="${paths.assets}" aria-label="Back to portfolio assets">‹</a><header><h1>${project.name}</h1><p>${project.region}</p></header></div>
-    <section class="project-sheet">
-      <div class="light-segmented" role="group" aria-label="Project details">${[['photos','Photo gallery'],['stats','Project Stats'],['generation','Generation']].map(([id,label]) => `<button type="button" data-project-tab="${id}" aria-pressed="${id === 'stats'}">${label}</button>`).join('')}</div>
-      <div data-project-panel="photos" hidden><img class="project-gallery" src="/assets/${project.image}.webp" alt="${project.name}"></div>
-      <div data-project-panel="stats"><div class="project-heading"><h2>Project Overview</h2><span>${project.status}</span></div>
-        ${nhimbe ? '<p>Nhimbe Fresh is a 500 kW rooftop solar installation in Marondera, Zimbabwe.</p>' : ''}
-        <dl>${details('System size', project.size || '—')}${nhimbe ? details('Est. Year 1 Production','826 MWh') + details('Total Project Cost','$1.20m') + details('Operational Date','December 2021') : ''}</dl>
-      </div>
-      <div data-project-panel="generation" hidden><h2>Weekly Generation</h2>${preview && nhimbe ? `<svg class="generation-bars" role="img" aria-label="Sample weekly solar generation, Monday through Sunday" viewBox="0 0 350 220">
-        ${generation.map((value, index) => `<rect x="${18+index*47}" y="${166-value/5.3}" width="18" height="${value/5.3}" rx="5"/><text x="${27+index*47}" y="190" text-anchor="middle">${['Mon','Tue','Wed','Thu','Fri','Sat','Sun'][index]}</text>`).join('')}</svg>` : '<p>Weekly generation data is unavailable.</p>'}</div>
-    </section>
-  </main>`;
-}
-
-function cashAmount(cents) {
-  const value = money(cents);
-  return value === '—' ? value : `<span class="wallet-dollar">$</span>${value.slice(1,-3)}<span class="wallet-decimals">${value.slice(-3)}</span>`;
-}
-function wallet(paths, balances, selected, preview, cryptoTotal) {
+function wallet(paths, balances, selected, preview, reconciliationNeeded, earningsEnabled) {
   const ira = selected === 'ira';
   const balance = balances.cash == null ? null : BigInt(balances.cash);
   return `${logoBar(paths, true)}<main class="light-wallet" id="main">
     <div class="wallet-switch" role="group" aria-label="Wallet account">
-      <button type="button" data-wallet-picker>${ira ? accountMark(true) + ' Gridacre Traditional IRA' : accountMark() + ' Gridacre Wallet'} <span aria-hidden="true">⌄</span></button>
+      <button type="button" data-wallet-picker>${ira ? accountMark(true) + ' Gridacre Traditional IRA' : accountMark() + ' Wallet'} <span aria-hidden="true">⌄</span></button>
     </div>
-    ${[['cash','Gridacre balance',balance],['ira','Gridacre Traditional IRA',balances.ira_cash == null ? null : BigInt(balances.ira_cash)]].map(([id,label,value]) => `<section data-light-wallet-panel="${id}"${(id==='ira') !== ira ? ' hidden' : ''}>
-      <div class="light-wallet-card ${id}"><div class="wallet-card-heading"><b>Gridacre</b><span>Virtual card</span></div>
-        <div class="wallet-card-owner">${accountMark(id === 'ira')} <span>${preview ? 'Tyler Hurlburt' : id === 'ira' ? 'Traditional IRA' : 'Individual Account'}</span></div>
-        <dl><dt>${label}</dt><dd>${cashAmount(value)}</dd></dl><span class="wallet-card-symbol" aria-hidden="true">⇄</span>
+    ${[['cash','Available balance',balance],['ira','Traditional IRA',balances.ira_cash == null ? null : BigInt(balances.ira_cash)]].map(([id,label,value]) => `<section data-light-wallet-panel="${id}"${(id==='ira') !== ira ? ' hidden' : ''}>
+      <div class="light-wallet-card ${id}">
+        ${walletStep}<div class="wallet-card-heading">${wordmark(id === 'ira')}<span>Virtual card</span></div>
+        <div class="wallet-card-owner">${accountMark(id === 'ira')} <span>${id === 'ira' ? 'Traditional IRA' : 'Individual Account'}</span></div>
+        <dl><dt>${label}${id === 'cash' ? ' <span class="wallet-balance-info" aria-hidden="true">ⓘ</span>' : ''}</dt><dd>${balanceMarkup(value)}</dd></dl>
+        <span class="wallet-card-watermark" aria-hidden="true"><img src="/assets/gridacre-mark.png" width="24" height="24" alt=""></span>
       </div>
-      ${id === 'cash' ? `<div class="light-wallet-actions"><a class="light-cta" href="${paths.deposits}">Deposit crypto</a>
-      <a class="light-muted" href="${paths.build}">Invest balance</a></div>
-      ${cryptoTotal == null ? '' : `<p class="light-footnote">Approved crypto deposits: ${money(BigInt(cryptoTotal))}</p>`}`
-      : '<p class="light-footnote">Crypto deposits are available for the regular wallet.</p>'}
+      ${id === 'cash' ? `<div class="light-wallet-actions">
+      ${earningsEnabled || preview ? `<a class="light-muted" href="${preview ? '/dashboard-withdraw.html' : '/dashboard/earnings?view=withdraw'}">Withdraw funds ${icon('cash')}</a>` : ''}
+      <a class="light-cta" href="${paths.build}">Invest balance ${glyph('invest')}</a></div>
+      <div class="wallet-deposit"><a href="${paths.deposits}">${glyph('add')} Deposit crypto</a></div>
+      ${reconciliationNeeded ? '<p class="light-footnote" role="status">Your cash balance is being reconciled.</p>' : ''}
+`
+      : '<p class="light-footnote">IRA contributions and distributions are handled by the IRA custodian.</p>'}
     </section>`).join('')}
   </main>
-  ${sheet('Choose an account','wallet-account-picker',`<div class="light-account-options"><button type="button" data-light-wallet="cash" aria-pressed="${!ira}">${accountMark()} <span>Gridacre Wallet</span></button><button type="button" data-light-wallet="ira" aria-pressed="${ira}">${accountMark(true)} <span>Gridacre Traditional IRA</span></button></div>`)}`;
+  ${sheet('Choose an account','wallet-account-picker',`<div class="light-account-options"><button type="button" data-light-wallet="cash" aria-pressed="${!ira}">${accountMark()} <span>Wallet</span></button><button type="button" data-light-wallet="ira" aria-pressed="${ira}">${accountMark(true)} <span>Gridacre Traditional IRA</span></button></div>`)}`;
 }
 
 function dividends(paths, snapshot) {
   const model = measureAccount(snapshot);
-  const count = snapshot.activity.filter(event => event.kind === 'dividend' || event.kind === 'reinvestment').length;
-  return `<main class="dividends-view" id="main">
-    <div class="dividend-close"><a href="${paths.portfolio}">Close ×</a></div>
+  return `${logoBar(paths,true)}<main class="dividends-view" id="main">
     <div class="dividend-icons">${accountMark()}<span>${glyph('stack')}</span></div>
-    <h1>You have received ${count} ${count === 1 ? 'dividend' : 'dividends'} totalling <em>${money(model.dividends)}</em></h1>
-    <div class="dividend-tiles">${[['Automatically reinvested',model.reinvested],['Paid in cash',model.cashDividends]].map(([label,value]) => `<article><div class="impact-glyph">${glyph('bolt')}</div><strong>${money(value)}</strong><span>${label}</span></article>`).join('')}</div>
+    <h1 class="dividend-received">${dividendHeadline(snapshot, model.dividends)}</h1>
+    <div class="dividend-tiles">${[['Automatically reinvested',model.reinvested],['Paid in cash',model.cashDividends]].map(([label,value]) => `<article><div class="impact-glyph">${glyph('bolt')}</div><strong>${balanceMarkup(value)}</strong><span>${label}</span></article>`).join('')}</div>
     <p>Dividends are calculated from your portfolio’s project revenue after operating expenses and management fees. The dividend amount is shared among shareholders based on the number of shares held.</p>
     <p>If you reinvest dividends, the amount is used to purchase additional shares. Cash dividends are paid into your account.</p>
   </main>`;
@@ -251,43 +237,60 @@ function historical(paths, snapshot, preview) {
 }
 
 function calculator(paths) {
-  return `${logoBar(paths,true)}<main class="returns-screen" id="main" data-return-calculator>
-    <h1>Returns Calculator</h1>
+  return `<main class="returns-screen calculator-screen" id="main" data-return-calculator>
+    <header class="calculator-title"><a class="light-back" href="${paths.home}" aria-label="Dashboard home">‹</a><div class="light-logo-actions">${bellButton}${menuButton}</div><span><b aria-hidden="true">＋</b> Investment profit estimation</span><h1>Returns Calculator</h1></header>
     <section class="return-calculator">
       <p>How much do you plan to invest?</p>
       <div class="light-segmented" role="group" aria-label="Contribution frequency"><button type="button" data-calculator-mode="once" aria-pressed="true">One-time</button><button type="button" data-calculator-mode="monthly" aria-pressed="false">Monthly</button></div>
-      <label class="calculator-amount">Investment amount <span>$<input type="number" min="0" max="1000000" step="1" value="10000" data-calculator-amount inputmode="decimal"></span></label>
-      <div class="calculator-tiles"><article><span>Principal</span><strong data-calculator-principal></strong></article><article><span>Est. dividends</span><strong data-calculator-dividends></strong></article></div>
-      <svg class="calculator-chart" viewBox="0 0 350 140" role="img" aria-label="Illustrative principal and estimated dividend growth"><path d="M0 38H350M0 75H350M0 112H350"/><path data-calculator-principal-line d="M0 0"/><path data-calculator-dividend-line d="M0 0"/></svg>
+      <label class="calculator-amount">Investment amount
+        <span class="calculator-amount-field"><span class="calculator-amount-display" data-calculator-amount-display aria-hidden="true"><span class="money-symbol">$</span><span>10,000</span><span class="money-fraction">.00</span></span>
+        <input type="text" value="10,000.00" data-calculator-amount inputmode="decimal" maxlength="13" autocomplete="off" spellcheck="false"></span></label>
+      <div class="calculator-tiles"><article><span>Principal <i aria-hidden="true">ⓘ</i></span><strong data-calculator-principal></strong></article><article><span>Est. dividends <i aria-hidden="true">ⓘ</i></span><strong data-calculator-dividends></strong></article></div>
+      <div class="calculator-graph"><svg class="calculator-chart" viewBox="0 0 340 224" tabindex="0" role="img" aria-label="Projected share value and dividend payout. Use arrow keys to inspect the chart.">
+        <path d="M0 8H297M0 50H297M0 92H297M0 134H297M0 176H297M0 218H297" class="calculator-grid"/>
+        <path data-calculator-share-fill/><path data-calculator-dividend-fill/>
+        <path data-calculator-principal-line/><path data-calculator-dividend-line/>
+        <line data-calculator-guide y1="7" y2="220"/><circle data-calculator-dot r="4"/>
+        ${[8,50,92,134,176,218].map(y=>`<text x="305" y="${y+3}" data-calculator-axis></text>`).join('')}
+      </svg><div class="calculator-plot-detail" aria-live="off"><small data-calculator-date></small><dl>
+        ${[['Value of shares','value'],['Monthly dividend','monthly'],['Monthly dividend yield','yield'],['Total payout to date','paid'],['Total value','total']].map(([label,key])=>`<div><dt>${label}</dt><dd data-calculator-detail="${key}"></dd></div>`).join('')}
+      </dl></div></div>
+      <div class="return-legend calculator-legend"><span>Value of shares</span><span>Dividend payout</span></div>
       <label class="calculator-term"><span>Reinvestment period</span><output data-calculator-years-label>13 years</output><input type="range" min="1" max="30" value="13" data-calculator-years></label>
       <p class="light-footnote">Illustration based on 10.64% annual returns with reinvestment.</p>
     </section>
   </main>`;
 }
 
-export function investorLightPage(snapshot, { screen = 'home', preview = false, phone = true, selected, asset, depositBody = '', cryptoTotal = null } = {}) {
+export function investorLightPage(snapshot, { screen = 'home', page = 1, preview = false, phone = true, selected, asset, depositBody = '', earningsBody = '', orderBody = '', recurringBody = '', assetPortfolio } = {}) {
   const paths = dashboardPaths(preview, phone);
   const pages = {
     home: ['My Dashboard', () => home(paths,snapshot,preview)],
-    portfolio: ['Portfolio Performance', () => portfolio(paths,snapshot,preview)],
-    build: ['Gridacre Core', () => build(paths,preview)],
-    assets: ['Portfolio Assets', () => assets(paths,preview)],
-    project: ['Project Overview', () => projectPage(paths,asset,preview)],
-    wallet: ['Gridacre Wallet', () => wallet(paths,snapshot.cash_balances ?? {},selected,preview,cryptoTotal)],
+    portfolio: ['Portfolio Performance', () => portfolio(paths,snapshot,preview,page)],
+    recurring: ['Recurring investments', () => logoBar(paths,true) + recurringBody],
+    build: ['Build Portfolio', () => orderBody ? logoBar(paths,true) + orderBody : build(paths,preview,snapshot.cash_balances?.cash)],
+    assets: ['Portfolio Assets', () => logoBar(paths,true) + renderAssets(paths,assetPortfolio,preview)],
+    project: ['Project Overview', () => renderProject(paths,asset,preview,bellButton + menuButton)],
+    wallet: ['Gridacre Wallet', () => wallet(paths,snapshot.cash_balances ?? {},selected,preview,snapshot.cash_reconciliation_needed,snapshot.manual_earnings)],
+    earnings: ['Earnings and withdrawals', () => logoBar(paths,true) + earningsBody],
     deposits: ['Deposit crypto', () => logoBar(paths,true) + depositBody],
     dividends: ['Dividends', () => dividends(paths,snapshot)],
+    impact: ['Impact and production', () => impact(paths,preview)],
     historical: ['Historical Performance', () => historical(paths,snapshot,preview)],
     calculator: ['Returns Calculator', () => calculator(paths)]
   };
   const [title, markup] = pages[screen];
+  const activityRows = recentAccountActivity(snapshot, { limit: 3 }).rows;
+  const menuLinks = screenLinks(paths);
+  if (preview || snapshot.manual_earnings) menuLinks.push(['Earnings and withdrawals', preview ? '/dashboard-earnings.html' : '/dashboard/earnings']);
   return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="robots" content="noindex,nofollow"><title>${title} | Gridacre</title>
   <link rel="stylesheet" href="/investor-dashboard.css"><link rel="stylesheet" href="/investor-navigation.css"><link rel="stylesheet" href="/investor-light-dashboard.css">
   <script src="/investor-navigation.js" defer></script><script src="/investor-dashboard.js" defer></script><script type="module" src="/investor-light-dashboard.js"></script>
   ${screen === 'assets' ? '<script type="module" src="/globe.js"></script>' : ''}
-  ${screen === 'deposits' ? '<script src="/investor-crypto.js" defer></script>' : ''}</head>
-  <body class="light-dashboard${preview && phone ? ' phone-light-preview' : ''}"><a class="skip" href="#main">Skip to content</a>
+  ${screen === 'deposits' ? '<script src="/investor-crypto.js" defer></script>' : ''}${moneyDisplayHead}${pageLoaderHead}</head>
+  <body class="light-dashboard${preview && phone ? ' phone-light-preview' : ''}${screen === 'home' ? ' investor-home' : ''}">${pageLoader}<a class="skip" href="#main">Skip to content</a>
     <div class="light-page light-page-${screen}">${markup()}</div>
-    ${investorOverlays({ preview, dashboard:paths.home, walletPage:paths.wallet, dashboardLinks:screenLinks(paths) })}
+    ${investorOverlays({ preview, dashboard:paths.home, walletPage:paths.wallet, dashboardLinks:menuLinks, current:paths[screen], activityRows })}
   </body></html>`;
 }

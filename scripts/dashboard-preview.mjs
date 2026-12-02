@@ -1,3 +1,9 @@
+import { sessionsPage } from '../netlify/lib/investor-magic.mjs';
+import { recurringPreview, recurringExamples } from '../netlify/lib/recurring-investments.mjs';
+import { withdrawalBody, earningsBody } from '../netlify/lib/manual-earnings.mjs';
+import reference from '../netlify/lib/investor-catalog-data.mjs';
+import { assetIds } from '../netlify/lib/investor-catalog.mjs';
+import { walletOrderPreview } from '../netlify/lib/wallet-orders.mjs';
 import { cryptoDepositBody } from '../netlify/lib/investor-crypto-view.mjs';
 import { investorLightPage, dashboardPaths } from '../netlify/lib/investor-light-view.mjs';
 import { cp, mkdir, readFile, writeFile } from 'node:fs/promises';
@@ -71,35 +77,46 @@ body.phone-preview {
 }
 .phone-preview .app-dock { width:min(368px,calc(100% - 22px)) }
 .phone-preview .dashboard-dialog { width:min(368px,calc(100% - 22px)) }
-.phone-preview .investor-menu {
-  inset:5px auto auto 50%;
-  transform:translateX(-50%);
-  width:min(380px,calc(100% - 10px));
-  max-height:calc(100dvh - 10px);
-}
-.phone-preview .investor-menu-group :is(a,button) { padding-block:13px }
-.phone-preview .investor-panel { width:min(366px,calc(100% - 24px)) }
 `;
 
+const exampleTransfer = {
+  wallet:{cash:'16698188',reserved:'0',reconciled:true}, accrued:'17817',eligible:'10500',pending:'0',rows:[],
+  requests:[]
+};
+const exampleFinished = {
+  ...exampleTransfer,
+  requests:[{id:'example-withdrawal',kind:'withdrawal',status:'sent',asset:'btc',created_at:'2026-11-30',usd_cents:'1000000'}]
+};
 const depositBody = await cryptoDepositBody({ preview: true });
 await mkdir(resolve(output, 'assets'), { recursive: true });
 await Promise.all([
   writeFile(resolve(output, 'dashboard-dark.html'), phone),
+  writeFile(resolve(output, 'dashboard-sessions.html'), sessionsPage({ managed:true, remembered:true, preview:true })),
   writeFile(resolve(output, 'dashboard-dark.css'), phoneCss),
   writeFile(resolve(output, 'dashboard-dark-desktop.html'), dashboard),
+  writeFile(resolve(output,'dashboard-earnings.html'), investorLightPage(sample,{preview:true,screen:'earnings',earningsBody:earningsBody(exampleTransfer, undefined, false, { preview:true })})),
+  writeFile(resolve(output,'dashboard-withdraw.html'), investorLightPage(sample,{preview:true,screen:'earnings',earningsBody:withdrawalBody(exampleTransfer,{preview:true})})),
+  writeFile(resolve(output,'dashboard-transfer.html'), investorLightPage(sample,{preview:true,screen:'earnings',earningsBody:withdrawalBody(exampleFinished,{preview:true,requestId:'example-withdrawal'})})),
   writeFile(resolve(output, 'dashboard-preview.html'), investorLightPage(sample, { preview: true, phone: false })),
   ...Object.entries(dashboardPaths(true)).filter(([screen]) => screen !== 'dark').map(([screen, filename]) =>
-    writeFile(resolve(output, filename.slice(1)), investorLightPage(sample, { preview: true, screen, asset: 'nhimbe', depositBody }))),
-  ...['lulekani','bosmansdam','brazil','nhimbe','usa'].map(asset =>
+    writeFile(resolve(output, filename.slice(1)), investorLightPage(sample, { preview: true, screen, asset: 'nhimbe', depositBody, recurringBody:screen==='recurring'?recurringPreview():'' }))),
+  writeFile(resolve(output,'dashboard-choose.html'),investorLightPage(sample,{preview:true,screen:'build',orderBody:walletOrderPreview()})),
+  ...recurringExamples.map(id=>writeFile(resolve(output,'dashboard-recurring-'+id+'.html'),
+    investorLightPage(sample,{preview:true,screen:'recurring',recurringBody:recurringPreview(id)}))),
+  ...['private','archive'].map(view => writeFile(resolve(output,'dashboard-build-'+view+'.html'),
+    investorLightPage(sample,{preview:true,screen:'build',orderBody:walletOrderPreview(view)}))),
+  ...reference.portfolios.map(item=>writeFile(resolve(output,'dashboard-assets-'+item.id+'.html'),
+    investorLightPage(sample,{preview:true,screen:'assets',assetPortfolio:item.id}))),
+  ...[...assetIds,'lulekani','bosmansdam','brazil','nhimbe','usa'].map(asset =>
     writeFile(resolve(output, 'dashboard-project-' + asset + '.html'), investorLightPage(sample, { preview: true, screen:'project', asset }))),
   writeFile(resolve(output, 'sample-account-activity.csv'), investorActivityCsv(sample)),
   cp(new URL('../src/investor-dashboard.css', import.meta.url), resolve(output, 'dashboard-preview.css')),
   cp(new URL('../src/investor-dashboard.css', import.meta.url), resolve(output, 'investor-dashboard.css')),
   cp(new URL('../public/assets/gridacre-wordmark-light.webp', import.meta.url), resolve(output, 'dashboard-wordmark.webp')),
   cp(new URL('../public/assets/gridacre-wordmark-dark.webp', import.meta.url), resolve(output, 'dashboard-wordmark-dark.webp')),
-  ...['body.ttf', 'medium.ttf', 'semibold.ttf', 'heading.ttf','index-brazil.webp','index-us.webp','index-africa.webp','lulekani.webp','nhimbe.webp','globe-land.json','gridacre-wordmark-dark.webp'].map(name =>
+  ...['body.ttf', 'medium.ttf', 'semibold.ttf', 'heading.ttf','index-brazil.webp','index-us.webp','index-africa.webp','index-latam.webp','lulekani.webp','nhimbe.webp','globe-land.json','gridacre-wordmark-dark.webp','gridacre-wordmark-light.webp','gridacre-mark.png'].map(name =>
     cp(new URL('../public/assets/' + name, import.meta.url), resolve(output, 'assets', name))),
   cp(new URL('crypto-deposit-preview.js', import.meta.url), resolve(output, 'investor-crypto.js')),
-  ...['investor-navigation.css', 'investor-navigation.js', 'investor-dashboard.js', 'investor-light-dashboard.css', 'investor-light-dashboard.js', 'globe.js', 'builder.js'].map(name =>
+  ...['page-loader.css', 'transitions.js', 'money-display.css', 'money-display.js', 'investor-navigation.css', 'investor-navigation.js', 'investor-dashboard.js', 'investor-light-dashboard.css', 'investor-light-dashboard.js', 'globe.js', 'builder.js'].map(name =>
     cp(new URL('../src/' + name, import.meta.url), resolve(output, name)))
 ]);

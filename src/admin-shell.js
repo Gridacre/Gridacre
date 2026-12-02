@@ -1,6 +1,8 @@
 const adminNavigation = [
   ['investors', '/admin/investors?view=accounts', 'Investors', '<circle cx="9" cy="8" r="3"/><path d="M3 20v-2a6 6 0 0 1 12 0v2M16 5a3 3 0 0 1 0 6m2 3c2 0 3 2 3 4v2"/>'],
   ['deposits', '/admin/investors', 'Deposits', '<path d="m12 3 9 5-9 5-9-5 9-5Zm9 9-9 5-9-5m18 5-9 5-9-5"/>'],
+  ['earnings', '/admin/earnings', 'Earnings', '<path d="M3 19h18M5 15l5-5 4 3 5-7m-5 0h5v5"/>'],
+  ['offerings', '/admin/offerings', 'Offerings', '<path d="M4 8h16v12H4zM8 8V5h8v3M4 12h16m-10 0v3h4v-3"/>'],
   ['editor', '/admin', 'Site editor', '<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 9h18m-12 0v11"/>']
 ];
 

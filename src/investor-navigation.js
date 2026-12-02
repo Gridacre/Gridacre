@@ -4,6 +4,8 @@ const panelBody = investorPanel?.querySelector('[data-investor-panel-body]');
 let returnToMenu;
 
 if (investorMenu && investorPanel && panelBody) {
+  const templates = new Map([...document.querySelectorAll('[data-investor-content]')]
+    .map(item => [item.dataset.investorContent, item]));
   document.addEventListener('click', event => {
     const open = event.target.closest('[data-investor-menu]');
     const panel = event.target.closest('[data-investor-panel]');
@@ -11,8 +13,8 @@ if (investorMenu && investorPanel && panelBody) {
     if (open && !investorMenu.open) {
       investorMenu.showModal();
     } else if (panel) {
-      const template = [...document.querySelectorAll('[data-investor-content]')]
-        .find(item => item.dataset.investorContent === panel.dataset.investorPanel);
+      if (investorPanel.open) return;
+      const template = templates.get(panel.dataset.investorPanel);
       if (!template) return;
       returnToMenu = investorMenu.open ? panel : null;
       if (investorMenu.open) investorMenu.close();
@@ -37,10 +39,17 @@ if (investorMenu && investorPanel && panelBody) {
           event.clientY < bounds.top || event.clientY > bounds.bottom) event.target.close();
     }
   });
+  if (document.body.matches('.phone-light-preview,.phone-preview')) {
+    const panel = new URLSearchParams(location.search).get('open');
+    if (panel === 'menu') document.querySelector('[data-investor-menu]')?.click();
+    if (panel === 'notifications') document.querySelector('[data-investor-panel="notifications"]')?.click();
+  }
   investorPanel.addEventListener('close', () => {
-    if (!returnToMenu) return;
-    investorMenu.showModal();
-    returnToMenu.focus();
+    const trigger = returnToMenu;
     returnToMenu = null;
+    if (trigger && !investorMenu.open) {
+      investorMenu.showModal();
+      trigger.focus({ preventScroll:true });
+    }
   });
 }
