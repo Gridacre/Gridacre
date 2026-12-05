@@ -10,6 +10,17 @@ if (dashboard) {
     }
   }
 
+  if (dashboard.querySelector('.desktop-dashboard-summary')) {
+    const desktop = matchMedia('(min-width:761px)');
+    function enterDesktop() {
+      if (!desktop.matches) return;
+      selectOption('data-chart-mode', 'data-mode-panel', 'actual');
+      selectOption('data-chart-period', 'data-period-panel', '7D');
+    }
+    enterDesktop();
+    desktop.addEventListener('change', enterDesktop);
+  }
+
   dashboard.addEventListener('click', event => {
     const trigger = event.target.closest('[data-dashboard-dialog], [data-chart-mode], [data-chart-period], [data-wallet-option]');
     if (!trigger) return;

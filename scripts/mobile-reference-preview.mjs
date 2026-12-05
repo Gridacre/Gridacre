@@ -8,7 +8,6 @@ const routes = new Map(Object.entries({
   '/': '/mobile-reference.html',
   '/investments': '/mobile-reference-investments.html',
   '/performance': '/mobile-reference-performance.html',
-  '/referral-program': '/mobile-reference-referrals.html',
   '/energy-infrastructure-investing': '/mobile-reference-energy.html',
   '/annual-report': '/mobile-reference-annual-reports.html',
   '/account/dividend-reinvestment': '/mobile-reference-reinvestment.html',

@@ -35,6 +35,15 @@ export function createStores(client) {
   const content = () => client.from('gridacre_content');
   const get = async id => result(await table().select(fields).eq('id', id).maybeSingle());
   return {
+    careerApplications: {
+      async submit(application) {
+        result(await client.from('gridacre_career_applications').insert(application));
+      },
+      async list() {
+        return result(await client.from('gridacre_career_applications')
+          .select('name,role,received').order('received', { ascending: false }).limit(50));
+      }
+    },
     contentStore: {
       async read() {
         return result(await content().select('payload,revision').eq('id', 1).maybeSingle());

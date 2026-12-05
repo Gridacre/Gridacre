@@ -6,9 +6,10 @@
 <meta name="robots" content="noindex,nofollow">
 <link rel="icon" href="/assets/gridacre-mark.png">
 <link rel="stylesheet" href="/style.css"><link rel="stylesheet" href="/theme.css">
-<script defer src="/home.js"></script><link rel="stylesheet" href="/page-loader.css"><script defer src="/transitions.js"></script>
+<script type="module" src="/home.js"></script><link rel="stylesheet" href="/page-loader.css"><script defer src="/transitions.js"></script>
 </head>
 <body class="homepage">
+<a class="site-skip" href="#home">Skip to content</a>
 {{>header}}
 
 <main id="home">
@@ -17,75 +18,79 @@
     <div class="hero-copy"><h1>{{heroLead}} <em>{{heroAccent}}</em><br>{{heroLine}}</h1><p>{{heroSubtitle}}</p></div>
     <div class="hero-data">
       <div class="metrics">
-        <button class="metric" data-modal="metric1"><span>{{metric1}} <i>↗</i></span><strong data-count>{{value1}}</strong></button>
-        <button class="metric" data-modal="metric2"><span>{{metric2}} <i>↗</i></span><strong data-count>{{value2}}</strong></button>
-        <button class="metric metric-capacity" data-modal="metric3"><span>{{metric3}} <i>↗</i></span><strong data-count>{{value3}}</strong></button>
+        <button class="metric" data-modal="metric1"><span>{{metric1}} <i>{{icon:arrow-up-right}}</i></span><strong data-count>{{value1}}</strong></button>
+        <button class="metric" data-modal="metric2"><span>{{metric2}} <i>{{icon:arrow-up-right}}</i></span><strong data-count>{{value2}}</strong></button>
+        <button class="metric metric-capacity" data-modal="metric3"><span>{{metric3}} <i>{{icon:arrow-up-right}}</i></span><strong data-count>{{value3}}</strong></button>
       </div>
-      <div class="hero-actions"><button class="cta glass" data-modal="video">{{howButton}} <i>▷</i></button><!-- INVESTOR CTA --><a class="cta green" href="/get-started">{{startButton}} <i>→</i></a><!-- /INVESTOR CTA --></div>
+      <div class="hero-actions"><button class="cta glass" data-modal="video">{{howButton}} <i>{{icon:play}}</i></button><!-- INVESTOR CTA --><a class="cta green" href="/get-started">{{startButton}} <i>{{icon:arrow-right}}</i></a><!-- /INVESTOR CTA --></div>
     </div>
   </section>
 
   <section class="performance" id="performance"><div class="performance-grid">
-    <div class="reveal"><h2>{{whyTitle}}</h2>
+    <div class="performance-benefits reveal"><h2>{{whyTitle}}</h2>
       <ul class="benefits">
-        <li><i>↗</i><div><strong>{{why1}}</strong><p>{{why1Text}}</p></div></li>
-        <li><i>◎</i><div><strong>{{why2}}</strong><p>{{why2Text}}</p></div></li>
-        <li><i>◈</i><div><strong>{{why3}}</strong><p>{{why3Text}}</p></div></li>
-        <li><i>▣</i><div><strong>{{why4}}</strong><p>{{why4Text}}</p></div></li>
-        <li><i>❧</i><div><strong>{{why5}}</strong><p>{{why5Text}}</p></div></li>
+        <li><i>{{icon:trend}}</i><div><strong>{{why1}}</strong><p>{{why1Text}}</p></div></li>
+        <li><i>{{icon:globe}}</i><div><strong>{{why2}}</strong><p>{{why2Text}}</p></div></li>
+        <li><i>{{icon:shield}}</i><div><strong>{{why3}}</strong><p>{{why3Text}}</p></div></li>
+        <li><i>{{icon:wallet}}</i><div><strong>{{why4}}</strong><p>{{why4Text}}</p></div></li>
+        <li><i>{{icon:leaf}}</i><div><strong>{{why5}}</strong><p>{{why5Text}}</p></div></li>
       </ul>
-      <a class="cta light" href="/performance">{{performanceButton}} <i>→</i></a>
+      <a class="cta light" href="/performance">{{performanceButton}} <i>{{icon:arrow-right}}</i></a>
     </div>
     <div class="returns reveal">
+      <div class="desktop-comparison-heading">
+        <div><p class="eyebrow" data-theme-copy="90001">Investment performance</p><h2>{{brand}}<br><span data-theme-copy="90002">Performance</span></h2></div>
+        <p><button class="text-link" data-modal="performance" data-theme-copy="90003">Learn more</button> about<br> the assumptions.</p>
+      </div>
       <!-- COMPARISON TABLE -->
-      <p><button class="text-link" data-modal="performance">Learn more</button> about the assumptions.</p>
+      <p class="comparison-assumptions"><button class="text-link" data-modal="performance">Learn more</button> about the assumptions.</p>
     </div>
   </div></section>
 
   <section class="trends pad" id="trends">
-    <div class="intro reveal"><p class="eyebrow"><i>ϟ</i> {{trendsEyebrow}}</p><h2>{{trendsTitle}}</h2><p>{{trendsText}}</p></div>
+    <div class="intro reveal"><p class="eyebrow"><i>{{icon:bolt}}</i> {{trendsEyebrow}}</p><h2>{{trendsTitle}}</h2><p>{{trendsText}}</p></div>
     <div class="trend-panel reveal">
       <div class="trend-scene" aria-hidden="true">
         <img class="trend-wireframe" src="/assets/panel-wireframe.webp" alt="" loading="lazy">
         <div class="trend-color"><img class="trend-landscape" src="/assets/panel.webp" alt="" loading="lazy"><img class="trend-array" src="/assets/panel-outline.webp" alt="" loading="lazy"></div>
       </div>
-      <article class="trend trend-outline"><div><p class="tags" data-tags>{{trend1Tags}}</p><h3>{{trend1}}</h3><p>{{trend1Text}}</p></div><a class="cta pale" href="/energy-infrastructure-investing"><span class="trend-desktop-label">{{trend1Button}}</span><span class="trend-mobile-label">Learn more about energy infra</span> <i>↗</i></a></article>
-      <article class="trend trend-photo"><div><p class="tags" data-tags>{{trend2Tags}}</p><h3>{{trend2}}</h3><p>{{trend2Text}}</p></div><a class="cta green" href="/investing-in-private-markets"><span class="trend-desktop-label">{{trend2Button}}</span><span class="trend-mobile-label">Learn about private markets</span> <i>↗</i></a></article>
+      <article class="trend trend-outline"><div><p class="tags" data-tags>{{trend1Tags}}</p><h3>{{trend1}}</h3><p>{{trend1Text}}</p></div><a class="cta pale" href="/energy-infrastructure-investing"><span class="trend-desktop-label">{{trend1Button}}</span><span class="trend-mobile-label">Learn more about energy infra</span> <i>{{icon:arrow-up-right}}</i></a></article>
+      <article class="trend trend-photo"><div><p class="tags" data-tags>{{trend2Tags}}</p><h3>{{trend2}}</h3><p>{{trend2Text}}</p></div><a class="cta green" href="/investing-in-private-markets"><span class="trend-desktop-label">{{trend2Button}}</span><span class="trend-mobile-label">Learn about private markets</span> <i>{{icon:arrow-up-right}}</i></a></article>
       <span class="center-mark"><img src="/assets/gridacre-mark.png" alt=""></span>
     </div>
   </section>
 
   <section class="steps pad" id="how">
-    <div class="steps-copy reveal"><p class="eyebrow"><i>◉</i> {{stepsEyebrow}}</p><h2>{{stepsTitle}}</h2>
+    <div class="steps-copy reveal"><p class="eyebrow"><i>{{icon:layers}}</i> {{stepsEyebrow}}</p><h2>{{stepsTitle}}</h2>
       <div class="tabs" role="tablist" aria-label="{{stepsEyebrow}}">
-        <button id="step-tab-1" role="tab" aria-selected="true" aria-controls="step-panel-1"><i>♙</i>{{step1}}<b>↗</b></button>
-        <button id="step-tab-2" role="tab" aria-selected="false" aria-controls="step-panel-2" tabindex="-1"><i>◔</i>{{step2}}<b>↗</b></button>
-        <button id="step-tab-3" role="tab" aria-selected="false" aria-controls="step-panel-3" tabindex="-1"><i>≋</i>{{step3}}<b>↗</b></button>
+        <button id="step-tab-1" role="tab" aria-selected="true" aria-controls="step-panel-1"><i>{{icon:user}}</i>{{step1}}<b>{{icon:arrow-up-right}}</b></button>
+        <button id="step-tab-2" role="tab" aria-selected="false" aria-controls="step-panel-2" tabindex="-1"><i>{{icon:layers}}</i>{{step2}}<b>{{icon:arrow-up-right}}</b></button>
+        <button id="step-tab-3" role="tab" aria-selected="false" aria-controls="step-panel-3" tabindex="-1"><i>{{icon:wallet}}</i>{{step3}}<b>{{icon:arrow-up-right}}</b></button>
       </div>
     </div>
     <div class="step-panels reveal">
-      <article class="step-panel" role="tabpanel" id="step-panel-1" aria-labelledby="step-tab-1"><img src="/assets/gridacre-step1.webp" alt="" loading="lazy"><div><p>{{step1Text}}</p><a class="cta light step-desktop-continue" href="/get-started">{{startButton}} <i>→</i></a></div></article>
-      <article class="step-panel" role="tabpanel" id="step-panel-2" aria-labelledby="step-tab-2" hidden><img src="/assets/gridacre-step2.webp" alt="" loading="lazy"><div><p>{{step2Text}}</p><a class="cta light step-desktop-continue" href="/get-started">{{startButton}} <i>→</i></a></div></article>
-      <article class="step-panel" role="tabpanel" id="step-panel-3" aria-labelledby="step-tab-3" hidden><img src="/assets/gridacre-step3.webp" alt="" loading="lazy"><div><p>{{step3Text}}</p><a class="cta light step-desktop-continue" href="/get-started">{{startButton}} <i>→</i></a></div></article>
+      <article class="step-panel" role="tabpanel" id="step-panel-1" aria-labelledby="step-tab-1"><img src="/assets/gridacre-step1.webp" alt="" loading="lazy"><div><p>{{step1Text}}</p><a class="cta light step-desktop-continue" href="/get-started">{{startButton}} <i>{{icon:arrow-right}}</i></a></div></article>
+      <article class="step-panel" role="tabpanel" id="step-panel-2" aria-labelledby="step-tab-2" hidden><img src="/assets/gridacre-step2.webp" alt="" loading="lazy"><div><p>{{step2Text}}</p><a class="cta light step-desktop-continue" href="/get-started">{{startButton}} <i>{{icon:arrow-right}}</i></a></div></article>
+      <article class="step-panel" role="tabpanel" id="step-panel-3" aria-labelledby="step-tab-3" hidden><img src="/assets/gridacre-step3.webp" alt="" loading="lazy"><div><p>{{step3Text}}</p><a class="cta light step-desktop-continue" href="/get-started">{{startButton}} <i>{{icon:arrow-right}}</i></a></div></article>
     </div>
-    <a class="cta green step-continue" href="/get-started">{{startButton}} <i>→</i></a>
+    <a class="cta green step-continue" href="/get-started">{{startButton}} <i>{{icon:arrow-right}}</i></a>
   </section>
 
   <section class="investors pad" id="investors">
-    <div class="intro reveal"><p class="eyebrow"><i>◎</i> {{audienceEyebrow}}</p><h2>{{audienceTitle}}</h2><p>{{audienceText}}</p></div>
+    <div class="intro reveal"><p class="eyebrow"><i>{{icon:globe}}</i> {{audienceEyebrow}}</p><h2>{{audienceTitle}}</h2><p>{{audienceText}}</p></div>
     <div class="audience-grid">
-      <article class="reveal"><i>♙</i><h3>{{audience1}}</h3><p>{{audience1Text}}</p></article>
-      <article class="reveal"><i>♧</i><h3>{{audience2}}</h3><p>{{audience2Text}}</p></article>
-      <article class="reveal"><i>▤</i><h3>{{audience3}}</h3><p>{{audience3Text}}</p></article>
-      <article class="reveal"><i>◉</i><h3>{{audience4}}</h3><p>{{audience4Text}}</p></article>
-      <article class="reveal"><i>◔</i><h3>{{audience5}}</h3><p>{{audience5Text}}</p></article>
-      <article class="reveal"><i>▥</i><h3>{{audience6}}</h3><p>{{audience6Text}}</p></article>
+      <article class="reveal"><i>{{icon:user}}</i><h3>{{audience1}}</h3><p>{{audience1Text}}</p></article>
+      <article class="reveal"><i>{{icon:users}}</i><h3>{{audience2}}</h3><p>{{audience2Text}}</p></article>
+      <article class="reveal"><i>{{icon:briefcase}}</i><h3>{{audience3}}</h3><p>{{audience3Text}}</p></article>
+      <article class="reveal"><i>{{icon:clock}}</i><h3>{{audience4}}</h3><p>{{audience4Text}}</p></article>
+      <article class="reveal"><i>{{icon:trend}}</i><h3>{{audience5}}</h3><p>{{audience5Text}}</p></article>
+      <article class="reveal"><i>{{icon:building}}</i><h3>{{audience6}}</h3><p>{{audience6Text}}</p></article>
     </div>
   </section>
 
   <section class="retirement" id="retirement">
     <picture><source media="(max-width:650px)" srcset="/assets/retirement-mobile.webp"><img src="/assets/retirement.webp" alt="" loading="lazy"></picture>
-    <div class="retirement-copy reveal"><h2>{{iraLead}} <em>{{iraAccent}}</em></h2><div><p>{{iraText}}</p><a class="cta green" href="/ira">{{iraButton}} <i>↗</i></a></div></div>
+    <div class="retirement-copy reveal"><h2>{{iraLead}} <em>{{iraAccent}}</em></h2><div><p>{{iraText}}</p><a class="cta green" href="/ira">{{iraButton}} <i>{{icon:arrow-up-right}}</i></a></div></div>
     <div class="investment-stack reveal" aria-hidden="true">
       <div><img src="/assets/index-brazil.webp" alt=""><span><small>11/30/2026</small>Investment in Community Solar in Brazil</span><b>$10,000</b></div>
       <div><img src="/assets/index-africa.webp" alt=""><span><small>11/23/2026</small>Investment in {{africaTitle}}</span><b>$15,000</b></div>
@@ -96,9 +101,9 @@
   </section>
 
 <section class="portfolios pad" id="portfolios">
-    <div class="reveal"><p class="eyebrow"><i>ϟ</i> {{portfolioEyebrow}}</p><div class="portfolio-heading"><h2>{{portfolioTitle}}</h2><a class="text-link" href="/investments">{{portfolioBrowse}} <i>→</i></a></div></div>
+    <div class="reveal"><p class="eyebrow"><i>{{icon:bolt}}</i> {{portfolioEyebrow}}</p><div class="portfolio-heading"><h2>{{portfolioTitle}}</h2><a class="text-link" href="/investments">{{portfolioBrowse}} <i>{{icon:arrow-right}}</i></a></div></div>
     <div class="portfolio-grid">
-      <article class="portfolio-tile reveal featured"><div class="portfolio-icons"><img src="/assets/index-africa.webp" alt="" loading="lazy"><img src="/assets/index-brazil.webp" alt="" loading="lazy"><img src="/assets/index-latam.webp" alt="" loading="lazy"><img src="/assets/index-us.webp" alt="" loading="lazy"></div><h3>{{indexTitle}}</h3><strong data-count>{{indexRate}}</strong><p>{{estimatedRate}}</p><a class="cta light" href="/product/1">{{buildPortfolio}} <i>→</i></a></article>
+      <article class="portfolio-tile reveal featured"><div class="portfolio-icons"><img src="/assets/index-africa.webp" alt="" loading="lazy"><img src="/assets/index-brazil.webp" alt="" loading="lazy"><img src="/assets/index-latam.webp" alt="" loading="lazy"><img src="/assets/index-us.webp" alt="" loading="lazy"></div><h3>{{indexTitle}}</h3><strong data-count>{{indexRate}}</strong><p>{{estimatedRate}}</p><a class="cta light" href="/product/1">{{buildPortfolio}} <i>{{icon:arrow-right}}</i></a></article>
       <article class="portfolio-tile reveal "><div class="portfolio-icons"><img src="/assets/index-brazil.webp" alt="" loading="lazy"></div><h3>{{brazilTitle}}</h3><strong data-count>{{brazilRate}}</strong><p>{{realizedRate}}</p><a class="cta green" href="/investment/5">{{viewPortfolio}}</a></article>
       <article class="portfolio-tile reveal "><div class="portfolio-icons"><img src="/assets/index-africa.webp" alt="" loading="lazy"></div><h3>{{africaTitle}}</h3><strong data-count>{{africaRate}}</strong><p>{{realizedRate}}</p><a href="/investment/9" class="cta green">{{viewPortfolio}}</a></article>
       <article class="portfolio-tile reveal "><div class="portfolio-icons"><img src="/assets/index-latam.webp" alt="" loading="lazy"></div><h3>{{latamTitle}}</h3><strong data-count>{{latamRate}}</strong><p>{{estimatedRate}}</p><a class="cta green" href="/investment/48">{{viewPortfolio}}</a></article>
@@ -106,9 +111,24 @@
     </div>
   </section>
 
-  <section class="mobile-testimonials pad"><div class="intro reveal"><p class="eyebrow"><i>◇</i> Testimonials</p><h2>See what our investors are saying</h2><a class="cta light" href="/reviews">Read Reviews <i>→</i></a></div></section>
-  <section class="contact pad" id="contact"><img class="contact-scene" src="/assets/contact.webp" alt="" loading="lazy"><div class="reveal"><p class="eyebrow"><i>◇</i> {{contactEyebrow}}</p><h2>{{contactTitle}}<br>{{contactText}}</h2><button class="cta green" data-modal="contact">{{contactButton}} <i>→</i></button></div><div class="app-preview-frame reveal">
+  <section class="mobile-testimonials pad"><div class="intro reveal"><p class="eyebrow"><i>{{icon:chat}}</i> Testimonials</p><h2>See what our investors are saying</h2><a class="cta light" href="/reviews">Read Reviews <i>{{icon:arrow-right}}</i></a></div></section>
+  <section class="desktop-reviews reveal" aria-labelledby="desktop-reviews-heading">
+    <div class="desktop-reviews-intro">
+      <p class="eyebrow"><i>{{icon:chat}}</i><span data-theme-copy="90007">Testimonials</span></p>
+      <p data-theme-copy="90006">Hear directly from renewable energy investors about their experience.</p>
+      <a class="cta light" href="/reviews" data-theme-copy="90004">Read reviews</a>
+    </div>
+    <figure class="desktop-review">
+      <blockquote><h2 id="desktop-reviews-heading" data-theme-copy="90005">“I’ve had a pretty positive experience!”</h2>
+        <p data-theme-copy="90008">“My money continues to grow consistently and I look forward to the long term opportunities as I continue to invest.”</p>
+      </blockquote>
+      <figcaption><span class="desktop-review-avatar" aria-hidden="true">J</span><div><strong>★ 5.0/5</strong><span>Jered Dirks · Energea investor</span></div></figcaption>
+    </figure>
+  </section>
+  <section class="contact pad" id="contact"><img class="contact-scene" src="/assets/contact.webp" alt="" loading="lazy"><div class="reveal"><p class="eyebrow"><i>{{icon:chat}}</i> {{contactEyebrow}}</p><h2>{{contactTitle}}<br>{{contactText}}</h2><button class="cta green" data-modal="contact">{{contactButton}} <i>{{icon:arrow-right}}</i></button></div><div class="app-preview-frame reveal">
     <img class="contact-art contact-art-chart" src="https://res.cloudinary.com/energea/image/upload/c_scale,q_auto/v1/energea/footer/Frame_2072751004.WebP" alt="" loading="lazy">
+    <div class="desktop-contact-illustration desktop-contact-bars" aria-hidden="true"><div><i></i><i></i><i></i><i></i><i></i></div></div>
+    <div class="desktop-contact-illustration desktop-contact-ring" aria-hidden="true"><i></i></div>
     <img class="app-preview" src="/assets/gridacre-app-preview.webp" alt="" loading="lazy">
     <img class="contact-art contact-art-portfolio" src="https://res.cloudinary.com/energea/image/upload/c_scale,q_auto/v1/energea/footer/Portfolio.WebP" alt="" loading="lazy">
   </div></section>

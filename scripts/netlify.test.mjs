@@ -95,6 +95,115 @@ test('passwordless login uses the configured origin and can display a recovery p
   assert.match(await incomplete.text(), /Request a new link/);
 });
  
+test('signup requires age confirmation, accepts a magic link, and opens the crypto-enabled dashboard', async (t) => {
+  const origin = 'https://gridacre.example';
+  const supabaseUrl = 'https://supabase.example';
+  const email = 'investor@example.com';
+  const id = randomUUID();
+  const sessionId = randomUUID();
+  const token = 'a'.repeat(64);
+  const jwt = ['eyJhbGciOiJIUzI1NiJ9', Buffer.from(JSON.stringify({ session_id: sessionId, exp: 2000000000 })).toString('base64url'), 'test'].join('.');
+  const user = { id, email, email_confirmed_at: '2026-12-03T00:00:00Z' };
+  let callback;
+  let enrolled = false;
+  let registeredSession = false;
+  let verified = false;
+  const calls = [];
+
+  t.mock.method(globalThis, 'fetch', async (input, options) => {
+    const url = new URL(input);
+    assert.equal(url.origin, supabaseUrl);
+    const body = options?.body ? JSON.parse(options.body) : null;
+    calls.push(url.pathname);
+    switch (url.pathname) {
+      case '/auth/v1/otp':
+        assert.equal(body.email, email);
+        assert.equal(body.create_user, true);
+        assert.deepEqual(body.data, { signup_account_type: 'individual', preferred_funding_method: 'usdc' });
+        callback = url.searchParams.get('redirect_to');
+        return Response.json({});
+      case '/auth/v1/verify':
+        assert.equal(body.token_hash, token);
+        assert.equal(body.type, 'email');
+        if (verified) return Response.json({ message: 'Link already used', code: 'otp_expired' }, { status: 403 });
+        verified = true;
+        return Response.json({ user, access_token: jwt, refresh_token: 'test-refresh', expires_in: 3600, token_type: 'bearer' });
+      case '/auth/v1/user':
+        return Response.json(user);
+      case '/rest/v1/rpc/gridacre_investor_snapshot':
+        return Response.json(enrolled ? { as_of: '2026-12-03', portfolios: [], activity: [] } : null);
+      case '/rest/v1/gridacre_investors':
+        assert.deepEqual(body, { user_id: id });
+        enrolled = true;
+        return new Response(null, { status: 201 });
+      case '/rest/v1/gridacre_investor_sessions':
+        assert.deepEqual(body, { user_id: id, session_id: sessionId, remembered: true });
+        registeredSession = true;
+        return new Response(null, { status: 201 });
+      case '/rest/v1/rpc/gridacre_touch_investor_session':
+        assert.ok(registeredSession);
+        return Response.json(true);
+      case '/rest/v1/rpc/gridacre_wallet_activity':
+        return Response.json({ cash: '0', deposits: [], reconciled: true });
+      case '/rest/v1/gridacre_crypto_deposits':
+        return Response.json([]);
+      default:
+        assert.fail('Unexpected provider request for ' + url.pathname);
+    }
+  });
+  const handler = createHandler({
+    SUPABASE_URL: supabaseUrl, SUPABASE_PUBLISHABLE_KEY: 'publishable-test', SUPABASE_SECRET_KEY: 'secret-test',
+    GRIDACRE_EDITOR_EMAIL: 'editor@example.com', GRIDACRE_PASSWORDLESS_ENABLED: 'true',
+    GRIDACRE_SELF_SIGNUP_ENABLED: 'true', GRIDACRE_SITE_URL: origin, GRIDACRE_CRYPTO_DEPOSITS_ENABLED: 'true'
+  });
+  const get = (path, headers) => handler(new Request(origin + path, { headers }));
+  const post = (path, body) => handler(new Request(origin + path, {
+    method: 'POST', headers: { origin }, body: new URLSearchParams(body)
+  }));
+  const signup = await get('/investor/signup');
+  assert.equal(signup.status, 200);
+  const signupHtml = await signup.text();
+  assert.match(signupHtml, /I confirm I am 18 or older/);
+  assert.match(signupHtml, />Continue<\/button>/);
+  assert.match(signupHtml, /Business or Trust/);
+  assert.match(signupHtml, /How do you plan to fund your account/);
+  assert.doesNotMatch(signupHtml, /name="(?:name|phone|password|residency)"/);
+  assert.equal((await post('/investor/signup', { email })).status, 400);
+  assert.equal((await post('/investor/signup', { email, account_type: 'individual' })).status, 400);
+  assert.equal((await post('/investor/signup', { email, account_type: 'individual', adult_confirmed: 'yes', funding_method: 'bank' })).status, 400);
+  assert.deepEqual(calls, []);
+
+  const sent = await post('/investor/signup', { email, account_type: 'individual', adult_confirmed: 'yes', funding_method: 'usdc' });
+  assert.equal(sent.status, 200);
+  assert.match(await sent.text(), /Check your email/);
+  const confirmUrl = new URL(callback);
+  assert.equal(confirmUrl.origin, origin);
+  const intent = confirmUrl.searchParams.get('intent');
+  const confirmation = await get(confirmUrl.pathname + confirmUrl.search);
+  assert.equal(confirmation.status, 200);
+  assert.match(await confirmation.text(), /data-magic-autocontinue/);
+  const replay = () => post(confirmUrl.pathname, { intent, token_hash: token, remember: 'yes' });
+  const opened = await replay();
+  assert.equal(opened.status, 303);
+  assert.equal(opened.headers.get('location'), '/dashboard');
+  assert.ok(enrolled && registeredSession);
+  assert.equal((await replay()).status, 400);
+
+  const cookies = opened.headers.getSetCookie().map(cookie => cookie.split(';')[0]).join('; ');
+  const dashboard = await get('/dashboard', { cookie: cookies });
+  assert.equal(dashboard.status, 200);
+  const dashboardHtml = await dashboard.text();
+  assert.match(dashboardHtml, /dashboard-design\/dashboard\.js/);
+  const model = JSON.parse(dashboardHtml.match(/id="gridacre-account-data">([^<]+)</)[1]);
+  assert.equal(model.features.crypto, true);
+  assert.equal(model.cash.individual, '0');
+  assert.doesNotMatch(dashboardHtml, /Demo account|169,808/);
+  assert.equal(dashboard.headers.get('cache-control'), 'private, no-store');
+  const deposits = await get('/dashboard/deposits', { cookie: cookies });
+  assert.equal(deposits.status, 200);
+  assert.match(await deposits.text(), /<h1>Crypto Deposit<\/h1>/);
+});
+
 const origin = process.env.GRIDACRE_TEST_URL;
 const email = process.env.GRIDACRE_TEST_EDITOR_EMAIL;
 const password = process.env.GRIDACRE_TEST_EDITOR_PASSWORD;
@@ -205,4 +314,20 @@ test('Netlify and Supabase sign in, transfer images and PDFs, and save a page', 
   assert.equal((await send('/api/editor')).headers.getSetCookie().length, 2);
   assert.equal((await send('/admin/logout', { method: 'POST' })).status, 303);
   assert.match(await (await send('/admin')).text(), /Sign in to Gridacre/);
+});
+
+test('the replacement public website routes account entry to the existing investor backend', async () => {
+  const handler = createHandler({
+    SUPABASE_URL: 'https://supabase.example', SUPABASE_PUBLISHABLE_KEY: 'publishable-test',
+    SUPABASE_SECRET_KEY: 'secret-test', GRIDACRE_EDITOR_EMAIL: 'editor@example.com',
+    GRIDACRE_SELF_SIGNUP_ENABLED: 'true'
+  });
+  for (const [path, destination] of [
+    ['/get-started/', '/investor/signup'], ['/login/', '/investor/login'],
+    ['/dashboard/index.html', '/dashboard'], ['/users/data-room/', '/investor/login']
+  ]) {
+    const response = await handler(new Request('https://gridacre.example' + path));
+    assert.equal(response.status, 303);
+    assert.equal(response.headers.get('location'), destination);
+  }
 });

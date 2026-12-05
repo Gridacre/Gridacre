@@ -4,15 +4,16 @@
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="robots" content="noindex,nofollow"><title>{{africaTitle}} — {{brand}}</title>
 <link rel="icon" href="/assets/gridacre-mark.png"><link rel="stylesheet" href="/style.css"><link rel="stylesheet" href="/theme.css"><link rel="stylesheet" href="/portfolio.css">
-<script defer src="/home.js"></script><link rel="stylesheet" href="/page-loader.css"><script defer src="/transitions.js"></script><script type="module" src="/portfolio.js"></script><script type="module" src="/globe.js"></script>
+<script type="module" src="/home.js"></script><link rel="stylesheet" href="/page-loader.css"><script defer src="/transitions.js"></script><script type="module" src="/portfolio.js"></script><script type="module" src="/globe.js"></script>
 </head>
 <body class="portfolio-page">
+<a class="site-skip" href="#home">Skip to content</a>
 {{>header}}
 <main id="home">
   <section class="africa-hero">
     <img src="/assets/africa-hero.webp" alt="Rooftop solar panels in Cape Town with a mountain range in the distance" fetchpriority="high">
     <div><h1>{{africaTitle}}</h1><p>{{africaSubtitle}}</p><div class="hero-actions">
-      <button class="cta light" data-modal="africaVideo">{{africaVideo}} <i>▷</i></button>
+      <button class="cta light" data-modal="africaVideo">{{africaVideo}} <i>{{icon:play}}</i></button>
       <!-- INVESTOR LOGIN --><button class="cta green" data-modal="login">{{navLogin}}</button><!-- /INVESTOR LOGIN -->
     </div></div>
   </section>
@@ -36,7 +37,7 @@
   </section>
 
   <section class="portfolio-section projects">
-    <div class="project-map reveal"><h2>{{mapTitle}}</h2><div class="globe-frame"><canvas class="project-globe" data-project-globe aria-label="Globe showing Solarize Africa projects">Drag the globe or use the asset list to see projects.</canvas><div class="globe-controls" aria-label="Map controls"><button type="button" data-zoom="1" aria-label="Zoom in">+</button><button type="button" data-zoom="-1" aria-label="Zoom out">−</button></div><p data-map-selection role="status">Select a project to locate it on the map.</p></div></div>
+    <div class="project-map reveal"><h2>{{mapTitle}}</h2><div class="globe-frame"><canvas class="project-globe" data-project-globe aria-label="Globe showing Solarize Africa projects">Drag the globe or use the asset list to see projects.</canvas><div class="globe-controls" aria-label="Map controls"><button type="button" data-zoom="1" aria-label="Zoom in">{{icon:plus}}</button><button type="button" data-zoom="-1" aria-label="Zoom out">{{icon:minus}}</button></div><p data-map-selection role="status">Select a project to locate it on the map.</p></div></div>
     <div class="reveal"><h2>{{assetsTitle}}</h2><ul class="asset-list">
       <li><button type="button" data-longitude="30.31" data-latitude="-23.88" aria-pressed="false"><span><strong>SPAR Lulekani</strong><small>System size · 372 kW</small></span><span class="asset-status ">Cash Flowing</span></button></li>
       <li><button type="button" data-longitude="18.71" data-latitude="-33.91" aria-pressed="false"><span><strong>Anchor Foods</strong><small>System size · 119 kW</small></span><span class="asset-status ">Cash Flowing</span></button></li>
@@ -60,22 +61,22 @@
   </section>
 
   <section class="portfolio-section" id="risks">
-    <div class="reveal"><p class="eyebrow"><i>◈</i> Addressing risks and opportunities</p><h2>{{riskTitle}}</h2><a class="offering" href="https://res.cloudinary.com/energea/image/upload/Energea_Portfolio_3_Africa_LP_-_2026_-_PQA_v2_hn8f5l" target="_blank" rel="noopener">{{riskLink}} <i>↗</i></a></div>
+    <div class="reveal"><p class="eyebrow"><i>{{icon:shield}}</i> Addressing risks and opportunities</p><h2>{{riskTitle}}</h2><a class="offering" href="https://res.cloudinary.com/energea/image/upload/Energea_Portfolio_3_Africa_LP_-_2026_-_PQA_v2_hn8f5l" target="_blank" rel="noopener">{{riskLink}} <i>{{icon:arrow-up-right}}</i></a></div>
     <div class="risk-grid reveal">
-      <details name="portfolio-risk"><summary>Foreign Country</summary><div class="risk-copy"><p>Operating in a foreign country can expose projects to policy changes, unexpected fees and taxes, and contractual disputes.</p><div><h3>Mitigating factors</h3><span>Solution ✓</span><p>Gridacre works with local partners and develops practices suited to the specific markets where it operates.</p></div></div></details>
-      <details name="portfolio-risk"><summary>Foreign Exchange Rates</summary><div class="risk-copy"><p>Cash flows denominated in a local currency can rise or fall in U.S. dollar terms as exchange rates move.</p><div><h3>Mitigating factors</h3><span>Solution ✓</span><p>The portfolio monitors currency exposure and considers the currency of a project’s contracts and operating costs before investing.</p></div></div></details>
-      <details name="portfolio-risk"><summary>Load Shedding</summary><div class="risk-copy"><p>Grid interruptions can affect electricity supply and change how a facility uses the power generated by a solar project.</p><div><h3>Mitigating factors</h3><span>Solution ✓</span><p>Battery backup systems can let sites use solar power during grid interruptions.</p></div></div></details>
-      <details name="portfolio-risk"><summary>Customer Default</summary><div class="risk-copy"><p>A customer may make late payments or fail to meet its obligations under a contract.</p><div><h3>Mitigating factors</h3><span>Solution ✓</span><p>Customer underwriting and a diversified set of contracts reduce exposure to any single customer.</p></div></div></details>
-      <details name="portfolio-risk"><summary>Theft / Damage</summary><div class="risk-copy"><p>Projects can be damaged by theft, severe weather, or equipment failures.</p><div><h3>Mitigating factors</h3><span>Solution ✓</span><p>Security measures, maintenance, and applicable insurance reduce exposure to physical losses.</p></div></div></details>
-      <details name="portfolio-risk"><summary>Solar Irradiance</summary><div class="risk-copy"><p>Solar output changes with the weather and can differ from long-term forecasts.</p><div><h3>Mitigating factors</h3><span>Solution ✓</span><p>Production estimates use long-term site data and account for seasonal variability.</p></div></div></details>
-      <details name="portfolio-risk"><summary>Construction</summary><div class="risk-copy"><p>Delays, cost increases, or construction defects can affect project returns.</p><div><h3>Mitigating factors</h3><span>Solution ✓</span><p>Contracts can define deadlines, testing standards, and remedies for delays.</p></div></div></details>
-      <details name="portfolio-risk"><summary>Materials / Equipment</summary><div class="risk-copy"><p>Equipment availability, price changes, and defects can add costs or cause delays.</p><div><h3>Mitigating factors</h3><span>Solution ✓</span><p>Supplier review, warranties, and procurement planning help manage equipment risk.</p></div></div></details>
+      <details name="portfolio-risk"><summary>Foreign Country</summary><div class="risk-copy"><p>Operating in a foreign country can expose projects to policy changes, unexpected fees and taxes, and contractual disputes.</p><div><h3>Mitigating factors</h3><span>Solution {{icon:check}}</span><p>Gridacre works with local partners and develops practices suited to the specific markets where it operates.</p></div></div></details>
+      <details name="portfolio-risk"><summary>Foreign Exchange Rates</summary><div class="risk-copy"><p>Cash flows denominated in a local currency can rise or fall in U.S. dollar terms as exchange rates move.</p><div><h3>Mitigating factors</h3><span>Solution {{icon:check}}</span><p>The portfolio monitors currency exposure and considers the currency of a project’s contracts and operating costs before investing.</p></div></div></details>
+      <details name="portfolio-risk"><summary>Load Shedding</summary><div class="risk-copy"><p>Grid interruptions can affect electricity supply and change how a facility uses the power generated by a solar project.</p><div><h3>Mitigating factors</h3><span>Solution {{icon:check}}</span><p>Battery backup systems can let sites use solar power during grid interruptions.</p></div></div></details>
+      <details name="portfolio-risk"><summary>Customer Default</summary><div class="risk-copy"><p>A customer may make late payments or fail to meet its obligations under a contract.</p><div><h3>Mitigating factors</h3><span>Solution {{icon:check}}</span><p>Customer underwriting and a diversified set of contracts reduce exposure to any single customer.</p></div></div></details>
+      <details name="portfolio-risk"><summary>Theft / Damage</summary><div class="risk-copy"><p>Projects can be damaged by theft, severe weather, or equipment failures.</p><div><h3>Mitigating factors</h3><span>Solution {{icon:check}}</span><p>Security measures, maintenance, and applicable insurance reduce exposure to physical losses.</p></div></div></details>
+      <details name="portfolio-risk"><summary>Solar Irradiance</summary><div class="risk-copy"><p>Solar output changes with the weather and can differ from long-term forecasts.</p><div><h3>Mitigating factors</h3><span>Solution {{icon:check}}</span><p>Production estimates use long-term site data and account for seasonal variability.</p></div></div></details>
+      <details name="portfolio-risk"><summary>Construction</summary><div class="risk-copy"><p>Delays, cost increases, or construction defects can affect project returns.</p><div><h3>Mitigating factors</h3><span>Solution {{icon:check}}</span><p>Contracts can define deadlines, testing standards, and remedies for delays.</p></div></div></details>
+      <details name="portfolio-risk"><summary>Materials / Equipment</summary><div class="risk-copy"><p>Equipment availability, price changes, and defects can add costs or cause delays.</p><div><h3>Mitigating factors</h3><span>Solution {{icon:check}}</span><p>Supplier review, warranties, and procurement planning help manage equipment risk.</p></div></div></details>
 
     </div>
   </section>
 
   <section class="portfolio-section gallery-section">
-    <div class="intro reveal"><p class="eyebrow"><i>◇</i> {{galleryEyebrow}}</p><h2>{{galleryTitle}}</h2></div>
+    <div class="intro reveal"><p class="eyebrow"><i>{{icon:photo}}</i> {{galleryEyebrow}}</p><h2>{{galleryTitle}}</h2></div>
     <div class="gallery-rail reveal" tabindex="0" aria-label="Project photo gallery" data-gallery>
       <button class="gallery-card" type="button"><img src="/assets/nhimbe.webp" alt="" loading="lazy"><span>Nhimbe Fresh [SOLD] · 0.51 MW</span></button>
       <button class="gallery-card" type="button"><img src="/assets/lulekani.webp" alt="" loading="lazy"><span>SPAR Lulekani · 372 kW</span></button>
@@ -88,12 +89,12 @@
       <button class="gallery-card" type="button"><img src="/assets/yo.webp" alt="" loading="lazy"><span>YO Residence · 281 kW</span></button>
 
     </div>
-    <div class="gallery-controls"><button type="button" data-gallery-move="-1" aria-label="Previous photos">←</button><button type="button" data-gallery-move="1" aria-label="Next photos">→</button></div>
-    <dialog id="photo-dialog" aria-labelledby="photo-caption"><button class="close" type="button" aria-label="Close photo">×</button><img alt=""><p id="photo-caption"></p><div class="gallery-controls"><button type="button" data-photo-move="-1" aria-label="Previous photo">←</button><button type="button" data-photo-move="1" aria-label="Next photo">→</button></div></dialog>
+    <div class="gallery-controls"><button type="button" data-gallery-move="-1" aria-label="Previous photos">{{icon:arrow-left}}</button><button type="button" data-gallery-move="1" aria-label="Next photos">{{icon:arrow-right}}</button></div>
+    <dialog id="photo-dialog" aria-labelledby="photo-caption"><button class="close" type="button" aria-label="Close photo">{{icon:close}}</button><img alt=""><p id="photo-caption"></p><div class="gallery-controls"><button type="button" data-photo-move="-1" aria-label="Previous photo">{{icon:arrow-left}}</button><button type="button" data-photo-move="1" aria-label="Next photo">{{icon:arrow-right}}</button></div></dialog>
   </section>
 
   <section class="portfolio-section timeline-section">
-    <div class="intro reveal"><p class="eyebrow"><i>↗</i> {{timelineEyebrow}}</p><h2>{{timelineTitle}}</h2></div>
+    <div class="intro reveal"><p class="eyebrow"><i>{{icon:trend}}</i> {{timelineEyebrow}}</p><h2>{{timelineTitle}}</h2></div>
     <ol class="timeline">
       <li class="reveal"><time>March ’26</time><article><h3>SPAR Lulekani Acquisition</h3><p>Solarize Africa acquired the remaining equity in the SPAR Lulekani rooftop solar project in South Africa, bringing ownership to 100%.</p></article></li>
       <li class="reveal"><time>December ’25</time><article><h3>Project Operational: YO Residence</h3><p>The YO Residence solar project turned on and began generating electricity.</p></article></li>
@@ -109,23 +110,9 @@
   <section class="portfolio-section" id="documents">
     <h2 class="reveal">{{documentsTitle}}</h2>
     <div class="docs-grid reveal">
-      <a href="https://res.cloudinary.com/energea/image/upload/Energea_Portfolio_3_Africa_LP_-_2026_-_PQA_v2_hn8f5l" target="_blank" rel="noopener">Solarize South Africa - Offering Circular <i>↗</i></a>
-      <a href="https://res.cloudinary.com/energea/image/upload/Port_3_Retail_v2hqfk" target="_blank" rel="noopener">Solarize Africa - Source Fact Sheet <i>↗</i></a>
-      <a href="https://www.sec.gov/edgar/browse/?CIK=0001865547" target="_blank" rel="noopener">View all SEC filings <i>↗</i></a>
-    </div>
-    <h3 class="memos-title reveal">{{memosTitle}}</h3>
-    <div class="docs-grid reveal">
-      <a href="https://res.cloudinary.com/energea/image/upload/v1/energea/project-docs/kawasucloganqc87pzpi" target="_blank" rel="noopener">Solarize Africa - Project Memo - SPAR Lulekani <small>PDF</small><i>↗</i></a>
-      <a href="https://res.cloudinary.com/energea/image/upload/v1/energea/project-docs/eedbprvi8b5rpkm4goap" target="_blank" rel="noopener">Solarize Africa - Project Memo - Anchor Foods <small>PDF</small><i>↗</i></a>
-      <a href="https://res.cloudinary.com/energea/image/upload/v1/energea/project-docs/n6xcdjzsxqokoxsrhyux" target="_blank" rel="noopener">Solarize Africa - Project Memo - CPOA - Avondrust <small>PDF</small><i>↗</i></a>
-      <a href="https://res.cloudinary.com/energea/image/upload/v1/energea/project-docs/lb4eijdygta6wqovnmvv" target="_blank" rel="noopener">Solarize Africa - Project Memo - CPOA - Trianon <small>PDF</small><i>↗</i></a>
-      <a href="https://res.cloudinary.com/energea/image/upload/v1/energea/project-docs/fqlu5eu6wgo7osy1ml9l" target="_blank" rel="noopener">Solarize Africa - Project Memo - Connaught Park <small>PDF</small><i>↗</i></a>
-      <a href="https://res.cloudinary.com/energea/image/upload/v1/energea/project-docs/kuijvbhowcnmgilji37m" target="_blank" rel="noopener">Solarize Africa - Project Memo - Baysville School <small>PDF</small><i>↗</i></a>
-      <a href="https://res.cloudinary.com/energea/image/upload/v1/energea/project-docs/qpsl9a0fnyqfzyuuuvwm" target="_blank" rel="noopener">Solarize Africa - Project Memo - Zandvliet Care Facility <small>PDF</small><i>↗</i></a>
-      <a href="https://res.cloudinary.com/energea/image/upload/v1/energea/project-docs/g8jvcycbbvnscefmwvqg" target="_blank" rel="noopener">Solarize Africa - Project Memo - CPOA - Quadrant Gardens <small>PDF</small><i>↗</i></a>
-      <a href="https://res.cloudinary.com/energea/image/upload/v1/energea/project-docs/hxewi8xtuwve0lhwrqly" target="_blank" rel="noopener">Solarize Africa - Project Memo - CPOA - Constantia Place <small>PDF</small><i>↗</i></a>
-      <a href="https://res.cloudinary.com/energea/image/upload/v1/energea/project-docs/oxwxb0gehfuwnoma1ws3" target="_blank" rel="noopener">Solarize Africa - Project Memo - Laerskool Havinga <small>PDF</small><i>↗</i></a>
-
+      <a href="https://res.cloudinary.com/energea/image/upload/Energea_Portfolio_3_Africa_LP_-_2026_-_PQA_v2_hn8f5l" target="_blank" rel="noopener">Solarize South Africa - Offering Circular <i>{{icon:arrow-up-right}}</i></a>
+      <a href="https://res.cloudinary.com/energea/image/upload/Port_3_Retail_v2hqfk" target="_blank" rel="noopener">Solarize Africa - Source Fact Sheet <i>{{icon:arrow-up-right}}</i></a>
+      <a href="https://www.sec.gov/edgar/browse/?CIK=0001865547" target="_blank" rel="noopener">View all SEC filings <i>{{icon:arrow-up-right}}</i></a>
     </div>
   </section>
 </main>

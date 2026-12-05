@@ -1,6 +1,6 @@
 import { renderAdminNavigation } from '../../src/admin-shell.js';
 import { cryptoDestinations } from './crypto-destinations.mjs';
-import { escape, money, moneyDisplayHead } from './investor-dashboard-view.mjs';
+import { escape, money, moneyDisplayHead, pageLoaderHead, pageLoader } from './investor-dashboard-view.mjs';
 
 export const adminInvestorsPath = '/admin/investors';
 const pageSize = 25;
@@ -13,7 +13,7 @@ const headers = {
   'x-content-type-options': 'nosniff',
   'referrer-policy': 'same-origin',
   'x-robots-tag': 'noindex, nofollow',
-  'content-security-policy': "default-src 'none'; style-src 'self'; font-src 'self'; img-src 'self'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'"
+  'content-security-policy': "default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'"
 };
 
 function page(request, body, status = 200) {
@@ -21,8 +21,8 @@ function page(request, body, status = 200) {
   const accounts = params.get('view') === 'accounts';
   const html = `<!doctype html><html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1"><title>Investor operations | Gridacre</title>
-<link rel="stylesheet" href="/style.css"><link rel="stylesheet" href="/theme.css">${moneyDisplayHead}</head>
-<body class="editor theme-editor crm-shell${accounts && params.has('investor') ? ' crm-account-selected' : ''}">${renderAdminNavigation(accounts ? 'investors' : 'deposits')}
+<link rel="stylesheet" href="/style.css"><link rel="stylesheet" href="/theme.css">${moneyDisplayHead}${pageLoaderHead}</head>
+<body class="editor theme-editor crm-shell${accounts && params.has('investor') ? ' crm-account-selected' : ''}">${pageLoader}${renderAdminNavigation(accounts ? 'investors' : 'deposits')}
 <div class="crm-workspace"><header class="crm-topbar">
 <form action="${adminInvestorsPath}" method="get" role="search">
 <input type="hidden" name="view" value="accounts"><input type="search" name="q" maxlength="254" aria-label="Search investors" placeholder="Search investors" value="${escape(params.get('q') || '')}">
@@ -260,7 +260,11 @@ export async function adminInvestors(request, client) {
     return deposit ? await depositDetail(request, client, deposit) : await deposits(request, client, url, index);
   } catch (error) {
     if (['42P01', '42703', 'PGRST202', 'PGRST204', 'PGRST205'].includes(error.code)) {
-      return page(request, '<p role="alert">Investor operations needs the current investor, crypto deposit, and admin investor SQL files in the site’s Supabase project. See the setup guide.</p>', 503);
+      const migration = accountView && error.code === 'PGRST202'
+        ? 'admin-investors.sql'
+        : accountView ? 'investor-dashboard.sql, then crypto-deposits.sql' : 'crypto-deposits.sql';
+      return page(request, `<h1>${accountView ? 'Investors' : 'Deposits'}</h1>
+<p role="alert">Check the required Supabase migration for this screen. Run <code>${migration}</code> from the project’s <code>supabase/</code> folder in the Supabase SQL Editor for this Netlify site. Supabase error <code>${error.code}</code>.</p>`, 503);
     }
     console.error('Gridacre investor operations failed:', error?.code || error?.status || error?.name || 'unknown');
     return page(request, '<p role="alert">Unable to load or update this record. Try again and check the Netlify function log if it persists.</p>', 500);

@@ -3,7 +3,7 @@ import { randomUUID } from 'node:crypto';
 import { renderAdminNavigation } from '../../src/admin-shell.js';
 import { cryptoDestinations, depositAmountPattern, validateWithdrawalDestination } from './crypto-destinations.mjs';
 import { icon } from './investor-navigation.mjs';
-import { amountString, balanceMarkup, day, escape, money, moneyDisplayHead } from './investor-dashboard-view.mjs';
+import { amountString, balanceMarkup, day, escape, money, moneyDisplayHead, pageLoaderHead, pageLoader } from './investor-dashboard-view.mjs';
 
 export const earningsPath = '/dashboard/earnings';
 export const adminEarningsPath = '/admin/earnings';
@@ -137,14 +137,14 @@ const adminHeaders = {
   'x-content-type-options': 'nosniff',
   'referrer-policy': 'same-origin',
   'x-robots-tag': 'noindex, nofollow',
-  'content-security-policy': "default-src 'none'; style-src 'self'; font-src 'self'; img-src 'self'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'"
+  'content-security-policy': "default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'"
 };
 
 function adminPage(request, content, status = 200) {
   return new Response(request.method === 'HEAD' ? null : `<!doctype html><html lang="en"><head><meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1"><title>Earnings operations | Gridacre</title>
-  <link rel="stylesheet" href="/style.css"><link rel="stylesheet" href="/theme.css">${moneyDisplayHead}</head>
-  <body class="editor theme-editor crm-shell">${renderAdminNavigation('earnings')}
+  <link rel="stylesheet" href="/style.css"><link rel="stylesheet" href="/theme.css">${moneyDisplayHead}${pageLoaderHead}</head>
+  <body class="editor theme-editor crm-shell">${pageLoader}${renderAdminNavigation('earnings')}
   <div class="crm-workspace"><header class="crm-topbar"><span>Earnings operations</span><form class="crm-mobile-signout" action="/admin/logout" method="post"><button class="text-link">Sign out</button></form></header>
   <main class="operations cash-operations">${content}</main></div></body></html>`, { status, headers: adminHeaders });
 }

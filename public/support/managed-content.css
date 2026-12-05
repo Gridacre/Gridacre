@@ -1,0 +1,20 @@
+gridacre-jobs{display:block;width:100%}
+gridacre-manage:empty{display:none}
+.public-job{border:1px solid #dbe4dc;padding:clamp(1rem,3vw,2rem);border-radius:20px;margin:1rem 0;background:#f5f7f3;color:#173c2f}
+.public-job h3{font-size:1.35rem;margin:0 0 .25rem}
+.public-job-description{white-space:pre-wrap}
+.public-job-form[hidden]{display:none}
+.public-job-form{padding-top:.8rem}
+.public-job-form input{box-sizing:border-box;display:block;border:1px solid #9cad9e;border-radius:9px;padding:.65rem;margin:.25rem .5rem .7rem 0;font:inherit;max-width:100%}
+.public-job-action{cursor:pointer;border:0;border-radius:999px;padding:.72rem 1.1rem;background:#a8e36c;color:#102b1d;font:600 .95rem system-ui}
+.managed-edit{margin:.45rem 0}
+
+a[href*="/project-docs/" i],a[href*="google.com/maps" i][href*="review" i],a[href*="maps.google.com" i][href*="10783124706057368153"]{display:none!important}
+gridacre-reviews{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));gap:12px;width:100%}
+.public-review{padding:clamp(1.1rem,3vw,2rem);border-radius:20px;background:#17352c;color:#f1f7ed}
+.public-review h3{font-size:1.2rem;margin:0 0 .6rem}
+.public-review blockquote{margin:0;white-space:pre-wrap}
+.public-review p{margin:1rem 0 0;font-size:.875rem;color:#c4dbcc}
+
+.review-skeleton { min-height: 9rem; border-radius: 20px; background: #edf1ed; }
+.public-review-status { margin-block: 1rem; }

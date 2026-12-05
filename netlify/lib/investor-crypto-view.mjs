@@ -17,7 +17,7 @@ export async function cryptoDepositBody({ selected, enabled = false, preview = f
       <small>${escape(row.txid)}</small></div><strong>${row.status === 'approved' ? money(BigInt(row.credited_cents)) + ' · ' : ''}${status}</strong></li>`;
   }).join('');
   return `<main id="main" class="crypto-deposit-screen">
-    <h1>Deposit crypto</h1>
+    <h1>Crypto Deposit</h1>
     <nav class="crypto-choices" aria-label="Asset and network">${choices}</nav>
     <section class="crypto-address-card">
       <h2 data-crypto-network>${active.network}</h2>

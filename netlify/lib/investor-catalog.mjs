@@ -46,20 +46,36 @@ export function measuredProduction() {
   ${productionBars(data.monthly)}</section>`;
 }
 
-export function renderAssets(paths, selected, preview) {
-  const portfolio = reference.portfolios.find(p=>p.id===selected) || reference.portfolios[0];
-  const url = preview ? '/dashboard-assets-' : paths.assets+'?portfolio=';
-  return `<main class="asset-catalog" id="main"><header class="asset-heading"><span>Investment variety</span><h1>Portfolio Assets</h1></header>
-  <nav aria-label="Select portfolio" class="asset-filters">${reference.portfolios.map(p=>`<a href="${url+p.id+(preview?'.html':'')}"${p===portfolio?' aria-current="page"':''}>${escape(p.title)}</a>`).join('')}</nav>
-  <section class="asset-map">
-    <div><canvas data-project-globe data-lime-pins data-center-longitude="${portfolio.assets[0]?.longitude ?? 0}" data-center-latitude="${portfolio.assets[0]?.latitude ?? 0}" aria-label="Globe of portfolio projects"></canvas></div>
-    <div class="asset-list">${portfolio.assets.map(asset=>`<article class="asset-card">
-    <button type="button" data-longitude="${asset.longitude}" data-latitude="${asset.latitude}" data-project="${escape(asset.name)}" data-project-name="${escape(asset.name)}" aria-label="Locate ${escape(asset.name)} on globe"><img loading="lazy" src="${projectPhoto(asset,portfolio.image)}" alt=""></button>
-    <span>${escape(portfolio.title)}</span>
-    <a href="${preview ? '/dashboard-project-'+asset.id+'.html' : paths.project+'?asset='+asset.id}">${escape(asset.name)}</a>
-    <b class="${asset.status === 'Construction' ? 'construction' : ''}">${escape(asset.status)}</b><strong>${capacity(asset.size)}</strong></article>`).join('')}</div>
-    <p class="sr-only" data-map-selection role="status"></p></section><section class="asset-summary"><h2>${escape(portfolio.title)}</h2><p>${escape(portfolio.summary)}</p>
-  <strong>${portfolio.assets.length} projects${portfolio.megawatts ? ' · '+capacity(portfolio.megawatts)+' portfolio capacity':''}</strong></section></main>`;
+function assetMap(paths, portfolio, preview, embedded, active) {
+  return `<section class="asset-map"${embedded ? ` data-project-panel="${portfolio.id}"${active ? '' : ' hidden'}` : ''}>
+    <div><canvas data-project-globe data-lime-pins${embedded ? ' data-auto-rotate' : ''} data-center-longitude="${portfolio.assets[0]?.longitude ?? 0}" data-center-latitude="${portfolio.assets[0]?.latitude ?? 0}" aria-label="Globe of portfolio projects"></canvas></div>
+    <div class="asset-list">${(embedded ? portfolio.assets.slice(0, 8) : portfolio.assets).map(asset => {
+      const name = escape(asset.name);
+      const photo = `<img loading="lazy" src="${projectPhoto(asset,portfolio.image)}"${embedded ? ` data-project-fallback="/assets/index-${portfolio.image}.webp"` : ''} alt="">`;
+      const label = `<span>${escape(portfolio.title)}</span>`;
+      const projectUrl = preview ? '/dashboard-project-'+asset.id+'.html' : paths.project+'?asset='+asset.id;
+      const locate = `data-longitude="${asset.longitude}" data-latitude="${asset.latitude}" data-project="${name}" data-project-name="${name}" aria-label="Locate ${name} on globe" aria-pressed="false"`;
+      return `<article class="asset-card">
+        ${embedded ? `<button class="desktop-project-select" type="button" ${locate}>${photo}${label}<span class="desktop-project-title">${name}</span></button>` :
+          `<button type="button" ${locate}>${photo}</button>${label}<a href="${projectUrl}">${name}</a>`}
+        <b class="${asset.status === 'Construction' ? 'construction' : ''}">${escape(asset.status)}</b><strong>${capacity(asset.size)}</strong></article>`;
+    }).join('')}</div>
+    <p class="sr-only" data-map-selection role="status"></p></section>`;
+}
+
+export function renderAssets(paths, selected, preview, embedded = false) {
+  const filters = embedded ? reference.portfolios.filter(p => p.group === 'renewable') : reference.portfolios;
+  const portfolio = filters.find(p=>p.id===selected) || filters[0];
+  const heading = '<header class="asset-heading"><span>Investment variety</span><h1>Portfolio Assets</h1></header>';
+  const filterHref = p => embedded
+    ? paths.home + '?portfolio=' + p.id + '#desktop-projects'
+    : preview ? '/dashboard-assets-' + p.id + '.html' : paths.assets + '?portfolio=' + p.id;
+  return `<${embedded ? 'section class="asset-catalog desktop-projects" id="desktop-projects" data-project-selector aria-label="Portfolio assets"' : 'main class="asset-catalog" id="main"'}>${embedded ? '' : heading}
+  <nav aria-label="Select portfolio" class="asset-filters">${filters.map(p=>`<a href="${filterHref(p)}"${embedded ? ` data-project-filter="${p.id}"` : ''}${p===portfolio?' aria-current="page"':''}>${escape(p.title)}</a>`).join('')}</nav>
+  ${embedded ? filters.map(p=>assetMap(paths,p,preview,true,p===portfolio)).join('') : assetMap(paths,portfolio,preview,false,true)}
+  ${embedded ? '' : `<section class="asset-summary"><h2>${escape(portfolio.title)}</h2><p>${escape(portfolio.summary)}</p>
+  <strong>${portfolio.assets.length} projects${portfolio.megawatts ? ' · '+capacity(portfolio.megawatts)+' portfolio capacity':''}</strong></section>`}
+  </${embedded ? 'section' : 'main'}>`;
 }
 
 function generationExample() {

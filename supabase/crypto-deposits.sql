@@ -24,6 +24,14 @@ alter table public.gridacre_crypto_deposits
 create unique index if not exists gridacre_crypto_credited_once
   on public.gridacre_crypto_deposits (asset, txid) where status = 'approved';
 
+-- Match the admin queues and the investor-specific history ordering.
+create index if not exists gridacre_crypto_pending_queue
+  on public.gridacre_crypto_deposits (created_at, id) where status = 'pending';
+create index if not exists gridacre_crypto_reviewed_queue
+  on public.gridacre_crypto_deposits (status, reviewed_at desc, id) where status <> 'pending';
+create index if not exists gridacre_crypto_investor_history
+  on public.gridacre_crypto_deposits (user_id, created_at desc, id);
+
 alter table public.gridacre_crypto_deposits enable row level security;
 revoke all on public.gridacre_crypto_deposits from public, anon, authenticated;
 grant select (id, asset, txid, status, credited_cents, created_at, reported_amount)

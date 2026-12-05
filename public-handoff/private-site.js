@@ -1,0 +1,234 @@
+(() => {
+  const chatStyles = document.createElement('link');
+  chatStyles.rel = 'stylesheet';
+  chatStyles.href = '/support/chat.css';
+  document.head.append(chatStyles);
+  const chatScript = document.createElement('script');
+  chatScript.type = 'module';
+  chatScript.src = '/support/chat.js';
+  document.head.append(chatScript);
+  const isVisualEditor = window.parent !== window && new URLSearchParams(location.search).get('gridacre-edit') === '1';
+  if (isVisualEditor) {
+    const editStyles = document.createElement('link');
+    editStyles.rel = 'stylesheet';
+    editStyles.href = '/support/portfolio-edit-mode.css';
+    document.head.append(editStyles);
+  }
+  const managedStyle = document.createElement('link');
+  managedStyle.rel = 'stylesheet';
+  managedStyle.href = '/support/managed-content.css';
+  document.head.append(managedStyle);
+  const managedScript = document.createElement('script');
+  managedScript.type = 'module';
+  managedScript.src = '/support/managed-content.js';
+  document.head.append(managedScript);
+
+  const localFetch = window.fetch.bind(window);
+  const originalHosts = new Set(['energea.com', 'www.energea.com']);
+  const canonicalize = value => {
+    if (Array.isArray(value)) return value.map(canonicalize);
+    if (value && typeof value === 'object') {
+      return Object.fromEntries(Object.keys(value).sort().map(key => [key, canonicalize(value[key])]));
+    }
+    return value;
+  };
+  const signature = (query, variables) => JSON.stringify([(query ?? '').replace(/\s+/g, ' ').trim(), canonicalize(variables ?? {})]);
+  const fixtureRequests = new Map();
+  let publicSettingsRequest;
+  let referenceProductionRequest;
+
+  function readPublicSettings() {
+    publicSettingsRequest ??= localFetch('/api/public-settings', { cache: 'no-store', signal: AbortSignal.timeout(5000) }).then(response =>
+      response.ok ? response.json() : null).catch(() => null).then(settings => {
+      if (!isVisualEditor) return settings;
+      try {
+        const draft = JSON.parse(sessionStorage.getItem('gridacre-visual-draft') || 'null');
+        return draft ? { ...settings, ...draft } : settings;
+      } catch { return settings; }
+    });
+    return publicSettingsRequest;
+  }
+  window.gridacreReadPublicSettings = readPublicSettings;
+
+  function withPublishedFigures(snapshot, settings) {
+    if (!settings || !snapshot?.data) return snapshot;
+    const { figures, presentation, portfolioDetails } = settings;
+    const data = { ...snapshot.data };
+    if (figures) {
+      if (Object.hasOwn(data, 'getAUM')) data.getAUM = figures.totalInvested;
+      if (Object.hasOwn(data, 'getTotalMWCached')) data.getTotalMWCached = figures.megawatts;
+      if (data.getLatestNAVBasedIRRCached) {
+        data.getLatestNAVBasedIRRCached = {
+          ...data.getLatestNAVBasedIRRCached, navBasedIRR: figures.realizedIrr
+        };
+      }
+    }
+    const product = data.getBlendedProduct;
+    if (figures && product?.id === 1 && product.projectedCOCYield) {
+      data.getBlendedProduct = {
+        ...product, projectedCOCYield: `${figures.targetIrrLow}-${figures.targetIrrHigh}%`
+      };
+    }
+    const visible = presentation?.visiblePortfolioIds;
+    const number = value => {
+      const parts = /^\$?\s*([+-]?[\d,.]+)\s*([kmb])?\s*%?$/i.exec(value || '');
+      return parts ? Number(parts[1].replaceAll(',', '')) * ({ k: 1e3, m: 1e6, b: 1e9 }[parts[2]?.toLowerCase()] ?? 1) : NaN;
+    };
+    function publishedCard(portfolio) {
+      const changes = portfolioDetails?.[portfolio.id];
+      if (!changes) return portfolio;
+      const irr = number(changes.irr?.value);
+      const invested = number(changes.invested?.value);
+      return {
+        ...portfolio,
+        ...(Number.isFinite(irr) ? { realizedIRR: irr, projectedCOCYield: changes.irr.value.includes('%') ? changes.irr.value : irr + '%' } : {}),
+        ...(Number.isFinite(invested) && portfolio.currentEquityData
+          ? { currentEquityData: { ...portfolio.currentEquityData, totalNetRaised: invested } } : {})
+      };
+    }
+    for (const key of ['allHomePagePortfolios', 'allPublicNonClosedPortfolios', 'allPublicPortfoliosAcceptingInvestments']) {
+      if (Array.isArray(data[key])) data[key] = data[key]
+        .filter(portfolio => !Array.isArray(visible) || !['5', '7', '9', '48'].includes(String(portfolio.id)) || visible.includes(String(portfolio.id)))
+        .map(publishedCard);
+    }
+    return { ...snapshot, data };
+  }
+
+  function fixtures(query) {
+    const name = /^\s*query\s+([_A-Za-z]\w*)/.exec(query)?.[1] || 'anonymous';
+    if (!fixtureRequests.has(name)) {
+      const request = localFetch('/public-queries/' + name + '.json', { signal: AbortSignal.timeout(8000) })
+        .then(response => response.ok ? response.json() : [])
+        .then(rows => new Map(rows.map(({ query, variables, response }) => [signature(query, variables), response])))
+        .catch(error => { fixtureRequests.delete(name); throw error; });
+      fixtureRequests.set(name, request);
+    }
+    return fixtureRequests.get(name);
+  }
+
+  function sitePath(url) {
+    const { pathname, search, hash } = url;
+    if (pathname.startsWith('/media/')) return pathname + search + hash;
+    if (/^\/users(?:\/|$)/.test(pathname)) return '/login/';
+    const path = pathname === '/' || /\.[a-z0-9]+$/i.test(pathname) ? pathname : pathname.replace(/\/*$/, '/');
+    return path + search + hash;
+  }
+
+  function localizeLink(anchor) {
+    if (!anchor.hasAttribute('href')) return;
+    const raw = anchor.getAttribute('href');
+    if (raw.startsWith('#') || /^(mailto:|tel:|data:|blob:)/i.test(raw)) return;
+    let url;
+    try { url = new URL(raw, document.baseURI); } catch { return; }
+    if (originalHosts.has(url.hostname) || url.origin === location.origin) {
+      const href = sitePath(url);
+      if (href !== raw) anchor.setAttribute('href', href);
+    } else if (/(^|\.)(auth|auth0)\.energea\.com$|^energea\.auth0\.com$/.test(url.hostname)) {
+      anchor.setAttribute('href', '/login/');
+    }
+  }
+
+  function localizeLinks(node) {
+    if (!(node instanceof Element)) return;
+    if (node.matches('a[href]')) localizeLink(node);
+    node.querySelectorAll('a[href]').forEach(localizeLink);
+  }
+
+  window.fetch = async (input, options) => {
+    const raw = input instanceof Request ? input.url : input;
+    const url = new URL(raw, location.origin);
+    if (url.pathname !== '/graphql' || !(url.origin === location.origin || originalHosts.has(url.hostname))) {
+      return localFetch(input, options);
+    }
+    const body = options?.body ?? (input instanceof Request ? await input.clone().text() : null);
+    let payload;
+    try { payload = JSON.parse(body); }
+    catch { return Response.json({ errors: [{ message: 'Invalid preview request' }] }, { status: 400 }); }
+    const settingsRequest = readPublicSettings();
+    async function reply(query) {
+      if (!/^\s*(?:query\b|\{)/i.test(query?.query ?? '')) {
+        return { errors: [{ message: 'This public preview does not send form or account submissions.' }] };
+      }
+      const [lookup, settings] = await Promise.all([fixtures(query.query), settingsRequest]);
+      const snapshot = lookup.get(signature(query.query, query.variables));
+      if (/^\s*query\s+ImpactPageMetrics\b/.test(query.query || '') && !snapshot?.data?.impactPageMetrics?.monthlyProduction?.length) {
+        referenceProductionRequest ??= localFetch('/reference-production.json', { signal: AbortSignal.timeout(8000) }).then(response =>
+          response.ok ? response.json() : null).catch(() => null);
+        return { data: { impactPageMetrics: await referenceProductionRequest } };
+      }
+      return withPublishedFigures(snapshot, settings) ?? { data: null };
+    }
+    return Response.json(Array.isArray(payload) ? await Promise.all(payload.map(reply)) : await reply(payload));
+  };
+
+  const observer = new MutationObserver(records => {
+    for (const record of records) {
+      if (record.type === 'attributes') localizeLinks(record.target);
+      else record.addedNodes.forEach(localizeLinks);
+    }
+  });
+  observer.observe(document.documentElement, { childList: true, subtree: true, attributes: true, attributeFilter: ['href'] });
+  document.addEventListener('DOMContentLoaded', () => localizeLinks(document.documentElement), { once: true });
+  document.addEventListener('click', event => {
+    const portfolio = event.target.closest('[data-gridacre-card-irr]');
+    if (isVisualEditor && portfolio) {
+      event.preventDefault();
+      event.stopImmediatePropagation();
+      window.parent.postMessage({
+        type: 'gridacre-portfolio-select', id: portfolio.dataset.gridacreCardIrr,
+        field: 'irr', value: portfolio.textContent.trim()
+      }, location.origin);
+      return;
+    }
+    const marker = event.target.closest('[data-gridacre-setting]');
+    if (isVisualEditor && marker) {
+      event.preventDefault();
+      event.stopImmediatePropagation();
+      window.parent.postMessage({ type: 'gridacre-site-select', field: marker.dataset.gridacreSetting }, location.origin);
+      return;
+    }
+    const control = event.target.closest('a, button, [role="button"]');
+    if (!control) return;
+    const normalizedLabel = (control.getAttribute('aria-label') || control.textContent).trim();
+    if (/^watch video$/i.test(normalizedLabel) && /^\/investment\/(?:5|9)(?:\/|$)/.test(location.pathname)) {
+      event.preventDefault();
+      event.stopImmediatePropagation();
+      return;
+    }
+    if (isVisualEditor && control instanceof HTMLAnchorElement) {
+      event.preventDefault();
+      event.stopImmediatePropagation();
+      return;
+    }
+    if (control instanceof HTMLAnchorElement) localizeLink(control);
+    const label = (control.getAttribute('aria-label') || control.textContent).trim();
+    const path = control instanceof HTMLAnchorElement ? new URL(control.href, location.href).pathname : '';
+    if (/^\/get-started(?:\/|$)/.test(path) || /^(?:create (?:an )?account|get started)$/i.test(label)) {
+      event.preventDefault();
+      event.stopImmediatePropagation();
+      location.assign('/get-started/');
+    } else if (/^log\s*in$/i.test(label)) {
+      event.preventDefault();
+      event.stopImmediatePropagation();
+      location.assign('/login/');
+    }
+  }, true);
+  if (isVisualEditor) document.addEventListener('keydown', event => {
+    if ((event.key === 'Enter' || event.key === ' ') && event.target.matches('[data-gridacre-card-irr]')) {
+      event.preventDefault();
+      event.target.click();
+    }
+  });
+  document.addEventListener('submit', event => {
+    if (event.target.matches('[data-gridacre-application]')) return;
+    event.preventDefault();
+    event.stopImmediatePropagation();
+    const form = event.target;
+    if (form.querySelector('[data-preview-notice]')) return;
+    const notice = document.createElement('p');
+    notice.dataset.previewNotice = '';
+    notice.setAttribute('role', 'status');
+    notice.textContent = 'This private preview does not send submissions.';
+    form.append(notice);
+  }, true);
+})();

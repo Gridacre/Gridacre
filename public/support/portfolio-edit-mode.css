@@ -1,0 +1,15 @@
+.gridacre-editable-value{
+  margin:0;
+  padding:2px 5px;
+  border:1px dashed #371;
+  border-radius:6px;
+  background:#e9f7db;
+  color:#183d2b;
+  cursor:pointer;
+  text-align:inherit;
+  font:inherit;
+}
+.gridacre-editable-value:hover,.gridacre-editable-value:focus-visible{background:#d0f2b5;outline:2px solid #1c572c;outline-offset:2px}
+[data-gridacre-setting][role="button"]{outline:1px dashed #318000;outline-offset:3px}
+
+[data-gridacre-card-irr][role="button"]{outline:1px dashed #318000;outline-offset:4px;cursor:pointer}

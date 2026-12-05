@@ -95,7 +95,12 @@ function setLogo(value) {
   previewLogo.src = logo || '/assets/gridacre-wordmark-dark.webp';
 }
 function inputLabel(key) {
-  return key.replace(/([a-z])([A-Z])/g, '$1 $2').replace(/(\d)([A-Z])/g, '$1 $2').replace(/^./, first => first.toUpperCase());
+  const figureLabels = {
+    value1: 'Total invested (USD, e.g. $510M)', value2: 'Realized return (annualized IRR, %)',
+    value3: 'Total capacity (MW)', targetIrrLow: 'Estimated annualized IRR, low (%)',
+    targetIrrHigh: 'Estimated annualized IRR, high (%)'
+  };
+  return figureLabels[key] ?? key.replace(/([a-z])([A-Z])/g, '$1 $2').replace(/(\d)([A-Z])/g, '$1 $2').replace(/^./, first => first.toUpperCase());
 }
 function renderFields(groups, content) {
   const brandFields = document.querySelector('#brand-fields');
@@ -110,7 +115,7 @@ function renderFields(groups, content) {
   for (const [group, values] of Object.entries(groups)) {
     const section = document.createElement('details');
     const brand = group === 'Brand and navigation';
-    section.open = brand || group === 'Hero';
+    section.open = brand || group === 'Public website figures';
     if (!brand) section.dataset.templatePage = group === 'Solarize Africa' ? '/investment/9' : '/';
     const summary = document.createElement('summary');
     summary.textContent = group;

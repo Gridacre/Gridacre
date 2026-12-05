@@ -20,9 +20,9 @@ const referenceQuestions = {
 
 function renderFaq() {
   const sections = Object.entries(referenceQuestions).map(([group, questions]) =>
-    '<section class="faq-group reveal"><h2>' + escapeReference(group) + '</h2>' +
+    '<section class="faq-group reveal"><h2>' + escapeReference(group) + '</h2><div class="faq-questions">' +
     questions.map(([question, answer]) => '<details class="reference-accordion"><summary>' +
-      escapeReference(question) + '</summary><div><p>' + escapeReference(answer) + '</p></div></details>').join('') + '</section>');
+      escapeReference(question) + '</summary><div><p>' + escapeReference(answer) + '</p></div></details>').join('') + '</div></section>');
   return '<section class="reference-catalog faq-page"><h1 class="reveal">Frequently Asked Questions</h1>' +
     sections.join('') + '<p class="intro-text"><a class="text-link" href="/liquidity">Read about liquidity</a> · <a class="text-link" href="/performance">See performance</a></p></section>';
 }

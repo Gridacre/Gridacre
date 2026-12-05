@@ -1,3 +1,5 @@
+import { siteIcon } from './site-icons.js';
+
 const header = document.querySelector('.topbar');
 const toggle = document.querySelector('.nav-toggle');
 const resources = document.querySelector('.resource');
@@ -61,7 +63,8 @@ document.querySelectorAll('[data-tags]').forEach(list => {
   const labels = list.textContent.split('·').map(label => label.trim()).filter(Boolean);
   list.replaceChildren(...labels.map(label => {
     const item = document.createElement('span');
-    item.textContent = '✓  ' + label;
+    item.innerHTML = siteIcon('check');
+    item.append(' ', label);
     return item;
   }));
 });
@@ -85,14 +88,15 @@ if (investmentStack) {
   }
   drawStack();
   if (motion) {
-    let timer;
-    new IntersectionObserver(([entry]) => {
-      clearInterval(timer);
-      if (entry.isIntersecting) timer = setInterval(() => {
-        index = (index + 1) % cards.length;
+    const stackObserver = new IntersectionObserver(([entry]) => {
+      if (!entry.isIntersecting) return;
+      stackObserver.disconnect();
+      requestAnimationFrame(() => {
+        index = 1;
         drawStack();
-      }, 2100);
-    }).observe(retirement);
+      });
+    }, { threshold: .45 });
+    stackObserver.observe(investmentStack);
   }
 }
 
@@ -104,7 +108,7 @@ if (motion) {
       entry.target.classList.add('shown');
       observer.unobserve(entry.target);
     }
-  }, { threshold: 0.13 });
+  }, { threshold: 0.05 });
   document.querySelectorAll('.reveal').forEach(item => observer.observe(item));
 
   const counterObserver = new IntersectionObserver(entries => {
@@ -140,9 +144,6 @@ function activate(index, focus = false) {
   });
 }
 tabs.forEach((tab, index) => {
-  tab.addEventListener('pointerenter', event => {
-    if (event.pointerType === 'mouse' && !tab.closest('[role=tablist]').matches(':focus-within')) activate(index);
-  });
   tab.addEventListener('click', () => activate(index));
   tab.addEventListener('keydown', event => {
     const positions = { ArrowRight: (index + 1) % tabs.length, ArrowLeft: (index + tabs.length - 1) % tabs.length, ArrowDown: (index + 1) % tabs.length, ArrowUp: (index + tabs.length - 1) % tabs.length, Home: 0, End: tabs.length - 1 };
@@ -158,7 +159,6 @@ const title = dialog.querySelector('#dialog-title');
 const copy = dialog.querySelector('#dialog-copy');
 const extra = dialog.querySelector('#dialog-extra');
 const descriptions = {
-  contact: 'Contact details are currently unavailable.',
   metric1: 'Total capital invested in projects.',
   metric2: 'Internal rate of return accounts for the size and timing of cash flows. Past performance does not guarantee future results.',
   metric3: 'Total generating capacity, measured in megawatts.',
@@ -175,6 +175,31 @@ document.querySelectorAll('[data-modal]').forEach(button => {
     copy.textContent = descriptions[mode] || '';
     copy.hidden = !copy.textContent;
     extra.replaceChildren();
+    dialog.toggleAttribute('data-contact-open', mode === 'contact');
+    if (mode === 'contact') {
+      const saved = dialog.dataset.contactEmail || '';
+      const email = /^[^\s@?#]+@[^\s@?#]+\.[^\s@?#]+$/.test(saved) ? saved : 'support@gridacre.xyz';
+      copy.textContent = 'How would you like to connect?';
+      copy.hidden = false;
+      const options = [
+        ['Send an Email', email, 'mail', 'Gridacre inquiry']
+      ];
+      const cards = document.createElement('div');
+      cards.className = 'contact-options';
+      for (const [label, note, icon, subject] of options) {
+        const link = document.createElement('a');
+        link.href = 'mailto:' + email + '?subject=' + encodeURIComponent(subject);
+        const symbol = document.createElement('i');
+        symbol.innerHTML = siteIcon(icon);
+        const name = document.createElement('strong');
+        name.textContent = label;
+        const description = document.createElement('span');
+        description.textContent = note;
+        link.append(symbol, name, description);
+        cards.append(link);
+      }
+      extra.append(cards);
+    }
     if (['video', 'africaVideo', 'referenceVideo'].includes(mode)) {
       const source = mode === 'referenceVideo' ? button.dataset.video : mode === 'africaVideo'
         ? 'https://res.cloudinary.com/energea/video/upload/c_scale,q_auto,w_1280/v1/energea/portfolios/videos/rlbfumxlfh56vjm8tcov.mp4'
@@ -184,7 +209,7 @@ document.querySelectorAll('[data-modal]').forEach(button => {
       link.target = '_blank';
       link.rel = 'noopener';
       link.className = 'cta green';
-      link.textContent = 'Watch source video ↗';
+      link.innerHTML = 'Watch source video ' + siteIcon('arrow-up-right');
       extra.append(link);
     }
     dialog.showModal();

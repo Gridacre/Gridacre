@@ -3,7 +3,7 @@ import { icon } from './investor-navigation.mjs';
 import { coreDollarAllocations } from '../../src/builder.js';
 import { randomUUID } from 'node:crypto';
 import { renderAdminNavigation } from '../../src/admin-shell.js';
-import { amountString, balanceMarkup, day, escape, money, moneyDisplayHead } from './investor-dashboard-view.mjs';
+import { amountString, balanceMarkup, day, escape, money, moneyDisplayHead, pageLoaderHead, pageLoader } from './investor-dashboard-view.mjs';
 import reference from './investor-catalog-data.mjs';
 
 export const adminOrdersPath = '/admin/offerings';
@@ -66,7 +66,7 @@ function choices(items, amounts, cash, preview) {
     <dialog class="light-sheet portfolio-invest-sheet" id="${key}" aria-labelledby="${key}-title">
       <header class="investment-sheet-controls">
         <button class="light-icon" type="button" data-investor-close aria-label="Back to portfolios">‹</button>
-        <a href="${preview ? '/dashboard-phone.html' : '/dashboard'}">${wordmark()}</a>
+        <a href="${preview ? '/dashboard-preview.html' : '/dashboard'}">${wordmark()}</a>
         <button type="button" class="light-icon" data-investor-menu aria-label="Open investor menu">${icon('menu')}</button></header>
       <div class="offering-emblems" aria-hidden="true"><img src="${image}" alt=""><img src="${image}" alt=""><img src="${image}" alt="">${accountEmblem()}</div>
       <div class="investment-sheet-title"><span>${available ? 'Investing in' : 'Portfolio'}</span><h2 id="${key}-title">${title}</h2></div>
@@ -81,14 +81,14 @@ function choices(items, amounts, cash, preview) {
       ${item.summary ? `<p>${escape(item.summary)}</p>` : ''}
       ${item.megawatts ? `<p>${item.megawatts} MW capacity · ${item.assets.length} assets</p>` : ''}
       ${offer ? `<p>Minimum ${dollars(offer.minimum)} · $${formatted(offer.price,6).replace(/(\.\d\d)0+$/, '$1')} per share${offer.annual_bps == null ? '' : ` · ${formatted(offer.annual_bps,2)}% annual rate`}</p>
-      ${!preview && termsLink(offer.terms) ? `<a href="${escape(offer.terms)}" target="_blank" rel="noopener noreferrer">Offering terms</a>` : ''}` : ''}
+      ${!preview && termsLink(offer?.terms) ? `<a href="${escape(offer.terms)}" target="_blank" rel="noopener noreferrer">Offering terms</a>` : ''}` : ''}
       </div></details>
       ${available ? `<a class="investment-recurring" data-recurring-offer href="${preview ? '/dashboard-recurring-'+item.id+'.html' : '/dashboard/recurring?portfolio='+item.id}">${icon('calendar')} Schedule recurring monthly investments <span class="dashboard-panel-chevron">${icon('chevron')}</span></a><button type="button" class="light-cta investment-done" data-investor-close>Add to investment</button>` : ''}
     </dialog></article>`;
   }).join('');
 }
 
-function orderPage(catalog, { view = 'renewable', amounts, review, receipt, notice, preview = false, key = randomUUID() } = {}) {
+function orderPage(catalog, { view = 'renewable', selected, amounts, review, receipt, notice, preview = false, key = randomUUID() } = {}) {
   const offers = mergedOffers(catalog.offerings);
   const url = preview ? '/dashboard-choose.html' : ordersPath;
   const cash = catalog.wallet?.cash;
@@ -112,7 +112,7 @@ function orderPage(catalog, { view = 'renewable', amounts, review, receipt, noti
   <nav class="order-tabs" aria-label="Offering type">${offeringGroups.map(([kind,label,symbol]) =>
     `<a href="${offeringListPath(kind,preview)}"${view === kind ? ' aria-current="page"' : ''}>${icon(symbol)}<span>${label}</span></a>`).join('')}</nav>
   ${formStart}
-  <section class="order-list" data-offering-list="${view}">${choices(offers.filter(item => item.group === view),amounts,cash,preview)}</section>
+  <section class="order-list" data-offering-list="${view}"${selected ? ` data-open-offering="investment-${escape(selected)}"` : ''}>${choices(offers.filter(item => item.group === view),amounts,cash,preview)}</section>
   ${offers.some(item => item.group === view && item.offer?.can_buy) ? `<div class="order-footer"><div>Total to invest <output data-order-total>$0.00</output></div><button name="stage" value="review" class="light-cta" type="submit">Review investment</button></div>` : ''}</form></div>`}
   </main>`;
 }
@@ -154,7 +154,9 @@ export async function handleOrders(request, client, service, userId, enabled) {
       if (result.error) throw result.error;
       receipt = result.data;
     }
-    const view = ['private','archive'].includes(params.get('view')) ? params.get('view') : 'renewable';
+    const group = ['private','archive'].includes(params.get('view')) ? params.get('view') : 'renewable';
+    const selected = mergedOffers(data.offerings).find(item => item.id === params.get('portfolio'));
+    const view = selected?.group ?? group;
     const split = view === 'renewable' && !receipt ? coreDollarAllocations(params) : null;
     let notice = params.has('receipt') && !receipt ? 'That receipt is unavailable.' : '';
     if (split?.ids.some((id,i) => split.weights[i] > 0 && !data.offerings.some(offer => offer.id === id && offer.can_buy))) {
@@ -162,7 +164,7 @@ export async function handleOrders(request, client, service, userId, enabled) {
     } else if (params.has('total') && !split && !receipt) {
       notice = 'Enter a valid investment amount and allocation.';
     }
-    return { body:orderPage(data,{receipt,view,amounts:split?.amounts,notice}) };
+    return { body:orderPage(data,{receipt,view,selected:selected?.id,amounts:split?.amounts,notice}) };
   }
   if (!enabled) return {status:503,body:orderPage(data,{notice:'Orders are currently unavailable.'})};
   const form = await formData(request);
@@ -190,13 +192,13 @@ export async function handleOrders(request, client, service, userId, enabled) {
 
 const headers = {
   'content-type':'text/html; charset=utf-8', 'cache-control':'private, no-store',
-  'content-security-policy':"default-src 'none'; style-src 'self'; img-src 'self'; font-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'",
+  'content-security-policy':"default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; font-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'",
   'x-content-type-options':'nosniff', 'referrer-policy':'same-origin', 'x-robots-tag':'noindex'
 };
 
 export async function adminOrders(request, client, enabled) {
-  const response = (body,status=200) => new Response(request.method === 'HEAD' ? null : `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Offerings | Gridacre</title><link rel="stylesheet" href="/style.css"><link rel="stylesheet" href="/theme.css">${moneyDisplayHead}</head>
-  <body class="editor theme-editor crm-shell">${renderAdminNavigation('offerings')}<div class="crm-workspace"><header class="crm-topbar"><span>Wallet orders</span><form class="crm-mobile-signout" action="/admin/logout" method="post"><button class="text-link">Sign out</button></form></header><main class="operations cash-operations"><h1>Offerings</h1>${body}</main></div></body></html>`, {status,headers});
+  const response = (body,status=200) => new Response(request.method === 'HEAD' ? null : `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Offerings | Gridacre</title><link rel="stylesheet" href="/style.css"><link rel="stylesheet" href="/theme.css">${moneyDisplayHead}${pageLoaderHead}</head>
+  <body class="editor theme-editor crm-shell">${pageLoader}${renderAdminNavigation('offerings')}<div class="crm-workspace"><header class="crm-topbar"><span>Wallet orders</span><form class="crm-mobile-signout" action="/admin/logout" method="post"><button class="text-link">Sign out</button></form></header><main class="operations cash-operations"><h1>Offerings</h1>${body}</main></div></body></html>`, {status,headers});
   if (!enabled) return response('<p>Enable wallet orders in Netlify after applying the wallet-orders migration.</p>',503);
   if (!['GET','POST','HEAD'].includes(request.method)) return response('Method not allowed.',405);
   const params = new URL(request.url).searchParams;

@@ -22,9 +22,11 @@ const paths = {
   settings: 'M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8Zm7 .5 1.5-1.6-2.4-2.4-1.7 1-2-.8-.5-2.2h-3.5l-.4 2.2-2 .8-1.8-1-2.4 2.4 1.2 1.8-.8 2-2.2.4v3.5l2.2.5.8 2-1.2 1.7 2.4 2.4 1.8-1.1 2 .8.4 2.2h3.5l.5-2.2 2-.8 1.7 1.1 2.4-2.4-1.1-1.7.8-2 2.2-.5v-3.5l-2.2-.4Z',
   home: 'm3 10 9-7 9 7v10h-6v-6H9v6H3Z',
   repeat: 'M4 10V8a3 3 0 0 1 3-3h11m-3-3 3 3-3 3m5 6v2a3 3 0 0 1-3 3H6m3-3-3 3 3 3',
-  gift: 'M4 11h16v10H4Zm-2-5h20v5H2Zm10 0v15m0-15C4 6 7-2 12 6Zm0 0c8 0 5-8 0 0Z',
   document: 'M6 3h8l4 4v14H6Zm8 0v5h4M9 12h6m-6 4h6',
   chart: 'M4 20h16M7 16v-4m5 4V6m5 10V9',
+  pie: 'M12 3v9l6.4 6.4A9 9 0 1 1 12 3Zm3 0a6 6 0 0 1 6 6h-6V3Z',
+  clock: 'M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0Zm-9-5v5l3 2',
+  info: 'M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0ZM12 11v5m0-8h.01',
   globe: 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18Zm-9-9h18M12 3c-5 5-5 13 0 18m0-18c5 5 5 13 0 18',
   exit: 'M11 4H5v16h6m4-12 4 4-4 4m-5-4h9',
   bolt: 'm13 2-9 12h7l-1 8 10-12h-7l1-8',
@@ -48,10 +50,11 @@ export const investorControls = `<div class="investor-controls">
 export const investorChat = `<button type="button" class="investor-icon investor-chat" data-modal="contact" aria-label="Contact Gridacre">${icon('chat')}</button>`;
 
 const publicLinks = [
-  ['Investments', '/investments'], ['Wealth', '/wealth'], ['About Us', '/about-us'], ['FAQ', '/faq'],
-  ['Articles', '/articles'], ['Gridacre IRA', '/ira'], ['Performance', '/performance'], ['Liquidity', '/liquidity'],
-  ['Impact', '/impact'], ['Reviews', '/reviews'], ['Annual Reports', '/annual-report'],
-  ['Energy Infrastructure', '/energy-infrastructure-investing'], ['Private Markets', '/investing-in-private-markets']
+  ['Investments', '/investments', 'layers'], ['Wealth', '/wealth', 'cash'],
+  ['About Us', '/about-us', 'globe'], ['FAQ', '/faq', 'info'], ['Articles', '/articles', 'document'],
+  ['Gridacre IRA', '/ira', 'clock'], ['Performance', '/performance', 'chart'], ['Liquidity', '/liquidity', 'repeat'],
+  ['Impact', '/impact', 'leaf'], ['Reviews', '/reviews', 'chat'], ['Annual Reports', '/annual-report', 'archive'],
+  ['Energy Infrastructure', '/energy-infrastructure-investing', 'bolt'], ['Private Markets', '/investing-in-private-markets', 'pie']
 ];
 const panelIcons = {
   wallet: 'cash', settings: 'settings', reinvest: 'repeat', notifications: 'bell', documents: 'document',
@@ -68,7 +71,7 @@ function menuGroup(label, entries) {
   return `<div class="investor-menu-group" role="group" aria-label="${label}"><p>${label}</p>${entries.join('')}</div>`;
 }
 
-export function investorOverlays({ preview = false, logo, dashboard = preview ? '/dashboard-preview.html' : '/dashboard', site = preview ? publicPreviewSite : '', home = preview ? '/mobile-reference.html' : '/', walletPage = preview ? '/dashboard-wallet.html' : '/dashboard/wallet', dashboardLinks = [], current, activityRows } = {}) {
+export function investorOverlays({ preview = false, logo, dashboard = preview ? '/dashboard-preview.html' : '/dashboard', site = preview ? publicPreviewSite : '', home = '/', walletPage = preview ? '/dashboard-wallet.html' : '/dashboard/wallet', dashboardLinks = [], current, activityRows } = {}) {
   const logoSrc = logo || '/assets/gridacre-wordmark-light.webp';
   const cashActivity = (preview ? '/dashboard-portfolio.html' : '/dashboard/portfolio') + '#activity';
   const deposit = preview ? '/dashboard-deposits.html' : '/dashboard/deposits';
@@ -98,7 +101,7 @@ export function investorOverlays({ preview = false, logo, dashboard = preview ? 
   const shortcuts = [
     menuItem('My Dashboard', 'home', dashboard, null, current === dashboard ? 'investor-current' : ''),
     panel('notifications'), menuItem('Auto-Invest', 'repeat', preview ? '/dashboard-recurring.html' : '/dashboard/recurring'),
-    panel('reinvest', 'Reinvest Dividends'), menuItem('Crypto Deposits','cash',deposit), panel('documents'), panel('settings')
+    panel('reinvest', 'Reinvest Dividends'), menuItem('Crypto Deposit','cash',deposit), panel('documents'), panel('settings')
   ];
   const linksByScreen = dashboardLinks.map(([label, href]) =>
     menuItem(label, /Asset/.test(label) ? 'globe' : 'chart', href, null, current === href ? 'investor-current' : ''));
@@ -108,7 +111,7 @@ export function investorOverlays({ preview = false, logo, dashboard = preview ? 
     <nav class="investor-menu-scroll" aria-label="Investor links">
     ${wallet}${menuGroup('Account', shortcuts)}
     ${linksByScreen.length ? menuGroup('Portfolio', linksByScreen) : ''}
-    ${menuGroup('Explore', [menuItem('Get $50', 'gift', site + '/referral-program'), ...publicLinks.map(([label, href]) => menuItem(label, 'globe', site + href))])}
+    ${menuGroup('Explore', publicLinks.map(([label, href, symbol]) => menuItem(label, symbol, site + href)))}
     ${menuGroup('Support', [panel('contact'), panel('feedback'),
       preview ? menuItem('Log Out','exit','/').replace('href="/"', 'href="/" data-preview-logout') : `<form action="/investor/logout" method="post">${menuItem('Log Out','exit')}</form>`])}
     </nav></dialog>

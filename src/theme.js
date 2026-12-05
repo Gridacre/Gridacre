@@ -114,7 +114,8 @@ function transformThemeCopy(html, overrides = {}, collect) {
   let position = 0;
   return html.replace(/(<main\b[^>]*>)([\s\S]*?)(<\/main>)/i, (_, opening, content, closing) =>
     opening + content.replace(/(<(h[1-6]|p|a|button|strong|span|li|dt|dd)\b[^>]*>)([^<>]+)(<\/\2>)/gi, (full, tag, element, value, end) => {
-      const key = 'text:' + position++;
+      const namedPosition = tag.match(/\sdata-theme-copy=["'](\d{1,5})["']/i)?.[1];
+      const key = 'text:' + (namedPosition ?? position++);
       const original = unescapeTheme(value.trim());
       if (!original) return full;
       collect?.({ key, kind: 'text', label: element.toLowerCase(), value: original });

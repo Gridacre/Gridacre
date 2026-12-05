@@ -7,7 +7,7 @@ import { pathToFileURL } from 'node:url';
 import { DatabaseSync } from 'node:sqlite';
 import { createLocalStore } from './local-store.mjs';
 import { createLocalBucket } from './local-bucket.mjs';
-import { allocateWeights } from '../src/builder.js';
+import { allocateWeights, coreDollarAllocations } from '../src/builder.js';
 import worker, { defaults } from '../dist/server/index.js';
 
 test('homepage branding and copy can be previewed and saved through authenticated routes', async () => {
@@ -45,6 +45,13 @@ test('homepage branding and copy can be previewed and saved through authenticate
     assert.equal(retired.status, 302);
     assert.equal(retired.headers.get('location'), '/');
   }
+  const retiredReferral = await send('/referral-program');
+  assert.equal(retiredReferral.status, 302);
+  assert.equal(retiredReferral.headers.get('location'), '/');
+  assert.doesNotMatch(homepageBefore, /href="\/referral-program"/);
+  assert.doesNotMatch(await (await send('/site-map')).text(), /href="\/referral-program"/);
+  assert.match(homepageBefore, /href="\/assets\/site-icons.svg#menu"/);
+  assert.equal((await send('/assets/site-icons.svg')).headers.get('content-type'), 'image/svg+xml');
   const getStarted = await send('/get-started');
   assert.equal(getStarted.status, 302);
   assert.equal(getStarted.headers.get('location'), '/investments');
@@ -58,6 +65,14 @@ test('homepage branding and copy can be previewed and saved through authenticate
   assert.match(usPage, /Investment Allocations.*Historical Performance.*data-project-globe.*Sandlot.*Risk Management/s);
   assert.equal((await send('/public-charts.js')).status, 200);
   assert.equal((await send('/mobile-preview.js')).status, 404);
+
+  for (const path of ['/', '/investment/9', '/investments', '/faq', '/about-us', '/privacy-policy', '/site-map']) {
+    const response = await send(path);
+    assert.equal(response.status, 200, path);
+    const html = await response.text();
+    assert.equal((html.match(/<footer class="footer pad">/g) || []).length, 1, path);
+    assert.match(html, /<nav class="footer-grid" aria-label="Site footer">/, path);
+  }
 
   const initial = await (await send('/api/editor', { editor: true })).json();
   const logo = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jc7sAAAAASUVORK5CYII=';
@@ -98,6 +113,16 @@ test('builder preserves the full allocation and respects locked positions', () =
   assert.deepEqual(allocateWeights([25, 25, 25, 25], [false, true, false, false], 0, 60), [60, 25, 8, 7]);
   assert.deepEqual(allocateWeights([25, 25, 25, 25], [false, true, true, true], 0, 80), [25, 25, 25, 25]);
   assert.deepEqual(allocateWeights([100, 0, 0, 0], [false, false, false, false], 0, 10), [10, 30, 30, 30]);
+});
+
+test('fractional allocations retain locks and split the exact cent total', () => {
+  assert.deepEqual(allocateWeights([25, 25, 25, 25], [false, true, false, false], 0, 49.7, 10), [49.7, 25, 12.7, 12.6]);
+  const split = coreDollarAllocations(new URLSearchParams({
+    total: '100.03', weight0: '50', weight1: '13.5', weight2: '13.5', weight3: '23'
+  }));
+  assert.deepEqual(split.amounts, {
+    'solar-usa': '50.02', 'solarize-africa': '13.50', 'community-solar-brazil': '13.50', 'latam-energy': '23.01'
+  });
 });
 
 test('theme uploads, draft previews and published media survive a storage restart', async t => {
@@ -144,10 +169,14 @@ test('theme uploads, draft previews and published media survive a storage restar
         ['/assets/retirement-layer.webp', '/assets/contact.webp', '/assets/gridacre-app-preview.webp']
           .map(url => ['image:' + url, image.url])
       ), documents: [{ title: 'Updated portfolio brief', url: pdf.url }], copy: {} },
-      '/faq': { media: {}, documents: [], copy: { [title.key]: 'Investor questions' } }
+      '/faq': { media: {}, documents: [], copy: { [title.key]: 'Investor questions' } },
+      '/annual-report': { media: {}, documents: [{ title: '2025 Annual Report', url: pdf.url }] }
     }
   };
-  const data = { content: initial.content, theme, revision: initial.revision };
+  const data = {
+    content: { ...initial.content, value1: '$620M', value2: '11.8%', value3: '701 MW', targetIrrLow: '8', targetIrrHigh: '15' },
+    theme, revision: initial.revision
+  };
   const save = (path, method, payload) => send(path, { method, headers: { 'content-type': 'application/json' }, body: JSON.stringify(payload) });
   const preview = await save('/api/preview', 'POST', { ...data, page: '/' });
   assert.equal(preview.status, 200);
@@ -160,7 +189,28 @@ test('theme uploads, draft previews and published media survive a storage restar
   const wrong = structuredClone(data);
   wrong.theme.pages['/'].media['image:/assets/contact.webp'] = pdf.url;
   assert.equal((await save('/api/editor', 'PUT', wrong)).status, 400);
+  const wrongRange = { ...data, content: { ...data.content, targetIrrLow: '16' } };
+  assert.equal((await save('/api/editor', 'PUT', wrongRange)).status, 400);
+  assert.equal((await (await send('/api/public-settings', { editor: false })).json()).reports.length, 0);
   assert.equal((await save('/api/editor', 'PUT', data)).status, 200);
+  assert.deepEqual(await (await send('/api/public-settings', { editor: false })).json(), {
+    portfolioDetails: {},
+    presentation: { visiblePortfolioIds: null, jobs: [], reviews: [] },
+    figures: { totalInvested: 620000000, realizedIrr: 11.8, megawatts: 701, targetIrrLow: 8, targetIrrHigh: 15 },
+    reports: [{ title: '2025 Annual Report', url: pdf.url }]
+  });
+  const detailsPath = '/api/editor/portfolio-details';
+  const current = await (await send(detailsPath)).json();
+  const portfolioDetails = { '5': { liquidity: { value: '36 months', note: 'See the offering terms.' } } };
+  assert.equal((await send('/admin/visual', { editor: false })).status, 403);
+  assert.equal((await send(detailsPath, { editor: false })).status, 403);
+  assert.match(await (await send('/admin/visual')).text(), /Public page with editable details/);
+  assert.equal((await save(detailsPath, 'PUT', { revision: current.revision, portfolioDetails: { '5': { invalid: {} } } })).status, 400);
+  assert.equal((await save(detailsPath, 'PUT', { revision: current.revision, portfolioDetails })).status, 200);
+  assert.equal((await save(detailsPath, 'PUT', { revision: current.revision, portfolioDetails })).status, 409);
+  const savedEditor = await (await send('/api/editor')).json();
+  assert.equal((await save('/api/editor', 'PUT', savedEditor)).status, 200);
+  assert.deepEqual((await (await send('/api/public-settings', { editor: false })).json()).portfolioDetails, portfolioDetails);
   bucket = await createLocalBucket(pathToFileURL(directory + '/'));
   const homepage = await (await send('/')).text();
   assert.ok(homepage.includes('Updated portfolio brief'));

@@ -226,7 +226,7 @@ export async function mountThemeEditor(initial, notify, setUploading) {
     }
     if (!groups.image.length) mediaSlots.append(make('p', 'This page has no replaceable images.'));
 
-    mediaDocuments.replaceChildren(make('h4', 'Additional PDFs'));
+    mediaDocuments.replaceChildren(make('h4', mediaPage.value === '/annual-report' ? 'Published annual reports' : 'Additional PDFs'));
     for (const doc of page.documents) {
       const line = make('div', '', { class: 'theme-document-row' });
       const title = make('input', '', { maxlength: '140', 'aria-label': 'Document title' });
@@ -299,8 +299,7 @@ export async function mountThemeEditor(initial, notify, setUploading) {
   try {
     updatePages(await api('/api/theme/pages'));
     mediaSection.disabled = false;
-    await loadSlots();
-    await loadLibrary();
+    await Promise.all([loadSlots(), loadLibrary()]);
   } catch (error) {
     notify(error.message);
   }

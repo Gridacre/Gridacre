@@ -1,10 +1,28 @@
 const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
+let geography;
+
+function loadGeography() {
+  geography ??= fetch('/assets/globe-land.json').then(response => {
+    if (!response.ok) throw new Error('Globe geography unavailable');
+    return response.json();
+  }).catch(error => {
+    geography = undefined;
+    throw error;
+  });
+  return geography;
+}
 
 function mountGlobe(canvas) {
   const scope = canvas.closest('.projects') || canvas.parentElement.parentElement;
   const context = canvas.getContext('2d');
   const limePins = canvas.hasAttribute('data-lime-pins');
+  const desktopGlobe = Boolean(canvas.closest('[data-project-selector]'));
   const mapSelection = scope.querySelector('[data-map-selection]');
+  for (const image of scope.querySelectorAll('img[data-project-fallback]')) {
+    const useFallback = () => { image.src = image.dataset.projectFallback; };
+    if (image.complete && !image.naturalWidth) useFallback();
+    else image.addEventListener('error', useFallback, { once:true });
+  }
   const projects = [...scope.querySelectorAll('[data-longitude][data-latitude]')].map(button => ({
     button, longitude: Number(button.dataset.longitude), latitude: Number(button.dataset.latitude)
   }));
@@ -14,6 +32,7 @@ function mountGlobe(canvas) {
   let zoom = 1;
   let currentProject = null;
   let pointer;
+  const pickablePins = [];
   let size = 0;
   let pendingFrame;
   const radians = Math.PI / 180;
@@ -40,8 +59,8 @@ function mountGlobe(canvas) {
     context.arc(center, center, radius, 0, Math.PI * 2);
     context.clip();
     const fill = context.createRadialGradient(center * .66, center * .58, 0, center, center, radius);
-    fill.addColorStop(0, '#f2faec');
-    fill.addColorStop(1, '#e4f2d9');
+    fill.addColorStop(0, desktopGlobe ? '#96f765' : '#f2faec');
+    fill.addColorStop(1, desktopGlobe ? '#46c42a' : '#e4f2d9');
     context.fillStyle = fill;
     context.fillRect(0, 0, size, size);
     for (const ring of countryRings) {
@@ -50,18 +69,20 @@ function mountGlobe(canvas) {
       context.beginPath();
       points.forEach(({ x, y }, index) => index ? context.lineTo(x, y) : context.moveTo(x, y));
       context.closePath();
-      context.fillStyle = '#2a9724';
+      context.fillStyle = desktopGlobe ? '#107317' : '#2a9724';
       context.fill();
-      context.strokeStyle = '#87bb5e';
+      context.strokeStyle = desktopGlobe ? '#18851c' : '#87bb5e';
       context.lineWidth = .6;
       context.stroke();
     }
+    pickablePins.length = 0;
     for (const projectItem of projects) {
       const { x, y, facing } = project(projectItem.longitude, projectItem.latitude);
       if (facing < 0 || !Number.isFinite(x) || !Number.isFinite(y)) continue;
+      if (projectItem.button.hasAttribute('data-impact-select')) pickablePins.push({ x, y, button: projectItem.button });
       const active = projectItem === currentProject;
       if (limePins) {
-        const pin = active ? 10 : 7;
+        const pin = active ? 10 : desktopGlobe ? 9 : 7;
         context.beginPath();
         context.arc(x, y, pin, 0, Math.PI * 2);
         context.fillStyle = active ? '#08362b' : '#b2f779';
@@ -133,7 +154,7 @@ function mountGlobe(canvas) {
       }).observe(canvas);
     }
     new ResizeObserver(refreshMap).observe(canvas);
-    fetch('/assets/globe-land.json').then(response => response.json()).then(rings => {
+    loadGeography().then(rings => {
       countryRings = rings;
       refreshMap();
     }).catch(() => { if (mapSelection) mapSelection.textContent = 'Map geography is temporarily unavailable.'; });
@@ -152,7 +173,7 @@ function mountGlobe(canvas) {
     }));
     canvas.addEventListener('pointerdown', event => {
       cancelAnimationFrame(pendingFrame);
-      pointer = { x: event.clientX, y: event.clientY };
+      pointer = { x: event.clientX, y: event.clientY, distance: 0 };
       rotationEnabled = false;
       canvas.setPointerCapture(event.pointerId);
     });
@@ -160,13 +181,68 @@ function mountGlobe(canvas) {
       if (!pointer) return;
       longitude -= (event.clientX - pointer.x) * .42;
       latitude = Math.min(75, Math.max(-75, latitude + (event.clientY - pointer.y) * .42));
-      pointer = { x: event.clientX, y: event.clientY };
+      pointer.distance += Math.hypot(event.clientX - pointer.x, event.clientY - pointer.y);
+      pointer.x = event.clientX;
+      pointer.y = event.clientY;
       drawMap();
     });
     const release = () => { pointer = null; };
-    canvas.addEventListener('pointerup', release);
+    canvas.addEventListener('pointerup', event => {
+      if (pointer?.distance < 8 && pickablePins.length) {
+        const box = canvas.getBoundingClientRect();
+        let nearest;
+        let distance = 13;
+        for (const pin of pickablePins) {
+          const offset = Math.hypot(pin.x - (event.clientX - box.left), pin.y - (event.clientY - box.top));
+          if (offset < distance) {
+            nearest = pin;
+            distance = offset;
+          }
+        }
+        nearest?.button.click();
+      }
+      release();
+    });
     canvas.addEventListener('pointercancel', release);
   }
 }
 
-document.querySelectorAll('canvas[data-project-globe]').forEach(mountGlobe);
+const standaloneGlobes = [...document.querySelectorAll('canvas[data-project-globe]')]
+  .filter(canvas => !canvas.closest('[data-project-selector]'));
+standaloneGlobes.forEach(mountGlobe);
+
+for (const selector of document.querySelectorAll('[data-project-selector]')) {
+  const filters = [...selector.querySelectorAll('[data-project-filter]')];
+  const panels = [...selector.querySelectorAll('[data-project-panel]')];
+  const mounted = new WeakSet();
+
+  function selectPortfolio(id) {
+    const panel = panels.find(item => item.dataset.projectPanel === id);
+    if (!panel) return false;
+    for (const item of panels) item.hidden = item !== panel;
+    for (const filter of filters) {
+      if (filter.dataset.projectFilter === id) filter.setAttribute('aria-current', 'page');
+      else filter.removeAttribute('aria-current');
+    }
+    const canvas = panel.querySelector('canvas');
+    if (canvas && !mounted.has(canvas)) {
+      mounted.add(canvas);
+      mountGlobe(canvas);
+    }
+    return true;
+  }
+
+  const requested = new URL(window.location.href).searchParams.get('portfolio');
+  if (!selectPortfolio(requested)) selectPortfolio(filters.find(item => item.hasAttribute('aria-current'))?.dataset.projectFilter);
+
+  selector.addEventListener('click', event => {
+    const filter = event.target.closest('[data-project-filter]');
+    if (!filter || event.defaultPrevented || event.button !== 0 || event.metaKey ||
+        event.ctrlKey || event.shiftKey || event.altKey) return;
+    if (!selectPortfolio(filter.dataset.projectFilter)) return;
+    event.preventDefault();
+    const url = new URL(window.location.href);
+    url.searchParams.set('portfolio', filter.dataset.projectFilter);
+    history.replaceState(history.state, '', url);
+  });
+}

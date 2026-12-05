@@ -61,7 +61,7 @@ const mainPages = new Set([
   '/', '/investments', '/core', '/get-started', '/about-us', '/impact', '/wealth',
   '/energy-infrastructure-investing', '/investing-in-private-markets', '/how-it-works',
   '/performance', '/ira', '/annual-report', '/liquidity', '/articles',
-  '/faq', '/referral-program', '/reviews', '/npr', '/globalcitizen',
+  '/faq', '/reviews', '/npr', '/globalcitizen',
   '/mobile', '/rise-of-alternatives', '/suncast', '/developers', '/careers',
   '/press-kit', '/press-kits/gridacre', '/logos', '/styleguide', '/glossary',
   '/market-intelligence', '/ccpa-data-subject-request', '/privacy-policy', '/terms-of-service',
@@ -77,7 +77,7 @@ const currentOfferings = [
 ];
 
 const investorEntryPaths = new Set(['/get-started', '/signup', '/sign-up', '/register', '/create-account', '/investor/signup']);
-const retiredPages = new Set(['/quarterly-webinars', '/films', '/tax-center','/mobile', '/preview/mobile', ...investorEntryPaths]);
+const retiredPages = new Set(['/referral-program', '/quarterly-webinars', '/2024-q3-investor-webinar-recap', '/films', '/tax-center','/mobile', '/preview/mobile', ...investorEntryPaths]);
 
 function renderCatalog(path, title, routes) {
   const symbol = path === '/articles' ? 'Articles' : 'Explore Gridacre';
@@ -92,26 +92,30 @@ function renderCatalog(path, title, routes) {
     items.map(([href, entry]) => catalogEntry(entry, href)).join('') + '</div></section>';
 }
 
-function renderInvestments(routes) {
-  const launch = { 9: 'Aug 2021', 7: 'Jul 2021' };
+function renderInvestments(routes, brand) {
+  const launch = { 5: 'Nov 2020', 9: 'Aug 2021', 7: 'Jul 2021' };
   const offerings = currentOfferings.slice(1).map(([href, title, rate, label]) => {
     const id = href.split('/').at(-1);
     const data = referencePortfolioData.portfolio[id];
-    const image = id === '9' ? '/assets/africa-hero.webp' : portfolioMedia(data?.banner);
+    const image = '/assets/investment-offering-' + id + '.webp';
     const summary = id === '9'
       ? 'Rooftop solar and battery storage for schools, retirement communities and businesses across South Africa.'
       : data?.summary;
     const invested = id === '9' ? '$18.1M' : id === '7' ? '$12.0M' : data?.raised
       ? '$' + (data.raised / 1000000).toFixed(1) + 'M' : '—';
     return '<article class="builder-offering investment-offering reveal"><img src="' + escapeReference(image) + '" alt="" loading="lazy">' +
-      '<div><p class="investment-rate"><strong>' + rate + '</strong> ' + label + '</p><h2>' + title + '</h2><p>' +
+      '<div><p class="investment-rate"><strong>' + rate.replace('%', '<small>%</small>') + '</strong><span>' + label + '</span></p><h2>' + title + '</h2><p>' +
       escapeReference(summary) + '</p><dl><div><dt>Invested</dt><dd>' + invested + '</dd></div><div><dt>Projects</dt><dd>' +
       (id === '9' ? 16 : data?.projects.length ?? '—') + '</dd></div><div><dt>Launch</dt><dd>' + (launch[id] ?? '—') +
-      '</dd></div></dl><a class="cta green" href="' + href + '">View Portfolio <i>→</i></a></div></article>';
+      '</dd></div></dl><a class="cta green" href="' + href + '">View Portfolio <i>{{icon:arrow-right}}</i></a></div></article>';
   });
   return renderIndexBuilder(routes, true) +
-    '<section class="investment-list"><p class="eyebrow">Open Portfolios</p><p>4 open · every one starts at $100</p>' +
-    '<div class="builder-offerings">' + offerings.join('') + '</div><p class="offering-disclosure">Realized IRR is calculated in real time since each portfolio’s inception, net of management fees, and reflects Class A share performance. Past performance is not indicative of future results. All investments involve risk and may result in partial or total loss.</p></section>';
+    '<section class="investment-list" aria-label="Open Portfolios"><header><p class="eyebrow">Open Portfolios</p><p>4 open · every one starts at $100</p></header>' +
+    '<div class="builder-offerings">' + offerings.join('') + '</div><p class="offering-disclosure">Realized IRR is calculated in real time since each portfolio’s inception, net of management fees, and reflects Class A share performance. Past performance is not indicative of future results. All investments involve risk and may result in partial or total loss.</p></section>' +
+    '<section class="investment-contact"><div class="feature-wrap reveal">' + featureLabel('Get in Touch','chat') +
+    '<h2>Questions about ' + escapeReference(brand) + '?<br>We would love to hear from you</h2>' +
+    '<button class="cta green" type="button" data-modal="contact">Contact Us <i>{{icon:arrow-right}}</i></button></div>' +
+    '<div class="investment-contact-art reveal"><img src="/assets/gridacre-app-preview.webp" alt="" loading="lazy"></div></section>';
 }
 
 function portfolioMedia(id, type = 'image') {
@@ -126,8 +130,8 @@ function renderGlobe(label, longitude, latitude, { rotate = false, pins = [] } =
   return '<div class="project-map reveal"><h2>Map</h2><div class="globe-frame">' +
     '<canvas class="project-globe" data-project-globe data-center-longitude="' + longitude + '" data-center-latitude="' + latitude + '"' +
     (rotate ? ' data-auto-rotate' : '') + ' aria-label="' + escapeReference(label) + '"></canvas>' +
-    '<div class="globe-controls"><button type="button" data-zoom="1" aria-label="Zoom in">+</button>' +
-    '<button type="button" data-zoom="-1" aria-label="Zoom out">−</button></div>' + markers +
+    '<div class="globe-controls"><button type="button" data-zoom="1" aria-label="Zoom in">{{icon:plus}}</button>' +
+    '<button type="button" data-zoom="-1" aria-label="Zoom out">{{icon:minus}}</button></div>' + markers +
     '<p data-map-selection role="status"></p></div></div>';
 }
 
@@ -167,7 +171,7 @@ function renderPortfolio(portfolio) {
   const pageHero = '<section class="africa-hero reference-investment-hero">' +
     (sources ? '<picture>' + sources + '</picture>' : '') + '<div><h1>' + escapeReference(portfolio.title) + '</h1><p>' +
     escapeReference(portfolio.summary) + '</p><div class="hero-actions">' +
-    (video ? '<button class="cta light" data-modal="referenceVideo" data-video="' + escapeReference(video) + '">Watch Video <i>▷</i></button>' : '') +
+    (video ? '<button class="cta light" data-modal="referenceVideo" data-video="' + escapeReference(video) + '">Watch Video <i>{{icon:play}}</i></button>' : '') +
     '<!-- INVESTOR LOGIN --><button class="cta green investment-login" data-modal="login">Log In</button><!-- /INVESTOR LOGIN --></div></div></section>';
   const details = '<section class="portfolio-section"><h2 class="reveal">Details</h2><div class="details-grid reveal">' +
     '<article class="detail-card"><h3>Portfolio Metrics</h3><dl><div><dt>Realized Portfolio IRR</dt><dd>' +
@@ -199,21 +203,17 @@ function renderPortfolio(portfolio) {
     '</strong></div></div><p class="chart-note">Past performance is not indicative of future results.</p></div></section>' : '';
   const riskRows = portfolio.risks.map(risk => '<details name="risk"><summary>' + escapeReference(risk.title) +
     '</summary><div class="risk-copy"><p>' + escapeReference(risk.description) +
-    '</p><div><h3>Mitigating factors</h3><span>Solution ✓</span><p>' + escapeReference(risk.mitigation) + '</p></div></div></details>');
+    '</p><div><h3>Mitigating factors</h3><span>Solution {{icon:check}}</span><p>' + escapeReference(risk.mitigation) + '</p></div></div></details>');
   const riskSection = riskRows.length ? '<section class="portfolio-section"><h2 class="reveal">Risk Management</h2>' +
-    (offering ? '<a class="offering" href="' + escapeReference(offering) + '" target="_blank" rel="noopener">For a complete list of risks, please see the Offering Circular <i>↗</i></a>' : '') +
+    (offering ? '<a class="offering" href="' + escapeReference(offering) + '" target="_blank" rel="noopener">For a complete list of risks, please see the Offering Circular <i>{{icon:arrow-up-right}}</i></a>' : '') +
     '<div class="risk-grid reveal">' + riskRows.join('') + '</div></section>' : '';
   const cards = portfolio.projects.filter(project => portfolioMedia(project.image)).map(project =>
     '<button class="gallery-card" type="button" data-reference-photo><img src="' + escapeReference(portfolioMedia(project.image)) +
     '" alt="" loading="lazy"><span>' + escapeReference(project.name) + '</span></button>');
   const gallery = cards.length ? '<section class="portfolio-section gallery-section"><div class="intro reveal"><h2>Photo Gallery</h2></div>' +
     '<div class="gallery-rail reveal" tabindex="0" aria-label="Project photo gallery">' + cards.join('') + '</div></section>' : '';
-  const memoLinks = portfolio.projects.filter(project => referenceImage(project.document)).map(project =>
-    '<a href="' + escapeReference(referenceImage(project.document)) + '" target="_blank" rel="noopener">Project Memo · ' +
-    escapeReference(project.name) + '<i>↗</i></a>');
-  const documents = offering || memoLinks.length ? '<section class="portfolio-section"><h2 class="reveal">Investment Documents</h2><div class="docs-grid reveal">' +
-    (offering ? '<a href="' + escapeReference(offering) + '" target="_blank" rel="noopener">Offering Circular <i>↗</i></a>' : '') +
-    memoLinks.join('') + '</div></section>' : '';
+  const documents = offering ? '<section class="portfolio-section"><h2 class="reveal">Investment Documents</h2><div class="docs-grid reveal">' +
+    '<a href="' + escapeReference(offering) + '" target="_blank" rel="noopener">Offering Circular <i>{{icon:arrow-up-right}}</i></a></div></section>' : '';
   return pageHero + details + history + projectSection + riskSection + gallery + documents;
 }
 
@@ -226,24 +226,28 @@ function renderIndexBuilder(routes, investmentPage = false) {
     return '<div class="builder-allocation"><label for="weight-' + position.id + '"><img src="/assets/index-' +
       icons[position.id] + '.webp" alt="">' + escapeReference(title) + '</label><output data-weight-output>' + position.weight +
       '%</output><button class="builder-lock" type="button" aria-label="Lock ' + escapeReference(title) +
-      ' allocation" aria-pressed="false">♙</button><input type="range" id="weight-' + position.id +
-      '" min="0" max="100" step="1" value="' + position.weight + '" data-allocation></div>';
+      ' allocation" aria-pressed="false"><span class="lock-open">{{icon:unlock}}</span><span class="lock-closed">{{icon:lock}}</span></button><input type="range" id="weight-' + position.id +
+      '" min="0" max="100" step="' + (investmentPage ? '0.1' : '1') + '" value="' + position.weight + '" data-allocation' +
+      (investmentPage ? ' data-investment-portfolio="' + icons[position.id] + '"' : '') + '></div>';
   });
   const dial = investmentPage ? `<div class="investment-dial">
-      <svg viewBox="0 0 264 145" aria-hidden="true">
-        <defs><pattern id="allocation-hatch" width="7" height="7" patternUnits="userSpaceOnUse" patternTransform="rotate(36)"><path d="M0 0V7" stroke="#d8dcda" stroke-width="2"/></pattern></defs>
-        <path class="dial-leading" d="M34 109Q40 91 51 79" />
-        <path d="M76 52Q94 40 113 38M151 38Q170 40 189 53M214 79Q226 93 231 110" />
-      </svg>
-      <div class="builder-dial-label">Solarize Africa<strong data-builder-summary>9–11%</strong></div>
+      <svg viewBox="0 0 300 152" aria-hidden="true"><defs><pattern id="investment-hatch" width="4" height="4" patternUnits="userSpaceOnUse" patternTransform="rotate(28)"><rect width="4" height="4" fill="#f9faf9"/><path d="M0 0v4" stroke="#e2e6e2" stroke-width=".8"/></pattern></defs>${investmentInitial.paths.map(path =>
+        '<path data-investment-segment d="' + path + '"/>').join('')}</svg>
+      <div class="builder-dial-label"><span data-builder-label>Blended Target</span><strong data-builder-summary aria-live="polite">${investmentInitial.target}</strong></div>
     </div>` : '<div class="builder-dial" aria-hidden="true"></div><div class="builder-dial-label">Gridacre Index<strong data-builder-summary>10–11%</strong></div>';
   const lead = investmentPage ? '<p class="eyebrow">Gridacre Index</p><h1>Diversify across <strong>four portfolios.</strong></h1>' :
-    '<p class="eyebrow"><i>◇</i> Portfolio Builder</p><h1>Gridacre Index</h1><p>' +
+    '<p class="eyebrow"><i>{{icon:layers}}</i> Portfolio Builder</p><h1>Gridacre Index</h1><p>' +
     escapeReference(referencePortfolioData.index?.summary) + '</p>';
-  return '<section class="index-builder reveal' + (investmentPage ? ' investment-builder' : '') + '" data-builder>' + lead + dial +
-    '<div class="builder-allocations">' + allocations.join('') + '</div>' +
-    (investmentPage ? '<a class="cta green" href="/get-started">Build Portfolio <i>→</i></a><p class="builder-minimum">$100 minimum · dividends paid monthly</p>' : '') +
-    '</section>';
+  const controls = dial + '<div class="builder-allocations">' + allocations.join('') +
+    (investmentPage ? '<button class="investment-reset" type="button" data-builder-reset disabled>Start Over</button>' : '') + '</div>';
+  if (investmentPage) {
+    return '<section class="index-builder investment-builder reveal" data-builder>' + lead +
+      '<div class="investment-controls">' + controls + '</div>' +
+      '<div class="investment-start"><a class="cta green" href="/get-started" data-builder-continue>Build Portfolio <i>{{icon:arrow-right}}</i></a>' +
+      '<span>$100 minimum · dividends paid monthly</span></div>' +
+      '</section>';
+  }
+  return '<section class="index-builder reveal" data-builder>' + lead + controls + '</section>';
 }
 
 function renderIndex(routes) {
@@ -255,7 +259,7 @@ function renderIndex(routes) {
     const title = data?.title || 'Solarize Africa';
     const image = position.id === 9 ? '/assets/africa-hero.webp' : portfolioMedia(data.banner);
     return '<article class="builder-offering reveal"><img src="' + escapeReference(image) + '" alt="" loading="lazy">' +
-      '<div><h2>' + escapeReference(title) + '</h2><a class="cta green" href="' + path + '">View Portfolio <i>→</i></a></div></article>';
+      '<div><h2>' + escapeReference(title) + '</h2><a class="cta green" href="' + path + '">View Portfolio <i>{{icon:arrow-right}}</i></a></div></article>';
   });
   const pins = positionsById.flatMap(position => referencePortfolioData.portfolio[position.id]?.projects || []);
   return renderIndexBuilder(routes) + '<section class="builder-offerings">' +
@@ -266,28 +270,31 @@ function renderIndex(routes) {
 function renderDividendReinvestment(preview) {
   const progress = preview ? `<div class="account-progress" aria-label="29% complete">
     <span aria-hidden="true"></span>29%<br>Complete!</div>
-    <p class="account-warning"><span aria-hidden="true">⚠</span> Missing required profile information</p>` : '';
+    <p class="account-warning">{{icon:warning}} Missing required profile information</p>` : '';
   const info = preview ? 'You must make an investment before enabling dividend reinvestment.'
     : 'An eligible holding and an investment provider are required to enable dividend reinvestment.';
   return `<section class="dividend-page">${progress}<details class="dividend-selector">
-    <summary><span aria-hidden="true">✓</span>Dividend Reinvestment</summary>
+    <summary>{{icon:check}}Dividend Reinvestment</summary>
     <a href="/dashboard">My Dashboard</a>
-  </details><article><h1>Dividend Reinvestment</h1><p class="investor-info"><span aria-hidden="true">ⓘ</span> ${info}</p></article></section>`;
+  </details><article><h1>Dividend Reinvestment</h1><p class="investor-info">{{icon:info}} ${info}</p></article></section>`;
 }
 
 function brandReferencePage(path, html, logo, brand) {
   const brandName = escapeReference(brand || 'Gridacre');
   const wordmark = escapeReference(logo || '/assets/gridacre-wordmark-light.webp');
   const darkWordmark = escapeReference(logo || '/assets/gridacre-wordmark-dark.webp');
-  const branded = brandReferenceImages(html)
+  const branded = normalizeCapturedIcons(brandReferenceImages(html))
     .replaceAll('alt="Gridacre mobile app preview"', 'alt=""')
     .replace(/(alt="Market Intelligence Report Issue \d+ PDF) preview"/gi, '$1 cover"')
     .replace(/<svg\b([^>]*alt="Gridacre Logo"[^>]*)>[\s\S]*?<\/svg>/gi, (_, attributes) => {
     if (/\bjss19\b/.test(attributes)) {
       return `<img class="reference-comparison-wordmark" src="${darkWordmark}" alt="${brandName}" width="100" height="36">`;
     }
-    return `<img class="referral-wordmark" src="${wordmark}" alt="${brandName}" width="75" height="27">`;
+    return `<img class="reference-wordmark" src="${wordmark}" alt="${brandName}" width="75" height="27">`;
   });
+  if (path === '/referral-program-terms') {
+    return branded.replace(/<a\b[^>]*href="(?:https?:\/\/[^"/]+)?\/referral-program"[^>]*>([\s\S]*?)<\/a>/gi, '$1');
+  }
   if (path === '/about-us') {
     return branded.replace(/<p\b[^>]*>From the start, we set out[^<]*<a href="\/mobile">Gridacre mobile app<\/a>[\s\S]*?<\/p>/,
       '<p>Gridacre focuses on making renewable energy investing more accessible.</p>');
@@ -306,41 +313,35 @@ function brandReferencePage(path, html, logo, brand) {
       anchor.replace(/>$/, ' title="Opens the original publication" >'));
 }
 
-function renderMeasuredImpact(html) {
-  const { total, annual, reporting, operating, updatedThrough } = referenceImpactData;
-  return html
-    .replace(/(Measured generation \(since inception\)<\/span><\/div><div[^>]*>)—/, (_, label) => label + String(Math.round(total/1000)))
-    .replace(/(Measured generation \(TTM\)<\/span><\/div><div[^>]*>)—/, (_, label) => label + String(Math.round(annual/1000)))
-    .replace(/(<span>Projects<\/span><\/div><div[^>]*>)—/, (_, label) => label + String(reporting))
-    .replace(/(Monthly measured production \(MWh\)<\/p>)<span[^>]*MuiSkeleton[^>]*><\/span>/,
-      (_, label) => label + referenceImpactChart)
-    .replace('Reporting coverage: Checking reporting coverage…',
-      `Reporting coverage ${reporting} of ${operating} operating projects through ${updatedThrough}`);
-}
-
 async function getReferencePage(path, logo, brand) {
   const { routes, rules } = await getReferenceData();
   if (retiredPages.has(path)) return null;
   if (path === '/site-map') return { title: 'Site Map', html: renderCatalog(path, 'Site Map', routes), css: '' };
   const entry = Object.hasOwn(routes, path) ? routes[path] : null;
   if (!entry) return null;
+  if (path === '/wealth') return { title: entry.title, html: renderWealth(brand), css: '' };
+  if (path === '/market-intelligence') return { title: entry.title, html: renderMarket(brand), css: '' };
+  if (path === '/impact') return { title: entry.title, html: renderImpact(brand), css: '' };
   if (path === '/faq' && !entry.html?.includes('What am I actually buying')) return { title: 'Frequently Asked Questions', html: renderFaq(), css: '' };
   if (path === '/articles') return { title: 'Articles', html: renderCatalog(path, 'Articles', routes), css: '' };
-  if (path === '/investments') return { title: 'Investments', html: renderInvestments(routes), css: '' };
+  if (path === '/investments') return { title: 'Investments', html: renderInvestments(routes, brand), css: '' };
   if (path === '/product/1' || path === '/core') return { title: 'Gridacre Index', html: renderIndex(routes), css: '' };
   const portfolioId = /^\/investment\/(\d+)$/.exec(path)?.[1];
   if (portfolioId && Object.hasOwn(referencePortfolioData.portfolio, portfolioId)) {
     const portfolio = referencePortfolioData.portfolio[portfolioId];
     return { title: portfolio.title + ' — Gridacre', html: renderPortfolio(portfolio), css: '' };
   }
-  if (entry.html) return { title: entry.title, html: brandReferencePage(path, path === '/impact' ? renderMeasuredImpact(entry.html) : entry.html, logo, brand), css: brandReferenceImages(entry.styles.map(id => rules[id]).join('\n')) };
+  if (entry.html) {
+    const body = entry.html.replace(/<main(?=\s|>)/gi, '<section').replace(/<\/main>/gi, '</section>');
+    return { title: entry.title, html: brandReferencePage(path, body, logo, brand), css: brandReferenceImages(entry.styles.map(id => rules[id]).join('\n')) };
+  }
 
   const photo = referenceImage(entry.image);
   const video = entry.video?.startsWith('https://res.cloudinary.com/energea/video/') ? entry.video : '';
   const html = '<article class="reference-fallback"><h1 class="reveal">' + escapeReference(entry.title.replace(/\s*[-|]\s*Gridacre\s*$/i, '')) + '</h1>' +
     (entry.description ? '<p class="intro-text reveal">' + escapeReference(entry.description) + '</p>' : '') +
     (photo ? '<img class="reveal" src="' + escapeReference(photo) + '" alt="">' : '') +
-    (video ? '<a class="cta green" href="' + escapeReference(video) + '" target="_blank" rel="noopener">Watch source video <i>↗</i></a> ' : '') +
-    '<a class="cta pale" href="' + escapeReference(entry.url) + '" target="_blank" rel="noopener">View original source <i>↗</i></a></article>';
+    (video ? '<a class="cta green" href="' + escapeReference(video) + '" target="_blank" rel="noopener">Watch source video <i>{{icon:arrow-up-right}}</i></a> ' : '') +
+    '<a class="cta pale" href="' + escapeReference(entry.url) + '" target="_blank" rel="noopener">View original source <i>{{icon:arrow-up-right}}</i></a></article>';
   return { title: entry.title, html, css: '' };
 }

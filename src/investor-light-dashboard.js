@@ -1,4 +1,4 @@
-import { allocateWeights, coreDollarAllocations } from './builder.js';
+import { allocateWeights, coreDollarAllocations, readPortfolioDraft } from './builder.js';
 
 const app = document.querySelector('.light-dashboard');
 if (app) {
@@ -57,7 +57,7 @@ if (core) {
   const showEstimates = core.hasAttribute('data-core-estimates');
   const centerName = core.querySelector('[data-core-name]');
   const locked = inputs.map(() => false);
-  let weights = inputs.map(input => Number(input.value));
+  let weights = readPortfolioDraft() || inputs.map(input => Number(input.value));
   let active = -1;
   const point = (angle, radius = 127) => {
     const radians = angle * Math.PI / 180;
@@ -101,7 +101,7 @@ if (core) {
     centerName.textContent = names[active] ?? (showEstimates ? 'Gridacre Core' : 'Allocated');
   }
   for (const [index, input] of inputs.entries()) {
-    input.addEventListener('input', () => { weights = allocateWeights(weights, locked, index, Number(input.value)); active = index; render(); });
+    input.addEventListener('input', () => { weights = allocateWeights(weights, locked, index, Number(input.value), 10); active = index; render(); });
     input.addEventListener('blur', () => { active = -1; render(); });
     locks[index].addEventListener('click', () => {
       locked[index] = !locked[index];
@@ -514,4 +514,10 @@ if (calendar) {
   form.querySelector('[data-native-date]').hidden = true;
   trigger.hidden = false;
   updateLabel();
+}
+
+const requestedOffering = document.querySelector('[data-open-offering]')?.dataset.openOffering;
+if (requestedOffering) {
+  const trigger = document.querySelector(`[data-light-dialog="${CSS.escape(requestedOffering)}"]`);
+  trigger?.click();
 }

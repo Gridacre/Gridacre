@@ -3,7 +3,8 @@ const adminNavigation = [
   ['deposits', '/admin/investors', 'Deposits', '<path d="m12 3 9 5-9 5-9-5 9-5Zm9 9-9 5-9-5m18 5-9 5-9-5"/>'],
   ['earnings', '/admin/earnings', 'Earnings', '<path d="M3 19h18M5 15l5-5 4 3 5-7m-5 0h5v5"/>'],
   ['offerings', '/admin/offerings', 'Offerings', '<path d="M4 8h16v12H4zM8 8V5h8v3M4 12h16m-10 0v3h4v-3"/>'],
-  ['editor', '/admin', 'Site editor', '<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 9h18m-12 0v11"/>']
+  ['visual', '/admin/visual', 'Visual website editor', '<rect x="3" y="5" width="18" height="14" rx="2"/><path d="m8 14 2.5-2.5 2 2L16 10"/>'],
+  ['editor', '/admin', 'Advanced site editor', '<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 9h18m-12 0v11"/>']
 ];
 
 export function renderAdminNavigation(active) {

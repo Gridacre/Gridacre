@@ -17,7 +17,7 @@
 .detail-card dl{margin:0;display:grid;gap:5px}
 .detail-card dl>div{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 13px;min-height:57px;border-radius:14px;background:white;font-size:.9rem}
 .detail-card dd{margin:0;text-align:right;flex:none}
-.detail-card dt::after{content:"ⓘ";font-size:.78em;margin-left:6px;color:var(--deep);vertical-align:super}
+
 .detail-card.overview{grid-column:span 2;padding:15px}
 .details-grid-summary .detail-card.overview{grid-column:1 / -1}
 .overview p{font-size:.92rem;line-height:1.65;padding:7px 0}
@@ -68,7 +68,7 @@
 .risk-grid,.docs-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px;align-items:start}
 .risk-grid details,.docs-grid a{background:var(--paper);border-radius:18px;overflow:hidden}
 .risk-grid summary{display:flex;align-items:center;justify-content:space-between;min-height:59px;gap:15px;padding:15px 20px;cursor:pointer;list-style:none}
-.risk-grid summary::after{content:"⌄";font-size:1.1rem;color:#525a52;transition:transform .25s}
+.risk-grid summary::after{content:"";width:8px;height:8px;border:solid currentColor;border-width:0 1.5px 1.5px 0;rotate:45deg;transition:transform .2s var(--motion)}
 .risk-grid details[open] summary::after{transform:rotate(180deg)}
 .risk-grid summary::-webkit-details-marker{display:none}
 .risk-copy{padding:0 9px 9px;animation:intro .38s var(--motion)}
@@ -104,4 +104,9 @@
   .timeline li{gap:16px;padding-left:24px;grid-template-columns:1fr}.timeline::before,.timeline li::before{left:5px}
   .timeline li:nth-child(even)>time,.timeline time{justify-self:start;order:0}.timeline li:nth-child(even)>article{text-align:left}
   .history-card{padding:16px}.history-head{gap:12px}.portfolio-section h2{margin-bottom:27px}
+}
+
+@media(max-width:760px){
+  .portfolio-page .gallery-rail{grid-auto-columns:85%;padding-inline:14px}
+  .portfolio-page .gallery-card{min-height:clamp(365px,104vw,505px);padding:15px}
 }

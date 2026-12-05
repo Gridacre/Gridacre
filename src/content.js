@@ -7,10 +7,14 @@ export const groups = {
   Hero: {
     heroLead: 'Invest in', heroAccent: 'Energy', heroLine: 'Infrastructure',
     heroSubtitle: 'Diversify with direct access to private markets',
-    metric1: 'Total Invested', value1: '$510M',
-    metric2: 'Realized Return (IRR)', value2: '12.16%',
-    metric3: 'Total MW', value3: '654 MW',
     howButton: 'How It Works', startButton: 'Get Started'
+  },
+  'Public website figures': {
+    value1: '$510M', value2: '12.16%', value3: '654 MW',
+    targetIrrLow: '7', targetIrrHigh: '14'
+  },
+  'Legacy homepage metric labels': {
+    metric1: 'Total Invested', metric2: 'Realized Return (IRR)', metric3: 'Total MW'
   },
   Performance: {
     whyTitle: 'Why Choose Gridacre',
@@ -73,6 +77,7 @@ export const groups = {
     iraTitle: 'Retirement Investing Now Available',
     iraText: 'Diversify your IRA by owning premium, dividend-producing clean energy projects backed by long-term contracts.',
     iraButton: 'Learn About IRA Investing',
+    contactEmail: 'support@gridacre.xyz',
     contactEyebrow: 'Get in Touch', contactTitle: 'Questions about Gridacre?',
     contactText: 'We would love to hear from you', contactButton: 'Contact Us',
     footerNote: 'Renewable energy investing'

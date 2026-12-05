@@ -3,7 +3,7 @@ import { groups, defaults } from './content.js';
 import { home, portfolio, editor, referenceTemplate, referenceStylesheet, referenceScript, globeScript, builderScript, publicChartsScript, externalReferenceAssets, transitionScript, stylesheet, portfolioStylesheet, homepageScript, portfolioScript, editorScript, themeStylesheet, themeEditorScript, assets } from './compiled.js';
 
 const secured = {
-  'content-security-policy': "default-src 'self'; img-src 'self' data: https://res.cloudinary.com https://www.energea.com; style-src 'self'; script-src 'self'; font-src 'self' https://www.energea.com; frame-src 'self'; media-src 'self' https://res.cloudinary.com; base-uri 'none'; form-action 'self'; frame-ancestors 'self'",
+  'content-security-policy': "default-src 'self'; img-src 'self' data: https://res.cloudinary.com https://www.energea.com; style-src 'self'; script-src 'self'; font-src 'self' https://www.energea.com; frame-src 'self' https://tawk.to; media-src 'self' https://res.cloudinary.com; base-uri 'none'; form-action 'self'; frame-ancestors 'self'",
   'x-content-type-options': 'nosniff',
   'referrer-policy': 'same-origin'
 };
@@ -19,19 +19,19 @@ function json(value, status = 200) {
 async function getContent(db) {
   const row = await db.read();
   const stored = row ? JSON.parse(row.payload) : {};
-  const { theme, ...content } = stored;
+  const { theme, portfolioDetails, presentation, ...content } = stored;
   if (content.footerNote === 'Gridacre is a portfolio demonstration. The projects and figures illustrate the design. The site does not accept investments or create accounts.') {
     content.footerNote = defaults.footerNote;
   }
   if (content.navAccount === 'Create Account') content.navAccount = defaults.navAccount;
-  return { content: { ...defaults, ...content }, theme: validateTheme(theme) || themeDefaults(), revision: row?.revision ?? 0 };
+  return { content: { ...defaults, ...content }, theme: validateTheme(theme) || themeDefaults(), portfolioDetails: validatePortfolioDetails(portfolioDetails) || {}, presentation: validatePresentation(presentation) || emptyPresentation, revision: row?.revision ?? 0 };
 }
 
 function validate(content) {
   if (!content || typeof content !== 'object') return null;
   const result = {};
   for (const key of Object.keys(defaults)) {
-    const value = content[key];
+    const value = content[key] ?? (key === 'targetIrrLow' || key === 'targetIrrHigh' ? defaults[key] : undefined);
     if (typeof value !== 'string') return null;
     if (key === 'logo') {
       if (value && (value.length > 550000 || !/^data:image\/(?:png|jpeg|webp);base64,[A-Za-z0-9+/]+={0,2}$/.test(value))) return null;
@@ -39,6 +39,26 @@ function validate(content) {
     result[key] = value.trim();
   }
   return result;
+}
+
+function parsePublicFigures(content) {
+  const currency = /^\$?\s*([\d,.]+)\s*([kmbt])?$/i.exec(content.value1.trim());
+  const rate = /^([+-]?\d+(?:\.\d+)?)\s*%?$/.exec(content.value2.trim());
+  const capacity = /^([\d,.]+)\s*(?:mw)?$/i.exec(content.value3.trim());
+  const readTarget = input => /^([+-]?\d+(?:\.\d+)?)\s*%?$/.exec(input.trim())?.[1];
+  const low = readTarget(content.targetIrrLow);
+  const high = readTarget(content.targetIrrHigh);
+  const dollars = currency ? Number(currency[1].replaceAll(',', '')) *
+    ({ k: 1e3, m: 1e6, b: 1e9, t: 1e12 }[currency[2]?.toLowerCase()] ?? 1) : NaN;
+  const values = {
+    totalInvested: dollars,
+    realizedIrr: rate ? Number(rate[1]) : NaN,
+    megawatts: capacity ? Number(capacity[1].replaceAll(',', '')) : NaN,
+    targetIrrLow: low === undefined ? NaN : Number(low),
+    targetIrrHigh: high === undefined ? NaN : Number(high)
+  };
+  if (!Object.values(values).every(Number.isFinite) || values.targetIrrLow > values.targetIrrHigh) return null;
+  return values;
 }
 
 const pages = { '/': home, '/investment/9': portfolio };
@@ -71,7 +91,7 @@ async function buildPage(path, content, theme, { signedIn, preview } = {}) {
     if (reference) {
       const html = renderPage(referenceTemplate, { ...content, referenceTitle: reference.title, referencePath: path })
         .replace('/* REFERENCE STYLES */', () => reference.css)
-        .replace('<!-- REFERENCE BODY -->', () => reference.html);
+        .replace('<!-- REFERENCE BODY -->', () => renderSiteIcons(reference.html));
       return { html: applyTheme(html, theme.pages[path]), usesInlineStyles: true };
     }
   }
@@ -81,8 +101,9 @@ async function buildPage(path, content, theme, { signedIn, preview } = {}) {
 function addInvestorLinks(html, signedIn, navigation, signup) {
   const linked = html.replace(investorLoginMarkup,
     (_, classes, label) => '<a class="' + classes + '" href="/dashboard">' + (signedIn ? 'My Dashboard' : label) + '</a>')
+    .replace('href="/get-started" data-builder-continue', signedIn ? 'href="/dashboard/build" data-builder-continue' : 'href="/get-started" data-builder-continue')
     .replace(/<!-- INVESTOR CTA -->(.*?)<!-- \/INVESTOR CTA -->/g,
-      (_, original) => signedIn ? '<a class="cta green" href="/dashboard">My Dashboard <i>→</i></a>' : original);
+      (_, original) => signedIn ? '<a class="cta green" href="/dashboard">My Dashboard <i>' + siteIcon('arrow-right') + '</i></a>' : original);
   const accountLinks = signedIn || signup ? linked.replace(
     /href="\/get-started" data-investor-account>[^<]*<\/a>/g,
     signedIn ? 'href="/dashboard">My Dashboard</a>' : 'href="/investor/signup">Create Account</a>'
@@ -99,6 +120,7 @@ const investorLoginMarkup = /<!-- INVESTOR LOGIN --><button class="([^"]+)" data
 const moneyDisplayAssets = '<link rel="stylesheet" href="/money-display.css"><script src="/money-display.js" defer></script>';
 
 const sources = {
+  '/site-icons.js': [siteIconScript, 'text/javascript; charset=utf-8'],
   '/money-display.css': [moneyDisplayStyles, 'text/css; charset=utf-8'],
   '/money-display.js': [moneyDisplayScript, 'text/javascript; charset=utf-8'],
   '/theme.css': [themeStylesheet, 'text/css; charset=utf-8'],
@@ -111,6 +133,7 @@ const sources = {
   '/page-loader.css': [pageLoaderStyles, 'text/css; charset=utf-8'],
   '/transitions.js': [transitionScript, 'text/javascript; charset=utf-8'],
   '/admin': [editor, 'text/html; charset=utf-8'],
+  '/admin/visual': [visualEditor.replace('<!-- VISUAL ADMIN NAVIGATION -->', renderAdminNavigation('visual')), 'text/html; charset=utf-8'],
   '/style.css': [stylesheet, 'text/css; charset=utf-8'],
   '/portfolio.css': [portfolioStylesheet, 'text/css; charset=utf-8'],
   '/portfolio.js': [portfolioScript, 'text/javascript; charset=utf-8'],
@@ -121,7 +144,7 @@ const sources = {
 export { fileSignature, filePattern, imageTypes, imageLimit, pdfLimit, publicFilename, mediaPrefix, isEditorPath };
 
 function isEditorPath(path) {
-  return path === '/admin' || path === '/api/editor' || path === '/api/preview' || path.startsWith('/api/theme/');
+  return path === '/admin' || path === '/admin/visual' || path === '/api/editor' || path === '/api/editor/portfolio-details' || path === '/api/editor/career-applications' || path === '/api/preview' || path.startsWith('/api/theme/');
 }
 
 export default {
@@ -130,6 +153,75 @@ export default {
     const path = url.pathname.replace(/\/$/, '') || '/';
     if (isEditorPath(path) && !env.editorAuthorized) return respond('Sign in to access the editor.', 'text/plain; charset=utf-8', 403);
     try {
+      if (path === '/api/public-settings' && request.method === 'GET') {
+        const { content, theme, portfolioDetails, presentation } = await getContent(env.contentStore);
+        return json({
+          portfolioDetails, presentation,
+          figures: parsePublicFigures(content),
+          reports: theme.pages['/annual-report']?.documents ?? []
+        });
+      }
+      if (path === '/api/editor/portfolio-details' && request.method === 'GET') {
+        const { content, theme, portfolioDetails, presentation, revision } = await getContent(env.contentStore);
+        const figures = Object.fromEntries(Object.keys(websiteFigureFields).map(key => [key, content[key]]));
+        return json({ portfolioDetails, revision, portfolios: editablePortfolios, fields: portfolioDetailLabels,
+          figures, figureFields: websiteFigureFields, presentation, reports: theme.pages['/annual-report']?.documents ?? [] });
+      }
+      if (path === '/api/editor/portfolio-details' && request.method === 'PUT') {
+        if (request.headers.get('origin') !== url.origin || !request.headers.get('content-type')?.startsWith('application/json')) {
+          return json({ error: 'Open the visual editor on this site to publish changes.' }, 403);
+        }
+        const body = await request.text();
+        if (body.length > 165000) return json({ error: 'The website content is too long.' }, 413);
+        let data;
+        try { data = JSON.parse(body); } catch { return json({ error: 'Invalid JSON.' }, 400); }
+        const portfolioDetails = validatePortfolioDetails(data?.portfolioDetails);
+        if (!portfolioDetails || !Number.isSafeInteger(data.revision) || data.revision < 0) {
+          return json({ error: 'Check the portfolio descriptions and try again.' }, 400);
+        }
+        const stored = await getContent(env.contentStore);
+        if (stored.revision !== data.revision) return json({ error: 'Someone has published changes. Reload the editor before trying again.' }, 409);
+        const figures = Object.fromEntries(Object.keys(websiteFigureFields)
+          .map(key => [key, data.figures?.[key] ?? stored.content[key]]));
+        const content = validate({ ...stored.content, ...figures });
+        const presentation = data.presentation === undefined ? stored.presentation : validatePresentation(data.presentation);
+        let theme = stored.theme;
+        if (data.reports !== undefined) {
+          theme = validateTheme({ ...theme, pages: { ...theme.pages,
+            '/annual-report': { ...theme.pages['/annual-report'], media: theme.pages['/annual-report']?.media ?? {}, documents: data.reports }
+          } });
+        }
+        if (!content || !parsePublicFigures(content) || !presentation || !theme) {
+          return json({ error: 'Check the figures, reports, job postings, and review fields.' }, 400);
+        }
+        if (!await validateMediaReferences(theme, stored.theme, env.BUCKET)) return json({ error: 'Upload a valid PDF before publishing the report.' }, 400);
+        if (!await env.contentStore.save(JSON.stringify({ ...content, theme, portfolioDetails, presentation }), data.revision)) {
+          return json({ error: 'Someone has published changes. Reload the editor before trying again.' }, 409);
+        }
+        return json({ portfolioDetails, figures, presentation, reports: theme.pages['/annual-report']?.documents ?? [], revision: data.revision + 1 });
+      }
+      if (path === '/api/editor/career-applications' && request.method === 'GET') {
+        return json(await env.careerApplications?.list() ?? []);
+      }
+      if (path === '/api/career-applications' && request.method === 'POST') {
+        if (request.headers.get('origin') !== url.origin || !request.headers.get('content-type')?.startsWith('application/json')) {
+          return json({ error: 'Open the Careers page to apply.' }, 403);
+        }
+        const raw = await request.text();
+        if (raw.length > 2000) return json({ error: 'The application is too long.' }, 413);
+        let input;
+        try { input = JSON.parse(raw); } catch { return json({ error: 'Invalid application.' }, 400); }
+        const name = typeof input?.name === 'string' ? input.name.trim() : '';
+        if (!name || name.length > 120 || /[\u0000-\u001f]/.test(name) || typeof input?.role !== 'string') {
+          return json({ error: 'Enter your name.' }, 400);
+        }
+        const { presentation } = await getContent(env.contentStore);
+        const job = presentation.jobs.find(job => job.id === input.role);
+        if (!job) return json({ error: 'This job is no longer available.' }, 404);
+        if (!env.careerApplications) return json({ error: 'Applications are currently unavailable.' }, 503);
+        await env.careerApplications.submit({ name, role: job.title, received: new Date().toISOString() });
+        return json({ received: true }, 201);
+      }
       if (path === '/api/content' && request.method === 'GET') {
         const { content } = await getContent(env.contentStore);
         return json(content);
@@ -168,6 +260,9 @@ export default {
         const stored = await getContent(env.contentStore);
         const theme = data?.theme === undefined ? stored.theme : validateTheme(data.theme);
         if (!content || !theme) return json({ error: 'Check the text, comparison table and media fields.' }, 400);
+        if (!parsePublicFigures(content)) return json({
+          error: 'Enter valid website figures. The lower estimated IRR must be less than or equal to the upper estimate.'
+        }, 400);
         if (!await validateMediaReferences(theme, stored.theme, env.BUCKET)) {
           return json({ error: 'One or more selected files are unavailable or have the wrong type.' }, 400);
         }
@@ -180,7 +275,7 @@ export default {
         if (!Number.isSafeInteger(revision) || revision < 0) {
           return json({ error: 'Check the copy fields and upload a PNG, JPEG, or WebP logo under 400 KB.' }, 400);
         }
-        const payload = JSON.stringify({ ...content, theme });
+        const payload = JSON.stringify({ ...content, theme, portfolioDetails: stored.portfolioDetails, presentation: stored.presentation });
         if (!await env.contentStore.save(payload, revision)) return json({ error: 'This page changed in another tab. Reload the editor before saving again.' }, 409);
         return json({ content, theme, revision: revision + 1 });
       }
@@ -201,7 +296,7 @@ export default {
         const extra = path === '/admin'
           ? { 'content-security-policy': secured['content-security-policy'].replace("style-src 'self'", "style-src 'self' 'unsafe-inline'") }
           : undefined;
-        return respond(request.method === 'HEAD' ? null : body, mime, 200, path === '/admin' ? { ...extra, 'cache-control': 'no-store' } : extra);
+        return respond(request.method === 'HEAD' ? null : body, mime, 200, isEditorPath(path) ? { ...extra, 'cache-control': 'no-store' } : extra);
       }
       if (Object.hasOwn(externalReferenceAssets, path)) {
         return new Response(null, { status: 302, headers: { location: externalReferenceAssets[path], 'cache-control': 'public, max-age=3600' } });
@@ -218,7 +313,7 @@ export default {
           const headers = { 'cache-control': 'no-store' };
           if (page.usesInlineStyles) headers['content-security-policy'] = secured['content-security-policy'].replace("style-src 'self'", "style-src 'self' 'unsafe-inline'");
           const html = env.investorPortal ? addInvestorLinks(page.html, env.investorSignedIn, env.investorNavigation, env.investorSignup) : page.html.replace(investorLoginMarkup, '');
-          return respond(request.method === 'HEAD' ? null : html.replace('</head>', moneyDisplayAssets + '</head>'), 'text/html; charset=utf-8', 200, headers);
+          return respond(request.method === 'HEAD' ? null : html.replace('</head>', moneyDisplayAssets + (env.investorPortal ? '<link rel="stylesheet" href="/support/chat.css"><script type="module" src="/support/chat.js"></script>' : '') + '</head>'), 'text/html; charset=utf-8', 200, headers);
         }
       }
       if (Object.hasOwn(assets, path)) {

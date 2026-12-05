@@ -5,7 +5,7 @@ import reference from '../netlify/lib/investor-catalog-data.mjs';
 import { assetIds } from '../netlify/lib/investor-catalog.mjs';
 import { walletOrderPreview } from '../netlify/lib/wallet-orders.mjs';
 import { cryptoDepositBody } from '../netlify/lib/investor-crypto-view.mjs';
-import { investorLightPage, dashboardPaths } from '../netlify/lib/investor-light-view.mjs';
+import { investorLightPage, dashboardPaths, desktopNavigation } from '../netlify/lib/investor-light-view.mjs';
 import { cp, mkdir, readFile, writeFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
 import { investorActivityCsv, investorDashboardPage } from '../netlify/lib/investor-dashboard-view.mjs';
@@ -20,44 +20,71 @@ const positions = [
 const shape = [.53, .54, .61, .60, .72, .76, .72, .87, .8, .71, .83, .9, .86, .96, 1];
 const end = Date.parse(date);
 const dayMs = 86400000;
-const sample = {
-  as_of: date,
-  share_prices: positions.flatMap(({ id }) => Array.from({length: 366}, (_, index) => {
-    const offset = (index - 335) * (shape.length - 1) / 30;
-    const low = Math.max(0, Math.floor(offset));
-    const mix = Math.max(0, offset - low);
-    const price = index < 335 ? .45 + index * .08 / 335
-      : shape[low] + ((shape[low + 1] ?? shape[low]) - shape[low]) * mix;
-    return { portfolio_id: id, priced_on: new Date(end - (365 - index) * dayMs).toISOString().slice(0, 10), usd_micros: Math.round(price * 1000000) };
-  })),
-  cash_balances: { cash: 16698188, ira_cash: 0 },
-  portfolios: positions.map(({ id, name, principal }) => ({
-    id, name, priced_on: date, usd_micros: 1000000, adjusted_principal_cents: principal
-  })),
-  activity: positions.flatMap(({ id, value, principal, dividend, irr }) => {
-    const payouts = [8, 12, 17, 9, 24, 13, 17].map((part, index, parts) => ({
-      executed_on: new Date(Date.UTC(2026, 4 + index, 25)).toISOString().slice(0, 10),
-      portfolio_id: id, kind: 'dividend',
-      usd_cents: index === parts.length - 1
-        ? dividend - parts.slice(0, -1).reduce((sum, percent) => sum + Math.floor(dividend * percent / 100), 0)
-        : Math.floor(dividend * part / 100),
-      shares_micros: 0
-    }));
-    const dayMs = 86400000;
-    const closingDate = Date.parse(date);
-    const cashAtClose = payouts.reduce((sum, payout) =>
-      sum + payout.usd_cents * (1 + irr) ** ((closingDate - Date.parse(payout.executed_on)) / dayMs / 365), value);
-    const days = Math.round(365 * Math.log(cashAtClose / principal) / Math.log1p(irr));
-    const purchasedOn = new Date(closingDate - days * dayMs).toISOString().slice(0, 10);
-    return [
-      { executed_on: purchasedOn, portfolio_id: id, kind: 'investment', usd_cents: principal, shares_micros: value * 10000 },
-      ...payouts
-    ];
-  }).sort((a, b) => a.executed_on.localeCompare(b.executed_on))
-};
+function sampleAccount(positions, cashBalances) {
+  return {
+    as_of: date,
+    share_prices: positions.flatMap(({ id }) => Array.from({length: 366}, (_, index) => {
+      const offset = (index - 335) * (shape.length - 1) / 30;
+      const low = Math.max(0, Math.floor(offset));
+      const mix = Math.max(0, offset - low);
+      const price = index < 335 ? .45 + index * .08 / 335
+        : shape[low] + ((shape[low + 1] ?? shape[low]) - shape[low]) * mix;
+      return { portfolio_id: id, priced_on: new Date(end - (365 - index) * dayMs).toISOString().slice(0, 10), usd_micros: Math.round(price * 1000000) };
+    })),
+    cash_balances: cashBalances,
+    upcoming_investments: positions.map(({ id, name }, index) => ({
+      portfolio:id, name, amount:10000, status:'active', next:'2026-12-' + (10 + index * 3)
+    })),
+    portfolios: positions.map(({ id, name, principal }) => ({
+      id, name, priced_on: date, usd_micros: 1000000, adjusted_principal_cents: principal
+    })),
+    activity: positions.flatMap(({ id, value, principal, dividend, irr }) => {
+      const payouts = [8, 12, 17, 9, 24, 13, 17].map((part, index, parts) => ({
+        executed_on: new Date(Date.UTC(2026, 4 + index, 25)).toISOString().slice(0, 10),
+        portfolio_id: id, kind: 'dividend',
+        usd_cents: index === parts.length - 1
+          ? dividend - parts.slice(0, -1).reduce((sum, percent) => sum + Math.floor(dividend * percent / 100), 0)
+          : Math.floor(dividend * part / 100),
+        shares_micros: 0
+      }));
+      const dayMs = 86400000;
+      const closingDate = Date.parse(date);
+      const cashAtClose = payouts.reduce((sum, payout) =>
+        sum + payout.usd_cents * (1 + irr) ** ((closingDate - Date.parse(payout.executed_on)) / dayMs / 365), value);
+      const days = Math.round(365 * Math.log(cashAtClose / principal) / Math.log1p(irr));
+      const purchasedOn = new Date(closingDate - days * dayMs).toISOString().slice(0, 10);
+      return [
+        { executed_on: purchasedOn, portfolio_id: id, kind: 'investment', usd_cents: principal, shares_micros: value * 10000 },
+        ...payouts
+      ];
+    }).sort((a, b) => a.executed_on.localeCompare(b.executed_on))
+  };
+}
+const sample = sampleAccount(positions, { cash:16698188, ira_cash:0 });
+const desktopSample = sampleAccount([
+  { id:'sao-fernando-hydro', name:'São Fernando Hydro', value:5228350, principal:5150000, dividend:1565483, irr:.127 },
+  { id:'community-solar-brazil', name:'Community Solar in Brazil', value:4917600, principal:4100000, dividend:1451050, irr:.142 },
+  { id:'solar-usa', name:'Solar in the USA', value:4102300, principal:3800000, dividend:1154140, irr:.071 },
+  { id:'solarize-africa', name:'Solarize Africa', value:2732590, principal:1834554, dividend:938103, irr:.099 }
+], { cash:2606634, ira_cash:2606634 });
+desktopSample.upcoming_investments = [
+  ['community-solar-brazil','Community Solar in Brazil',1700,'monthly'],
+  ['solarize-africa','Solarize Africa',null,'dividend'],
+  ['sao-fernando-hydro','São Fernando Hydro',null,'dividend'],
+  ['sao-fernando-hydro','São Fernando Hydro',2500,'monthly'],
+  ['community-solar-brazil','Community Solar in Brazil',null,'dividend'],
+  ['solar-usa','Solar in the USA',4200,'monthly'],
+  ['solar-usa','Solar in the USA',null,'dividend'],
+  ['solarize-africa','Solarize Africa',4100,'monthly']
+].map(([portfolio,name,amount,kind], index) => ({
+  portfolio, name, amount, kind, status:'active', next:'2026-12-' + (10 + index)
+}));
 
-const dashboard = investorDashboardPage(sample, { preview: true, lightLink: '/dashboard-phone.html' });
-const phone = dashboard
+
+const desktopPaths = dashboardPaths(true, false);
+const dashboard = investorDashboardPage(sample, { preview: true, lightLink: desktopPaths.home,
+  desktopNav: desktopNavigation(desktopPaths, true, 'dark') });
+const phone = investorDashboardPage(sample, { preview: true, lightLink: '/dashboard-phone.html' })
   .replace('<title>My Dashboard | Gridacre</title>', '<title>My Dashboard Phone Preview | Gridacre</title>')
   .replace('<body class="dashboard-page">', '<body class="dashboard-page phone-preview">')
   .replace('/dashboard-preview.css', '/dashboard-dark.css')
@@ -97,7 +124,7 @@ await Promise.all([
   writeFile(resolve(output,'dashboard-earnings.html'), investorLightPage(sample,{preview:true,screen:'earnings',earningsBody:earningsBody(exampleTransfer, undefined, false, { preview:true })})),
   writeFile(resolve(output,'dashboard-withdraw.html'), investorLightPage(sample,{preview:true,screen:'earnings',earningsBody:withdrawalBody(exampleTransfer,{preview:true})})),
   writeFile(resolve(output,'dashboard-transfer.html'), investorLightPage(sample,{preview:true,screen:'earnings',earningsBody:withdrawalBody(exampleFinished,{preview:true,requestId:'example-withdrawal'})})),
-  writeFile(resolve(output, 'dashboard-preview.html'), investorLightPage(sample, { preview: true, phone: false })),
+  writeFile(resolve(output, 'dashboard-preview.html'), investorLightPage(desktopSample, { preview: true, phone: false, assetPortfolio:'solar-usa' })),
   ...Object.entries(dashboardPaths(true)).filter(([screen]) => screen !== 'dark').map(([screen, filename]) =>
     writeFile(resolve(output, filename.slice(1)), investorLightPage(sample, { preview: true, screen, asset: 'nhimbe', depositBody, recurringBody:screen==='recurring'?recurringPreview():'' }))),
   writeFile(resolve(output,'dashboard-choose.html'),investorLightPage(sample,{preview:true,screen:'build',orderBody:walletOrderPreview()})),

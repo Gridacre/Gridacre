@@ -3,7 +3,8 @@ import { accountEmblem, wordmark } from './investor-brand.mjs';
 import { measuredProduction, renderAssets, renderProject } from './investor-catalog.mjs';
 import { measureAccount } from './investor-metrics.mjs';
 import { accountTimeline } from './investor-timeline.mjs';
-import { amountString, balanceMarkup, day, dividendHeadline, escape, investorPerformanceSections, money, moneyDisplayHead, pageLoader, pageLoaderHead, periods, rate, recentAccountActivity, renderAccountActivity, renderHoldingCards, sparkline, walletStep } from './investor-dashboard-view.mjs';
+import { amountString, balanceMarkup, day, dividendHeadline, escape, investorPerformanceSections, investorFooter, money, moneyDisplayHead, pageLoader, pageLoaderHead, periods, rate, recentAccountActivity, renderAccountActivity, renderHoldingCards, sparkline, walletStep } from './investor-dashboard-view.mjs';
+import referenceCatalog from './investor-catalog-data.mjs';
 import { icon, investorOverlays } from './investor-navigation.mjs';
 
 const routeSlugs = {
@@ -20,7 +21,7 @@ const previewPaths = {
 };
 
 export function dashboardPaths(preview = false, phone = true) {
-  return preview ? { ...previewPaths, home: phone ? previewPaths.home : '/dashboard-preview.html' } :
+  return preview ? { ...previewPaths, home: phone ? previewPaths.home : '/dashboard-preview.html', dark: phone ? previewPaths.dark : '/dashboard-dark-desktop.html' } :
     Object.fromEntries(Object.entries(routeSlugs).map(([name, slug]) => [name, '/dashboard' + slug]));
 }
 
@@ -47,7 +48,7 @@ function accountMark(ira = false) {
   return ira ? '<span class="light-account-mark ira" aria-hidden="true">IRA</span>' : accountEmblem();
 }
 function logoBar(paths, back = false) {
-  return `<header class="light-logo-bar">${back ? `<a class="light-back" href="${paths.home}" aria-label="Dashboard home">‹</a>` : ''}<a class="light-brand" href="${paths.home}">${wordmark()}</a><div class="light-logo-actions">${bellButton}${menuButton}</div></header>`;
+  return `<header class="light-logo-bar">${back ? `<a class="light-back" href="${paths.home}" aria-label="Dashboard home">‹</a>` : ''}<a class="light-brand" href="/" aria-label="Gridacre homepage">${wordmark()}</a><div class="light-logo-actions">${bellButton}${menuButton}</div></header>`;
 }
 function sheet(title, id, body) {
   return `<dialog id="${id}" class="light-sheet"${id === 'core-confirm' ? '' : ' data-account-sheet'} aria-labelledby="${id}-title"><div class="light-sheet-head"><h2 id="${id}-title">${title}</h2>${closeButton}</div>${body}</dialog>`;
@@ -65,23 +66,141 @@ const sampleImpact = {
   actual: { energy: '420', values: ['0.04','36k','0.30','5'] },
   lifetime: { energy: '3,092', values: ['0.28','267k','2.19','36'] }
 };
-function impactCard(preview) {
+const impactIllustrations = [
+  '<path d="M30 5h81l17 92H11zM25 26h90M21 48h98M17 71h106M49 5l-8 92M69 5v92M90 5l8 92"/>',
+  Array.from({length:36},(_,index) => `<path transform="rotate(${index*10} 77 34)" d="M77 13V-17 M77 56v41"/>`).join(''),
+  '<path d="M8 94c9-33 25-27 36-49 8-15 12-29 32-34s39 13 47 35m-100 50c9-22 28-24 36-44s20-27 34-24 25 13 31 28M36 98c4-13 22-19 33-42s21-22 32-13 15 21 19 34m-71 20c2-10 18-18 25-35s13-16 21-10 15 23 16 45M65 98c0-9 12-15 18-30s16 6 17 30"/>',
+  '<path d="M80 98c-2-25-5-43-10-66m7 40 26-24M73 55 50 39m25 42L49 64m33 13 24-13M60 27c-25-1-22 18-9 20-24-4-30 14-12 20-18 0-15 16 8 16h70c17 0 16-13 5-17 16-8 9-20-10-22 14-13 0-22-15-17-7-17-30-16-37 0Z"/>'
+];
+
+function impactCard(preview, desktop = false) {
   const symbols = ['home','phone','leaf','globe'];
-  return `<section class="impact-card" id="my-impact" aria-labelledby="impact-title">
-    <header class="impact-heading"><span class="dashboard-panel-icon">${icon('leaf')}</span><h2 id="impact-title">My Impact</h2></header>
+  const desktopSymbols = ['home','bolt','leaf','globe'];
+  const prefix = desktop ? 'desktop-' : '';
+  return `<section class="impact-card" id="${prefix}my-impact" aria-labelledby="${prefix}impact-title">
+    <header class="impact-heading"><span class="dashboard-panel-icon">${icon(desktop ? 'pie' : 'leaf')}</span><div>${desktop ? '<small>Account setup</small>' : ''}<h2 id="${prefix}impact-title">My Impact</h2></div></header>
     <div class="light-segmented" role="group" aria-label="Impact period"><button type="button" data-impact-tab="actual" aria-pressed="false">Actual</button><button type="button" data-impact-tab="lifetime" aria-pressed="true">Lifetime</button></div>
     ${Object.entries(sampleImpact).map(([period, { energy, values }]) => `<div data-impact-panel="${period}"${period === 'actual' ? ' hidden' : ''}>
-      ${preview ? `<div class="impact-intro"><strong>${energy}<small> MWh</small></strong><span>${period==='actual' ? 'Clean energy generated' : 'Projected lifetime generation'}</span></div>
-      <div class="impact-metrics">${impactLabels.map((label,index) => `<article class="impact-tile"><div class="impact-glyph">${icon(symbols[index])}</div><strong>${values[index]}</strong><p>${label}</p></article>`).join('')}</div>` :
+      ${preview ? (desktop ? `<p class="desktop-impact-description">${period==='actual' ? 'Your investments have generated' : 'Over their lifetime, your projects are projected to generate'} <strong>${energy} MWh</strong> of clean energy. For perspective, that’s equal to:</p>` :
+        `<div class="impact-intro"><strong>${energy}<small> MWh</small></strong><span>${period==='actual' ? 'Clean energy generated' : 'Projected lifetime generation'}</span></div>`) + `
+      <div class="impact-metrics">${impactLabels.map((label,index) => `<article class="impact-tile">
+        ${desktop ? `<svg class="desktop-impact-art" aria-hidden="true" viewBox="0 0 130 100" fill="none" stroke="currentColor" stroke-width=".75">${impactIllustrations[index]}</svg>` : ''}
+        <div class="impact-glyph">${icon((desktop ? desktopSymbols : symbols)[index])}</div><strong>${values[index]}</strong><p>${label}</p></article>`).join('')}</div>` :
         '<p class="impact-intro">Your account’s impact data is currently unavailable.</p>'}
     </div>`).join('')}
+    ${desktop && preview ? '<div class="desktop-impact-source"><small>Equivalencies source</small><a href="https://www.epa.gov/energy/greenhouse-gas-equivalencies-calculator">United States Environmental Protection Agency</a></div>' : ''}
   </section>`;
 }
 
-function home(paths, snapshot, preview) {
-  const { overview, dialogs } = investorPerformanceSections(snapshot, { preview, includeHoldings:false });
+function portfolioGauge(holdings) {
+  const values = holdings.map(holding => Math.max(0, Number(holding.value ?? 0n)));
+  const total = values.reduce((sum, value) => sum + value, 0);
+  const colors = ['#d3efbd','#c0dfc5','#a9bfb0','#084638'];
+  let offset = 0;
+  const arcs = values.map((value, index) => {
+    const length = total ? value / total * 100 : 0;
+    const start = offset;
+    offset += length;
+    return length > 5 ? `<path d="M20 98a80 80 0 0 1 160 0" pathLength="100" stroke="${colors[index % colors.length]}" stroke-dasharray="${length-5} 100" stroke-dashoffset="${-start-2.5}"/>` : '';
+  }).join('');
+  const track = '<path d="M20 98a80 80 0 0 1 160 0" class="desktop-gauge-track"/>';
+  return `<svg viewBox="0 0 200 116" aria-hidden="true" fill="none" stroke-width="27" stroke-linecap="round">${track}${arcs}</svg>`;
+}
+
+function desktopWorkspace(paths, snapshot, preview, assetPortfolio, model, change) {
+  const download = preview ? '/sample-account-activity.csv' : '/dashboard/activity.csv';
+  const holdingRows = model.holdings.map((holding, index) => {
+    const name = escape(holding.name);
+    const group = referenceCatalog.portfolios.find(portfolio => portfolio.id === holding.id)?.group;
+    const purchaseView = group === 'private' ? 'private' : 'renewable';
+    const purchasePage = preview ? (purchaseView === 'private' ? '/dashboard-build-private.html' : '/dashboard-choose.html') : paths.build+'?view='+purchaseView;
+    return `<article class="desktop-holding">
+      <h3>${name}<button type="button" class="desktop-holding-details" data-dashboard-dialog="holding-${index}" aria-label="Details for ${name}">${icon('info')}</button></h3>
+      <dl>${details('IRR', holding.irr == null ? '—' : rate.format(holding.irr))}
+        ${details('Dividends', balanceMarkup(holding.dividends))}
+        ${details('Market value', balanceMarkup(holding.value))}
+        ${details('Adjusted principal', balanceMarkup(holding.adjusted_principal_cents == null ? null : BigInt(holding.adjusted_principal_cents)))}</dl>
+      <button type="button" data-investor-panel="sell" data-portfolio="${name}">Sell</button>
+      <a class="desktop-invest" href="${purchasePage}${group === 'archive' ? '' : '#offer-'+escape(holding.id)}">Add funds</a>
+    </article>`;
+  }).join('');
+  const balances = snapshot.cash_balances || {};
+  const scheduleRows = (snapshot.upcoming_investments || [])
+    .filter(row => row.status === 'active' || preview && row.kind === 'dividend').slice(0,8);
+  const upcoming = scheduleRows.map(row => {
+    const title = escape(row.name || row.portfolio);
+    const portfolio = referenceCatalog.portfolios.find(item => item.id === row.portfolio);
+    const asset = portfolio?.image || 'brazil';
+    const dividend = row.kind === 'dividend';
+    const amount = balanceMarkup(row.amount == null ? null : BigInt(row.amount));
+    const description = dividend ? `${title} is expected to pay out dividends.` :
+      `Your monthly investment of ${amount} in ${title} will be placed.`;
+    return `<li><div><time datetime="${escape(row.next)}">${day(row.next)}</time>
+      <p>${description}</p></div>
+      <div class="upcoming-emblems${dividend ? ' upcoming-dividend' : ''}" aria-hidden="true"><img src="/assets/index-${asset}.webp" alt=""><span>${icon(dividend ? 'cash' : 'bolt')}</span></div></li>`;
+  }).join('');
+  return `<div class="desktop-workspace">
+    <section class="desktop-holdings" aria-labelledby="desktop-breakdown-title">
+      <div class="desktop-breakdown">
+        <h2 id="desktop-breakdown-title"><span>${icon('pie')}</span><div><small>Account setup</small>Portfolio Breakdown</div></h2>
+        <div class="desktop-gauge">${portfolioGauge(model.holdings)}<div><small>Market value</small><strong>${balanceMarkup(model.value)}</strong>${change === null ? '' : `<span class="desktop-change${change < 0n ? ' negative' : ''}" aria-label="Market value change over 30 days">${change >= 0n ? '+' : ''}${balanceMarkup(change)}</span>`}</div></div>
+        <div class="desktop-breakdown-actions"><a href="${download}" download>${icon('download')} Download account activity</a>${control('Portfolio settings','settings','data-investor-panel="settings"')}</div>
+      </div>
+      <div class="desktop-positions">
+        ${holdingRows || '<p class="desktop-no-holdings">Your holdings will appear here after your first investment.</p>'}
+        <div class="desktop-cash-balances">${[['Cash Balance','cash'],['Traditional IRA Cash Balance','ira_cash']].map(([name,key]) =>
+          `<a href="${paths.wallet}${key==='ira_cash' ? '?account=ira' : ''}"><span>${name}</span><strong>${balanceMarkup(balances[key] == null ? null : BigInt(balances[key]))}</strong><i>${icon('cash')}</i></a>`).join('')}</div>
+      </div>
+    </section>
+    <div class="desktop-impact-row">${impactCard(preview,true)}${renderAssets(paths,assetPortfolio,preview,true)}</div>
+    <section class="desktop-upcoming"><h2><span>${icon('clock')}</span><div><small>Account setup</small>What’s next</div></h2>
+      ${upcoming ? `<p class="desktop-upcoming-note">Dates are estimates and are subject to change.</p><ul>${upcoming}</ul>` :
+        `<p>${snapshot.upcoming_investments == null ? 'Upcoming investments are unavailable.' : 'No monthly investments scheduled.'}</p>`}
+      ${preview ? '' : `<a class="desktop-schedule-manage" href="${paths.recurring}">Manage monthly investments</a>`}
+    </section>
+  </div>`;
+}
+
+function desktopDashboardContact(preview) {
+  const contact = preview ? 'https://gridacre.xyz/#contact' : '/#contact';
+  return `<section class="desktop-dashboard-contact">
+    <h2>Questions about Gridacre?<br>We would love to hear from you</h2>
+    <a class="desktop-invest" href="${contact}">Contact us</a>
+    <img src="/assets/gridacre-app-preview.webp" width="940" height="865" alt="" loading="lazy">
+  </section>`;
+}
+
+export function desktopNavigation(paths, preview, screen) {
+  const currentPage = name => screen === name ? ' aria-current="page"' : '';
+  return `<nav class="desktop-dashboard-nav" aria-label="Investor navigation">
+        <a class="desktop-nav-brand" aria-label="Gridacre home" href="/">${wordmark(true)}</a>
+        <div class="desktop-nav-links">
+          ${screen === 'home' ? '' : `<a href="${paths.home}">Dashboard home</a>`}
+          <a href="${preview ? 'https://gridacre.xyz' : ''}/investments">Investments</a>
+          <details><summary>Resources ${icon('chevron')}</summary><div>
+            <a href="${paths.assets}"${currentPage('assets')}>Portfolio assets</a><a href="${paths.historical}"${currentPage('historical')}>Historical performance</a>
+            <a href="${paths.calculator}"${currentPage('calculator')}>Returns calculator</a><a href="${preview ? 'https://gridacre.xyz' : ''}/faq">FAQ</a>
+          </div></details>
+          <a href="${preview ? 'https://gridacre.xyz' : ''}/ira">IRA</a>
+          <a href="${preview ? 'https://gridacre.xyz' : ''}/about-us">About us</a>
+        </div>
+        <div class="desktop-dashboard-actions">
+          <button type="button" class="desktop-feedback" data-investor-panel="feedback">Feedback</button>
+          <button type="button" class="desktop-invest" data-investor-menu aria-haspopup="dialog" aria-controls="investor-menu">Dashboard ${icon('chevron')}</button>
+          ${bellButton}${control('Settings','settings','data-investor-panel="settings"')}
+        </div>
+      </nav>`;
+}
+
+function home(paths, snapshot, preview, assetPortfolio, desktopAllowed, cryptoEnabled) {
+  const { overview, dialogs, model, change } = investorPerformanceSections(snapshot, { preview, includeHoldings:false, desktopHome:desktopAllowed, cryptoEnabled });
+  const desktopDialogs = desktopAllowed ? renderHoldingCards(model.holdings).dialogs : '';
   return `<main id="main" class="impact-main">
-    <div class="performance-intro">${overview}</div>
+    <div class="performance-intro">
+      ${desktopAllowed ? desktopNavigation(paths, preview, 'home') : ''}
+      ${overview}
+    </div>
+    ${desktopAllowed ? desktopWorkspace(paths,snapshot,preview,assetPortfolio,model,change) : ''}
     <nav class="dashboard-quick-links" aria-label="Account shortcuts">
       <a href="${paths.wallet}">${icon('cash')} Wallet</a>
       <a href="${paths.portfolio}">${icon('chart')} Portfolio</a>
@@ -91,7 +210,7 @@ function home(paths, snapshot, preview) {
     <div class="dashboard-impact-link" id="my-impact">
       <a id="measured-production" href="${paths.impact}">${icon('leaf')} <span>My Impact and production</span> ${icon('chevron')}</a>
     </div>
-  </main><div class="performance-sheets">${dialogs}</div>`;
+  ${desktopAllowed ? desktopDashboardContact(preview) : ''}</main><div class="performance-sheets">${dialogs}${desktopDialogs}</div>`;
 }
 
 function impact(paths, preview) {
@@ -158,7 +277,7 @@ function build(paths, preview, cash) {
       <img src="/assets/index-${color}.webp" alt="">
       <label for="core-weight-${index}"><output data-core-percent>${percent}%</output><span>${label}</span></label>
       <button type="button" class="core-lock" aria-label="Lock ${label} allocation" aria-pressed="false" data-core-lock>${glyph('lock')}</button>
-      <input id="core-weight-${index}" type="range" min="0" max="100" value="${percent}" data-core-slider>
+      <input id="core-weight-${index}" type="range" min="0" max="100" step="0.1" value="${percent}" data-core-slider>
     </article>`).join('')}</section>
     <button class="light-cta" type="button" data-light-dialog="core-confirm">Build portfolio</button>
     ${preview ? '<p class="light-footnote">Sample allocation and estimated returns</p>' : ''}
@@ -227,10 +346,10 @@ function historical(paths, snapshot, preview) {
         <div class="return-legend"><span>Dividend Yield</span><span>Appreciation</span></div></div>
       ${preview ? `<div class="return-averages"><span><b>3.2%</b> Avg. dividend yield</span><span><b>6.3%</b> Avg. appreciation</span></div>
       <div class="return-bars" aria-label="Sample historical returns">
-        <svg viewBox="0 0 356 270" aria-hidden="true"><path d="M14 20H352M14 64H352M14 108H352M14 152H352M14 196H352M14 240H352"/></svg>
+        <svg viewBox="0 0 356 270" preserveAspectRatio="none" aria-hidden="true"><path d="M14 20H352M14 64H352M14 108H352M14 152H352M14 196H352M14 240H352"/></svg>
         ${returnSample.map(([month,yieldRate,appreciation]) => `<button type="button" data-return-bar data-month="${month}" data-yield="${yieldRate}%" data-appreciation="${appreciation}%" aria-label="${month}, dividend yield ${yieldRate} percent, appreciation ${appreciation} percent">
         <span class="return-bar-shape"><svg viewBox="0 0 42 230" role="presentation"><rect x="1" y="${230-(yieldRate+appreciation)*15}" width="40" height="${(yieldRate+appreciation)*15}" rx="9" fill="#9af35a"/><rect x="1" y="${230-yieldRate*15}" width="40" height="${yieldRate*15}" rx="9" fill="#07513d"/><text x="21" y="${223-yieldRate*15}" fill="#18301b">${appreciation}%</text><text x="21" y="219" fill="white">${yieldRate}%</text></svg></span><span>${month}</span></button>`).join('')}
-        <output class="return-tooltip" data-return-tooltip hidden></output>
+        <output class="return-tooltip" data-return-tooltip aria-live="polite" hidden></output>
       </div><p class="light-footnote">Sample historical returns</p>` : '<p class="light-empty">Historical dividend yield and appreciation are unavailable for this account.</p>'}
     </section>
   </main>`;
@@ -262,10 +381,10 @@ function calculator(paths) {
   </main>`;
 }
 
-export function investorLightPage(snapshot, { screen = 'home', page = 1, preview = false, phone = true, selected, asset, depositBody = '', earningsBody = '', orderBody = '', recurringBody = '', assetPortfolio } = {}) {
+export function investorLightPage(snapshot, { screen = 'home', page = 1, preview = false, phone = screen === 'home', selected, asset, depositBody = '', earningsBody = '', orderBody = '', recurringBody = '', assetPortfolio, cryptoEnabled = preview } = {}) {
   const paths = dashboardPaths(preview, phone);
   const pages = {
-    home: ['My Dashboard', () => home(paths,snapshot,preview)],
+    home: ['My Dashboard', () => home(paths,snapshot,preview,assetPortfolio,!preview || !phone,cryptoEnabled)],
     portfolio: ['Portfolio Performance', () => portfolio(paths,snapshot,preview,page)],
     recurring: ['Recurring investments', () => logoBar(paths,true) + recurringBody],
     build: ['Build Portfolio', () => orderBody ? logoBar(paths,true) + orderBody : build(paths,preview,snapshot.cash_balances?.cash)],
@@ -273,7 +392,7 @@ export function investorLightPage(snapshot, { screen = 'home', page = 1, preview
     project: ['Project Overview', () => renderProject(paths,asset,preview,bellButton + menuButton)],
     wallet: ['Gridacre Wallet', () => wallet(paths,snapshot.cash_balances ?? {},selected,preview,snapshot.cash_reconciliation_needed,snapshot.manual_earnings)],
     earnings: ['Earnings and withdrawals', () => logoBar(paths,true) + earningsBody],
-    deposits: ['Deposit crypto', () => logoBar(paths,true) + depositBody],
+    deposits: ['Crypto Deposit', () => logoBar(paths,true) + depositBody],
     dividends: ['Dividends', () => dividends(paths,snapshot)],
     impact: ['Impact and production', () => impact(paths,preview)],
     historical: ['Historical Performance', () => historical(paths,snapshot,preview)],
@@ -285,12 +404,12 @@ export function investorLightPage(snapshot, { screen = 'home', page = 1, preview
   if (preview || snapshot.manual_earnings) menuLinks.push(['Earnings and withdrawals', preview ? '/dashboard-earnings.html' : '/dashboard/earnings']);
   return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="robots" content="noindex,nofollow"><title>${title} | Gridacre</title>
-  <link rel="stylesheet" href="/investor-dashboard.css"><link rel="stylesheet" href="/investor-navigation.css"><link rel="stylesheet" href="/investor-light-dashboard.css">
+  <link rel="stylesheet" href="/support/chat.css"><script type="module" src="/support/chat.js"></script><link rel="stylesheet" href="/investor-dashboard.css"><link rel="stylesheet" href="/investor-navigation.css"><link rel="stylesheet" href="/investor-light-dashboard.css">
   <script src="/investor-navigation.js" defer></script><script src="/investor-dashboard.js" defer></script><script type="module" src="/investor-light-dashboard.js"></script>
-  ${screen === 'assets' ? '<script type="module" src="/globe.js"></script>' : ''}
+  ${screen === 'assets' || screen === 'home' && (!preview || !phone) ? '<script type="module" src="/globe.js"></script>' : ''}
   ${screen === 'deposits' ? '<script src="/investor-crypto.js" defer></script>' : ''}${moneyDisplayHead}${pageLoaderHead}</head>
-  <body class="light-dashboard${preview && phone ? ' phone-light-preview' : ''}${screen === 'home' ? ' investor-home' : ''}">${pageLoader}<a class="skip" href="#main">Skip to content</a>
-    <div class="light-page light-page-${screen}">${markup()}</div>
+  <body class="light-dashboard${preview && phone ? ' phone-light-preview' : ''}${screen === 'home' ? ' investor-home' : ' investor-subpage'}">${pageLoader}<a class="skip" href="#main">Skip to content</a>
+    <div class="light-page light-page-${screen}">${screen !== 'home' && (!preview || !phone) ? `<div class="desktop-subpage-header">${desktopNavigation(paths, preview, screen)}</div>` : ''}${markup()}${investorFooter({ preview, home: paths.home })}</div>
     ${investorOverlays({ preview, dashboard:paths.home, walletPage:paths.wallet, dashboardLinks:menuLinks, current:paths[screen], activityRows })}
   </body></html>`;
 }

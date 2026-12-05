@@ -1,3 +1,4 @@
+import { renderHandoffDashboard } from './handoff-view.mjs';
 import { recurringPath, recurringRequest } from './recurring-investments.mjs';
 import { handleOrders, ordersPath } from './wallet-orders.mjs';
 import { earningsBody, earningsPath, submitCashRequest, withdrawalBody } from './manual-earnings.mjs';
@@ -5,7 +6,7 @@ import { createInvestorMagic, magicConfirmPath, manageSessionsPath, sessionsPage
 import { createSessionClient, readCookie, cookieSecurity } from './session.mjs';
 import { cryptoDepositBody } from './investor-crypto-view.mjs';
 import { cryptoDestinations, depositAmountPattern } from './crypto-destinations.mjs';
-import { investorLightPage, lightInvestorRoutes } from './investor-light-view.mjs';
+import { dashboardPaths, desktopNavigation, investorLightPage, lightInvestorRoutes } from './investor-light-view.mjs';
 import { investorActivityCsv, investorDashboardPage, investorLoginPage, investorSignupPage, investorVerifyPage } from './investor-dashboard-view.mjs';
 
 const accessName = '__Host-gridacre-investor-access';
@@ -16,7 +17,7 @@ const privateHeaders = {
   'x-content-type-options': 'nosniff',
   'referrer-policy': 'same-origin',
   'x-robots-tag': 'noindex, nofollow',
-  'content-security-policy': "default-src 'none'; style-src 'self'; font-src 'self'; script-src 'self'; img-src 'self' https://res.cloudinary.com; connect-src 'self'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'"
+  'content-security-policy': "default-src 'none'; style-src 'self'; font-src 'self'; script-src 'self'; img-src 'self' https://res.cloudinary.com; connect-src 'self'; form-action 'self'; frame-src https://tawk.to; frame-ancestors 'none'; base-uri 'none'"
 };
 
 function sessionCookies(session, remembered = true) {
@@ -277,7 +278,7 @@ export function createInvestorRoutes(url, key, { cryptoEnabled = false, earnings
     }
     if (path === ordersPath) {
       const params = new URL(request.url).searchParams;
-      if (read && !params.has('view') && !params.has('receipt')) {
+      if (read && !params.has('view') && !params.has('receipt') && !params.has('portfolio')) {
         if (ordersEnabled) {
           const client = createSessionClient(url, key, session.access);
           const { data: wallet, error } = await client.rpc('gridacre_wallet_with_earnings');
@@ -316,6 +317,14 @@ export function createInvestorRoutes(url, key, { cryptoEnabled = false, earnings
     if (['home', 'wallet', 'dark', 'portfolio'].includes(screen) || path === '/dashboard/activity.csv') {
       const client = createSessionClient(url, key, session.access);
       const { data: wallet, error } = await client.rpc(earningsEnabled ? 'gridacre_wallet_with_earnings' : 'gridacre_wallet_activity');
+      if (screen === 'home') {
+        if (recurringEnabled) {
+          const schedules = await client.rpc('gridacre_monthly_plans_for_investor');
+          if (!schedules.error) data.upcoming_investments = schedules.data;
+        } else {
+          data.upcoming_investments = [];
+        }
+      }
       if (!error) {
         data.cash_balances = { ...data.cash_balances, cash: wallet.cash };
         data.cash_activity = wallet.deposits;
@@ -375,11 +384,21 @@ export function createInvestorRoutes(url, key, { cryptoEnabled = false, earnings
       const depositBody = await cryptoDepositBody({ selected, enabled: cryptoEnabled, rows, message, amount, txid: transaction });
       return reply(request, investorLightPage(data, { screen, depositBody }), status, undefined, {}, session.cookies);
     }
+    if (screen === 'home' || screen === 'wallet') {
+      const html = renderHandoffDashboard(data, {
+        wallet: screen === 'wallet',
+        account: params.get('account'),
+        features: { crypto: cryptoEnabled, earnings: earningsEnabled, orders: ordersEnabled, recurring: recurringEnabled }
+      });
+      const policy = privateHeaders['content-security-policy']
+        .replace("img-src 'self'", "img-src 'self' data:");
+      return reply(request, html, 200, undefined, { 'content-security-policy': policy }, session.cookies);
+    }
     const requestedPage = Number(params.get('page'));
     const page = Number.isSafeInteger(requestedPage) && requestedPage > 0 ? requestedPage : 1;
     const html = screen === 'dark'
-      ? investorDashboardPage(data, { page, lightLink: '/dashboard' })
-      : investorLightPage(data, { screen, page, selected: params.get('account'), asset: params.get('asset'), assetPortfolio: params.get('portfolio') });
+      ? investorDashboardPage(data, { page, lightLink: '/dashboard', desktopNav: desktopNavigation(dashboardPaths(), false, 'dark'), cryptoEnabled })
+      : investorLightPage(data, { screen, page, cryptoEnabled, selected: params.get('account'), asset: params.get('asset'), assetPortfolio: params.get('portfolio') });
     return reply(request, html, 200, undefined, {}, session.cookies);
   };
 }

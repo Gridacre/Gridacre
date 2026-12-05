@@ -35,7 +35,7 @@ export function dividendHeadline(snapshot, dividends) {
   return `You have received <strong class="dividend-count">${count} ${count === 1 ? 'dividend' : 'dividends'}</strong> totalling <strong class="dividend-total">${balanceMarkup(dividends)}</strong>`;
 }
 
-export const pageLoaderHead = '<link rel="stylesheet" href="/page-loader.css"><script src="/transitions.js" defer></script>';
+export const pageLoaderHead = '<link rel="icon" href="/assets/gridacre-mark.png"><link rel="stylesheet" href="/page-loader.css"><script src="/transitions.js" defer></script>';
 export const pageLoader = '<div class="page-loader" aria-hidden="true"><img src="/assets/gridacre-mark.png" alt="" width="54" height="54"></div>';
 
 export const moneyDisplayHead = '<link rel="stylesheet" href="/money-display.css"><script src="/money-display.js" defer></script>';
@@ -50,14 +50,28 @@ const portfolioArt = {
 const compact = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD', notation: 'compact', maximumFractionDigits: 1 });
 const rangeDay = new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' });
 
-export function investorAccountFrame(title, body, { preview = false, signedIn = false, lightLink = '', activityRows } = {}) {
+export function investorFooter({ preview = false, home = preview ? '/dashboard-preview.html' : '/dashboard' } = {}) {
+  const link = section => preview ? `/dashboard-${section}.html` : `/dashboard/${section}`;
+  const website = preview ? 'https://gridacre.xyz' : '';
+  return `<footer class="investor-footer">
+    <div class="investor-footer-surface">
+      <div class="investor-footer-inner">
+        <a class="investor-footer-brand" href="/" aria-label="Gridacre homepage">${wordmark(true)}</a>
+        <nav aria-label="Dashboard footer"><a href="${home}">Dashboard home</a><a href="${link('wallet')}">Wallet</a><a href="${link('assets')}">Portfolio assets</a><a href="${website}/#contact">Contact support</a></nav>
+        <nav class="investor-footer-legal" aria-label="Legal"><a href="${website}/privacy-policy">Privacy policy</a><a href="${website}/terms-of-service">Terms of service</a></nav>
+      </div>
+    </div>
+  </footer>`;
+}
+
+export function investorAccountFrame(title, body, { preview = false, signedIn = false, lightLink = '', activityRows, desktopNav = '', footer = signedIn } = {}) {
   const css = preview ? '/dashboard-preview.css' : '/investor-dashboard.css';
   const header = signedIn ? '' : '<header class="login-header"><a href="/"><img src="/assets/gridacre-wordmark-dark.webp" width="112" alt="Gridacre"></a></header>';
   return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex,nofollow"><title>${escape(title)} | Gridacre</title>
-<link rel="stylesheet" href="${css}"><link rel="stylesheet" href="/investor-navigation.css"><script src="/investor-navigation.js" defer></script>${signedIn ? '<script src="/investor-dashboard.js" defer></script>' : ''}${moneyDisplayHead}${pageLoaderHead}</head>
-<body${signedIn ? ' class="dashboard-page"' : ''}>${pageLoader}<a class="skip" href="#main">Skip to content</a>${header}
-<main id="main" ${signedIn ? 'class="dashboard-shell"' : ''}>${body}</main>${signedIn ? investorOverlays({ preview, dashboard: lightLink || undefined, activityRows, dashboardLinks: [
+<link rel="stylesheet" href="${css}">${desktopNav ? '<link rel="stylesheet" href="/investor-light-dashboard.css">' : ''}<link rel="stylesheet" href="/investor-navigation.css"><script src="/investor-navigation.js" defer></script>${signedIn ? '<script src="/investor-dashboard.js" defer></script>' : ''}${moneyDisplayHead}${pageLoaderHead}</head>
+<body${signedIn ? ' class="dashboard-page"' : footer ? ' class="investor-settings-page"' : ''}>${pageLoader}<a class="skip" href="#main">Skip to content</a>${header}${desktopNav ? `<div class="desktop-subpage-header">${desktopNav}</div>` : ''}
+<main id="main" ${signedIn ? 'class="dashboard-shell"' : ''}>${body}</main>${footer ? investorFooter({ preview, home: lightLink || undefined }) : ''}${signedIn ? investorOverlays({ preview, dashboard: lightLink || undefined, activityRows, dashboardLinks: [
   ['Portfolio Performance', preview ? '/dashboard-portfolio.html' : '/dashboard/portfolio'],
   ['Build Portfolio', preview ? '/dashboard-build.html' : '/dashboard/build'],
   ['Portfolio Assets', preview ? '/dashboard-assets.html' : '/dashboard/assets'],
@@ -287,7 +301,7 @@ export function renderHoldingCards(holdings) {
   };
 }
 
-export function investorPerformanceSections(snapshot, { preview = false, lightLink = '', includeHoldings = true } = {}) {
+export function investorPerformanceSections(snapshot, { preview = false, lightLink = '', includeHoldings = true, desktopHome = false, cryptoEnabled = preview } = {}) {
   const model = measureAccount(snapshot);
   const index = new Map(snapshot.portfolios.map(portfolio => [portfolio.id, portfolio.name]));
   const exportUrl = preview ? '/sample-account-activity.csv' : '/dashboard/activity.csv';
@@ -296,7 +310,7 @@ export function investorPerformanceSections(snapshot, { preview = false, lightLi
   const change = model.value === null || previous === null ? null : model.value - previous;
   const holdings = includeHoldings ? renderHoldingCards(model.holdings) : null;
   const shares = model.holdings.reduce((total, holding) => total + holding.shares, 0n);
-  const principal = model.holdings.every(holding => holding.adjusted_principal_cents != null)
+  const principal = model.holdings.length && model.holdings.every(holding => holding.adjusted_principal_cents != null)
     ? model.holdings.reduce((total, holding) => total + BigInt(holding.adjusted_principal_cents), 0n) : null;
   const balances = snapshot.cash_balances || {};
   const accountSheet = dialog('account-sheet','Choose an account', `<div class="account-options">
@@ -312,12 +326,14 @@ export function investorPerformanceSections(snapshot, { preview = false, lightLi
     <dl>${datum('Automatically reinvested', balanceMarkup(model.reinvested))}${datum('Paid in cash', balanceMarkup(model.cashDividends))}</dl>
     <p>Reinvested dividends purchase additional shares. Cash dividends are recorded separately in your account activity.</p></div>`,'light-sheet');
   const greeting = preview ? 'Welcome, Richard' : 'Welcome back';
+  const switcher = `<button class="account-switch" type="button" data-dashboard-dialog="account-sheet" aria-haspopup="dialog">${accountEmblem('account-avatar')}<span class="account-avatar ira-badge" aria-hidden="true">IRA</span> All accounts <span aria-hidden="true">▾</span></button>`;
   const overview = `<section class="account-home" aria-label="Dashboard home">
     <header class="app-header">
-      <button class="account-switch" type="button" data-dashboard-dialog="account-sheet" aria-haspopup="dialog">${accountEmblem('account-avatar')}<span class="account-avatar ira-badge" aria-hidden="true">IRA</span> All accounts <span aria-hidden="true">▾</span></button>
+      ${switcher}
       <div class="welcome-row"><span class="welcome-avatar" aria-hidden="true">${preview ? 'R' : 'G'}</span><div><h1>${greeting}</h1><p>${preview ? 'Preview · Sample account' : 'Account summary as of ' + day(snapshot.as_of)}</p></div>
         <div class="welcome-actions">${coreButton('Notifications','bell','data-investor-panel="notifications"')}${coreButton('Open investor menu','menu','data-investor-menu aria-controls="investor-menu"')}</div></div>
       <div class="dashboard-view-links"><button class="more-info" type="button" data-dashboard-dialog="irr-sheet">${icon('chart')} More information ${icon('chevron')}</button>${lightLink ? `<a class="more-info" href="${lightLink}">${icon('home')} Dashboard overview</a>` : ''}</div>
+      ${cryptoEnabled ? `<a class="dashboard-deposit" href="${preview ? '/dashboard-deposits.html' : '/dashboard/deposits'}">${icon('cash')} Crypto Deposit</a>` : ''}
     </header>
     <div class="app-metrics" aria-label="Account balances" tabindex="0">
       <div class="app-metric market"><span>Market value</span><strong>${balanceMarkup(model.value)}</strong>${change === null ? '' : `<div class="market-change"><small>in last 30 days</small><b class="${change < 0n ? 'negative' : ''}">${change >= 0n ? '+' : ''}${balanceMarkup(change)}</b></div>`}</div>
@@ -327,6 +343,18 @@ export function investorPerformanceSections(snapshot, { preview = false, lightLi
     <a class="invest-now" href="${preview ? '/dashboard-build.html' : '/dashboard/build'}">Invest now <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="m3 17 6-6 4 3 7-8m-5 0h5v5"/></svg></a>
     ${model.value === null ? '<p class="chart-notice" role="status">A share price is missing. Market value will appear when shares are priced.</p>' : ''}
     ${chartMarkup(timeline, index, preview)}
+    ${desktopHome ? `<aside class="desktop-dashboard-summary" aria-label="Account summary">
+      ${switcher}
+      <dl class="desktop-summary-main">
+        <div><dt>Market value</dt><dd><strong>${balanceMarkup(model.value)}</strong> ${change === null ? '' : `<span class="desktop-change${change < 0n ? ' negative' : ''}">${change >= 0n ? '+' : ''}${balanceMarkup(change)}</span><small>Last 30 days</small>`}</dd></div>
+        <div><dt><button type="button" data-dashboard-dialog="dividend-sheet">Total dividends ${icon('cash')}</button></dt><dd>${balanceMarkup(model.dividends)}</dd></div>
+        <div><dt><button type="button" data-dashboard-dialog="irr-sheet">Internal rate of return ${icon('chart')}</button></dt><dd>${model.irr === null ? '—' : rate.format(model.irr)}</dd></div>
+      </dl>
+      <dl class="desktop-summary-tiles">
+        ${datum('Market value', balanceMarkup(model.value))}${datum('Adjusted principal', balanceMarkup(principal))}
+        ${datum('Dividends reinvested', balanceMarkup(model.reinvested))}${datum('Dividends paid', balanceMarkup(model.cashDividends))}
+      </dl>
+    </aside>` : ''}
     </section>`;
   const breakdown = includeHoldings ? `<section class="app-breakdown" aria-labelledby="breakdown-title">
       <div class="breakdown-title"><div><h2 id="breakdown-title">Portfolio Breakdown</h2><p>Total overview</p></div>${coreButton('Portfolio settings','settings','data-investor-panel="settings"')}</div>
@@ -335,14 +363,14 @@ export function investorPerformanceSections(snapshot, { preview = false, lightLi
     </section>` : '';
   const dialogs = accountSheet + irrSheet + dividendSheet + walletSheet(balances, preview)
     + (holdings?.dialogs || '');
-  return { overview, breakdown, dialogs };
+  return { overview, breakdown, dialogs, model, change };
 }
 
-export function investorDashboardPage(snapshot, { preview = false, page = 1, lightLink = '' } = {}) {
-  const { overview, breakdown, dialogs } = investorPerformanceSections(snapshot, { preview, lightLink });
+export function investorDashboardPage(snapshot, { preview = false, page = 1, lightLink = '', desktopNav = '', cryptoEnabled = preview } = {}) {
+  const { overview, breakdown, dialogs } = investorPerformanceSections(snapshot, { preview, lightLink, cryptoEnabled });
   return investorAccountFrame('My Dashboard', `<div class="dashboard-main">${overview}
     <div class="dashboard-details">${breakdown}${renderAccountActivity(snapshot, { preview, page })}</div>
-  </div>${dock(preview)}${dialogs}`, { preview, signedIn:true, lightLink, activityRows:recentAccountActivity(snapshot, { limit:3 }).rows });
+  </div>${dock(preview)}${dialogs}`, { preview, signedIn:true, lightLink, desktopNav, activityRows:recentAccountActivity(snapshot, { limit:3 }).rows });
 }
 
 
