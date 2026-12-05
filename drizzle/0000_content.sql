@@ -1,5 +1,0 @@
-CREATE TABLE IF NOT EXISTS site_content (
-  id INTEGER PRIMARY KEY CHECK (id = 1),
-  payload TEXT NOT NULL,
-  revision INTEGER NOT NULL DEFAULT 1
-);
