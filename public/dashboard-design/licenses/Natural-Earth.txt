@@ -1,0 +1,3 @@
+The land mask uses the 1:110m land polygons from Natural Earth.
+Natural Earth data is in the public domain.
+https://www.naturalearthdata.com/about/terms-of-use/

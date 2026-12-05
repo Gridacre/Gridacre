@@ -1,0 +1,448 @@
+import { portfolios } from './portfolio-projects.js';
+import { createProjectGlobe } from './project-globe.js?v=2';
+
+const $ = selector => document.querySelector(selector);
+const currency = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' });
+const axisCurrency = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD', notation: 'compact', maximumFractionDigits: 2 });
+const dateLabel = new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric', year: 'numeric', timeZone: 'UTC' });
+const dollars = value => value == null ? '—' : currency.format(value);
+const wholeDollars = new Intl.NumberFormat('en-US', { maximumFractionDigits: 0 });
+function money(value, split = false) {
+  if (value == null) return '—';
+  const cents = BigInt(value);
+  const sign = cents < 0n ? '−' : '';
+  const absolute = cents < 0n ? -cents : cents;
+  const whole = wholeDollars.format(absolute / 100n);
+  const fraction = '.' + String(absolute % 100n).padStart(2, '0');
+  return split ? `${sign}<small>$</small>${whole}<small>${fraction}</small>` : `${sign}$${whole}${fraction}`;
+}
+const rate = value => value == null ? '—' : value.toFixed(2) + '%';
+const icon = name => `<span class="icon" aria-hidden="true">${name}</span>`;
+const model = JSON.parse($('#gridacre-account-data').textContent);
+const { performance, holdings, cash, features, history, schedules } = model;
+const day = 864e5;
+const periods = { '1D': 1, '7D': 7, '1M': 30, '1Y': 365, All: Infinity };
+const state = { account: 'all', range: '7D', point: null, impact: 'lifetime', region: 'us' };
+
+const canvas = $('#performance');
+const gauge = $('#allocation');
+const dialog = $('#dialog');
+const projectCards = $('#project-cards');
+const globe = createProjectGlobe($('.globe-stage'), openProjectDetails);
+const capacityNumber = new Intl.NumberFormat('en-US', { maximumFractionDigits: 2 });
+const timelineDate = new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' });
+const escapeHtml = value => String(value).replace(/[&<>"']/g, character => ({
+  '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;',
+})[character]);
+
+function projectCapacity(project) {
+  if (!(project.capacityMW > 0)) return '';
+  const megawatts = project.capacityMW >= 1;
+  return `${capacityNumber.format(project.capacityMW * (megawatts ? 1 : 1000))} ${megawatts ? 'MW' : 'kW'}`;
+}
+let geometry;
+let priorFocus;
+
+
+function samples() {
+  if (state.account !== 'all') return [];
+  const cutoff = history.at(-1)?.date - periods[state.range] * day;
+  const points = (state.range === 'All' ? history : history.filter(point => point.date >= cutoff));
+  return points.slice(points.findLastIndex(point => point.value === null) + 1);
+}
+
+function canvasSurface(element) {
+  const { width, height } = element.getBoundingClientRect();
+  const dpr = Math.min(window.devicePixelRatio || 1, 2);
+  element.width = Math.round(width * dpr);
+  element.height = Math.round(height * dpr);
+  const ctx = element.getContext('2d');
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  return { ctx, width, height };
+}
+
+
+function chart() {
+  const { ctx, width, height } = canvasSurface(canvas);
+  if (width < 100 || height < 80) return;
+  const points = samples();
+  const empty = $('#chart-empty');
+  empty.hidden = points.length >= 2;
+  if (!empty.hidden) {
+    geometry = null;
+    $('#chart-tip').hidden = true;
+    empty.textContent = state.account === 'all' ? 'No market value history for this period.' : 'Performance history is available for all accounts combined.';
+    return;
+  }
+  const unit = width > 800 ? 1.85 : width > 500 ? 1.45 : 1.15;
+  const left = 8 * unit;
+  const right = width - 26 * unit;
+  const top = 22 * unit;
+  const bottom = height - 8 * unit;
+  const values = points.map(point => point.value);
+  const min = Math.min(...values);
+  const max = Math.max(...values);
+  const extent = Math.max(max - min, Math.abs(max) * .01, 1);
+  const low = Math.max(0, min - extent * .43);
+  const high = max + extent * .12;
+  const x = index => left + (right - left) * index / (points.length - 1);
+  const y = value => bottom - (bottom - top) * (value - low) / (high - low);
+  geometry = { x, y, left, right, top, bottom, width, points };
+
+  ctx.font = `${6.7 * unit}px Geist, Arial, sans-serif`;
+  ctx.textBaseline = 'middle';
+  ctx.fillStyle = '#aeb4a9';
+  for (let row = 0; row <= 8; row++) {
+    const value = high - (high - low) * row / 8;
+    const line = y(value);
+    if (row === 0 || row === 8 || row === 2) {
+      ctx.strokeStyle = '#b4c4ae19';
+      ctx.beginPath(); ctx.moveTo(left, line); ctx.lineTo(right, line); ctx.stroke();
+    }
+    ctx.fillText(axisCurrency.format(value), right + 4 * unit, line, 21 * unit);
+  }
+
+  const stroke = ctx.createLinearGradient(left, 0, right, 0);
+  stroke.addColorStop(0, '#66817725'); stroke.addColorStop(.42, '#85a466'); stroke.addColorStop(1, '#c4eda9');
+  const area = ctx.createLinearGradient(0, top, 0, bottom);
+  area.addColorStop(0, '#91be5b4a'); area.addColorStop(1, '#6e954904');
+  function trace() {
+    ctx.beginPath();
+    points.forEach((point, index) => {
+      if (index === 0) ctx.moveTo(x(index), y(point.value));
+      else ctx.lineTo(x(index), y(point.value));
+    });
+  }
+  trace();
+  ctx.lineTo(right, bottom); ctx.lineTo(left, bottom); ctx.closePath();
+  ctx.fillStyle = area; ctx.fill();
+  trace();
+  ctx.strokeStyle = stroke; ctx.lineWidth = Math.max(1.25, unit * 1.5); ctx.lineJoin = 'round'; ctx.stroke();
+
+  const ending = points.length - 1;
+  const index = state.point ?? Math.round(ending * .84);
+  const point = points[index];
+  ctx.strokeStyle = '#c6dcbc51'; ctx.lineWidth = 1; ctx.setLineDash([3, 3]);
+  ctx.beginPath(); ctx.moveTo(x(index), y(point.value)); ctx.lineTo(x(index), bottom); ctx.stroke(); ctx.setLineDash([]);
+  for (const [mark, size] of [[ending, 3.1], [index, 2.5]]) {
+    ctx.beginPath(); ctx.arc(x(mark), y(points[mark].value), size * unit, 0, Math.PI * 2);
+    ctx.fillStyle = '#1b2820'; ctx.fill(); ctx.lineWidth = 1.2 * unit; ctx.strokeStyle = '#b9dda5'; ctx.stroke();
+  }
+
+  const tip = $('#chart-tip');
+  tip.hidden = false;
+  tip.innerHTML = `<time>${dateLabel.format(point.date)}</time><div><span>Market value</span><strong>${dollars(point.value)}</strong></div><div><span>Dividends paid</span><strong>${dollars(point.dividends)}</strong></div>`;
+  tip.style.left = `${Math.max(4, Math.min(x(index) - tip.offsetWidth / 2, width - tip.offsetWidth - 10))}px`;
+  tip.style.top = `${state.point === null ? bottom - tip.offsetHeight - 12 : Math.max(2, Math.min(bottom - tip.offsetHeight, y(point.value) - tip.offsetHeight - 11))}px`;
+}
+
+
+function drawAllocation() {
+  const { ctx, width, height } = canvasSurface(gauge);
+  if (width < 100 || height < 70) return;
+  const radius = Math.min(width * .435, height * .61);
+  const cx = width / 2;
+  const cy = height * .79;
+  const angle = Math.PI;
+  const colors = ['#c9edaf', '#c8ebd4', '#89bd9e', '#045046'];
+  const priced = state.account === 'all' && performance.value !== null
+    ? holdings.filter(holding => Number(holding.value) > 0) : [];
+  const segments = priced.length
+    ? priced.map((holding, index) => ({ portion: Number(holding.value) / Number(performance.value), color: colors[index % colors.length] }))
+    : [{ portion: 1, color: '#d3e0d4' }];
+  let cursor = angle;
+  ctx.lineCap = 'round'; ctx.lineWidth = radius * .22;
+  for (const { portion, color } of segments) {
+    const end = cursor + Math.PI * portion;
+    const gap = Math.min(.065, (end - cursor) / 4);
+    ctx.beginPath(); ctx.arc(cx, cy, radius, cursor + gap, end - gap);
+    ctx.strokeStyle = color; ctx.shadowColor = color + '66'; ctx.shadowBlur = 4; ctx.stroke();
+    cursor = end;
+  }
+}
+
+
+function renderMoney() {
+  const selectable = state.account === 'all';
+  const message = $('#account-message');
+  message.hidden = selectable;
+  message.textContent = 'Select All accounts for holdings and returns. Wallet balances are shown by account below.';
+  for (const [id, amount] of [
+    ['market-value', performance.value], ['summary-value', performance.value], ['metric-dividends', performance.dividends],
+    ['metric-principal', performance.principal], ['metric-reinvested', performance.reinvested], ['metric-paid', performance.paid],
+    ['gauge-value', performance.value]
+  ]) $('#' + id).innerHTML = money(selectable ? amount : null, true);
+  $('#metric-irr').textContent = rate(selectable ? performance.irr : null);
+  $('#cash-value').innerHTML = money(cash.individual, true);
+  $('#ira-cash-value').innerHTML = money(cash.ira, true);
+}
+
+function renderHoldings() {
+  const list = $('#holding-list');
+  if (state.account !== 'all' || holdings.length === 0) {
+    list.innerHTML = `<li class="holding-empty">${state.account === 'all' ? 'You don’t have any holdings yet.' : 'Holdings are available under All accounts.'}</li>`;
+    return;
+  }
+  list.innerHTML = holdings.map((holding, index) => `<li class="holding-row swatch-${index % 4}">
+    <span class="holding-name">${escapeHtml(holding.name)}</span>
+    <span class="holding-number">${rate(holding.irr)}<small>IRR</small></span>
+    <span class="holding-number">${money(holding.dividends)}<small>Dividends</small></span>
+    <span class="holding-number">${money(holding.value)}<small>Market value</small></span>
+    <span class="holding-number">${money(holding.principal)}<small>Adjusted principal</small></span>
+    <div class="holding-actions"><button type="button" class="button light" data-action="Sell">Sell</button><button type="button" class="button primary" data-action="Add funds" data-holding="${index}">Add funds</button></div>
+  </li>`).join('');
+}
+
+function renderImpact() {
+  const group = portfolios[state.region];
+  const labels = ['U.S. homes powered for 1 year', 'Smartphones charged', 'Tons of carbon emissions avoided', 'Trees planted'];
+  const icons = ['account_balance_wallet', 'bolt', 'eco', 'solar_power'];
+  $('#impact-note').textContent = state.impact === 'lifetime'
+    ? 'Lifetime impact projections are unavailable for this account.'
+    : 'Measured impact is unavailable for this account.';
+  $('#impact-metrics').innerHTML = labels.map((label, index) =>
+    `<div><dt>${label}</dt><dd>—</dd>${icon(icons[index])}</div>`).join('');
+  if (projectCards.dataset.region === state.region) return;
+  const initial = !projectCards.dataset.region;
+  projectCards.dataset.region = state.region;
+  projectCards.innerHTML = group.projects.map((project, index) => {
+    const capacity = projectCapacity(project);
+    return `<li><button type="button" data-project-card="${index}">
+      <span class="project-icon icon" aria-hidden="true">solar_power</span><small>${escapeHtml(group.label)}</small>
+      <strong>${escapeHtml(project.name)}</strong>${project.status ? `<em>${escapeHtml(project.status)}</em>` : ''}
+      ${capacity ? `<span class="capacity">${capacity}</span>` : ''}
+    </button></li>`;
+  }).join('');
+  projectCards.scrollTo({ left: 0, behavior: 'instant' });
+  globe.setProjects(group.projects);
+  if (!initial) globe.focus(group.projects[0]);
+}
+
+function openProjectDetails(project) {
+  const group = portfolios[state.region];
+  const capacity = projectCapacity(project);
+  globe.focus(project);
+  openDialog(project.name, `<p class="dialog-note">${escapeHtml(group.label)}${project.country ? ` · ${escapeHtml(project.country)}` : ''}</p>
+    ${capacity ? `<div class="doc"><strong>Capacity</strong><span>${capacity}</span></div>` : ''}
+    ${project.status ? `<div class="doc"><strong>Project status</strong><span>${escapeHtml(project.status)}</span></div>` : ''}
+    <div class="doc"><a href="${group.path}">View portfolio</a></div>`);
+}
+
+function timelineMarkup(list) {
+  return list.map(event => `<li>
+    <div class="timeline-copy"><time datetime="${escapeHtml(event.date)}">${timelineDate.format(new Date(event.date))}</time><p>${money(event.amount)} scheduled for ${escapeHtml(event.name)}.</p></div>
+    <span class="timeline-marks" aria-hidden="true"><span class="timeline-portfolio timeline-us">${icon('bolt')}</span><span class="timeline-type">${icon('trending_up')}</span></span>
+  </li>`).join('');
+}
+
+function exportActivity() {
+  location.assign('/dashboard/activity.csv');
+}
+
+function openDialog(title, content, style = '') {
+  if (!dialog.open) priorFocus = document.activeElement;
+  dialog.dataset.style = style;
+  $('#dialog-title').textContent = title;
+  $('#dialog-content').innerHTML = content;
+  if (dialog.open) $('#dialog-close').focus();
+  else dialog.showModal();
+}
+
+function openWallet(account) {
+  const ira = account === 'ira';
+  const label = ira ? 'Gridacre Traditional IRA' : 'Gridacre balance';
+  const wordmark = ira ? 'light' : 'dark';
+  const balance = money(cash[account], true);
+  const otherAccount = ira ? 'individual' : 'ira';
+  const actions = ira
+    ? `<button type="button" class="button primary" data-wallet-action="deposit">Add Funds ${icon('add')}</button>`
+    : `<button type="button" class="button light" data-wallet-action="withdraw">Withdraw funds ${icon('account_balance_wallet')}</button>
+       <button type="button" class="button primary" data-wallet-action="invest">Invest balance ${icon('trending_up')}</button>`;
+  openDialog(ira ? 'Traditional IRA Wallet' : 'Gridacre Wallet', `
+    <div class="wallet" data-wallet-account="${account}">
+      <label class="wallet-picker"><span class="sr-only">Wallet account</span>
+        <img src="/assets/gridacre-mark.png" alt="">
+        <select data-wallet-picker>
+          <option value="individual"${ira ? '' : ' selected'}>Gridacre Wallet</option>
+          <option value="ira"${ira ? ' selected' : ''}>Traditional IRA</option>
+        </select>
+      </label>
+      <div class="wallet-card${ira ? ' wallet-card-ira' : ''}">
+        <div class="wallet-card-head"><img src="/assets/gridacre-wordmark-${wordmark}.webp" alt="Gridacre"><span>Virtual card</span></div>
+        <div class="wallet-holder"><img src="/dashboard-design/avatar.webp" alt="" width="22" height="22"> ${ira ? 'Traditional IRA' : 'Individual account'}</div>
+        <div class="wallet-balance">
+          <div><span>${label}</span><strong>${balance}</strong></div>
+          <button type="button" class="wallet-switch" data-wallet-switch="${otherAccount}" aria-label="Switch to ${ira ? 'Gridacre Wallet' : 'Traditional IRA Wallet'}">
+            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 8h14m-4-4 4 4-4 4M19 16H5m4 4-4-4 4-4"/></svg>
+          </button>
+        </div>
+      </div>
+      <div class="wallet-actions">${actions}</div>
+      ${!ira && features.crypto ? '<p class="wallet-caption"><a class="dashboard-deposit" href="/dashboard/deposits">Deposit crypto</a></p>' : ''}
+      <p class="wallet-caption">${ira ? 'IRA contributions and distributions are handled by the custodian.' : model.reconciliationNeeded ? 'Your balance is being reconciled.' : 'Cash available to invest or withdraw.'}</p>
+    </div>`, 'wallet');
+}
+
+function openWalletAction(account, action) {
+  if (account === 'ira') {
+    openDialog('Traditional IRA', '<p class="dialog-note">Contact your IRA custodian for contributions and distributions.</p>');
+    return;
+  }
+  if (action === 'invest') return openTransaction('Invest');
+  if (action === 'withdraw' && features.earnings) location.assign('/dashboard/earnings?view=withdraw');
+  else openDialog('Withdraw funds', '<p class="dialog-note">Crypto withdrawals are currently unavailable.</p>');
+}
+
+function openTransaction(action, holdingIndex) {
+  if (action === 'Sell') {
+    openDialog('Sell holdings', '<p class="dialog-note">Sell orders are currently unavailable.</p>');
+    return;
+  }
+  if (!features.orders) {
+    openDialog(action, '<p class="dialog-note">Purchases are currently unavailable.</p>');
+    return;
+  }
+  const holding = holdings[holdingIndex];
+  const portfolio = holding ? new URLSearchParams({ portfolio: holding.id }) : null;
+  location.assign('/dashboard/build' + (portfolio ? '?' + portfolio : ''));
+}
+
+function openInformation(name) {
+  if (name === 'settings') {
+    const links = [
+      ['Home', '/'], ['Wallet', '/dashboard/wallet'], ['Portfolio performance', '/dashboard/portfolio'],
+      ['Build portfolio', '/dashboard/build'],
+      ...(features.recurring ? [['Auto-invest', '/dashboard/recurring']] : []),
+      ...(features.crypto ? [['Crypto deposits', '/dashboard/deposits']] : []),
+      ...(features.earnings ? [['Earnings and withdrawals', '/dashboard/earnings']] : []),
+      ['Portfolio assets', '/dashboard/assets'], ['Historical performance', '/dashboard/historical'],
+      ['Returns calculator', '/dashboard/calculator'], ['Dividends', '/dashboard/dividends'], ['My impact', '/dashboard/impact'],
+      ['Account activity', '/dashboard/activity.csv'], ['Manage signed-in devices', '/investor/sessions']
+    ];
+    openDialog('Account settings', links.map(([label, path]) => `<div class="doc"><a href="${path}">${label}</a></div>`).join('')
+      + '<form action="/investor/logout" method="post"><button class="button light" type="submit">Sign out</button></form>');
+  } else if (name === 'cash' || name === 'cash-ira') {
+    openWallet(name === 'cash-ira' ? 'ira' : 'individual');
+  } else if (name === 'account') {
+    openDialog('Account details', '<div class="doc"><a href="/dashboard/wallet">Individual wallet</a></div><div class="doc"><a href="/dashboard/wallet?account=ira">Traditional IRA wallet</a></div>');
+  }
+}
+
+function markSelected(selector, selected) {
+  for (const button of document.querySelectorAll(selector)) button.setAttribute('aria-pressed', String(button === selected));
+}
+
+document.addEventListener('click', event => {
+  const button = event.target.closest('button');
+  if (!button) return;
+  const { range, impact, project, projectCard, modal, action, holding, walletAction, walletSwitch } = button.dataset;
+  if (range) {
+    state.range = range; state.point = null; markSelected('[data-range]', button); renderMoney(); chart();
+  } else if (impact) {
+    state.impact = impact; markSelected('[data-impact]', button); renderImpact();
+  } else if (project) {
+    state.region = project;
+    markSelected('[data-project]', button);
+    renderImpact();
+  } else if (projectCard !== undefined) {
+    openProjectDetails(portfolios[state.region].projects[Number(projectCard)]);
+  } else if (action) {
+    openTransaction(action, holding);
+  } else if (modal) {
+    openInformation(modal);
+  } else if (walletAction) {
+    openWalletAction(button.closest('.wallet').dataset.walletAccount, walletAction);
+  } else if (walletSwitch) {
+    openWallet(walletSwitch);
+    $('.wallet-switch').focus();
+  } else if ('export' in button.dataset) {
+    exportActivity();
+  } else if (button.id === 'dialog-close') {
+    dialog.close();
+  }
+});
+
+dialog.addEventListener('click', event => { if (event.target === dialog) dialog.close(); });
+dialog.addEventListener('close', () => {
+  if (location.pathname === '/dashboard/wallet') window.history.replaceState(null, '', '/dashboard');
+  priorFocus?.focus();
+});
+dialog.addEventListener('change', event => {
+  if (event.target.matches('[data-wallet-picker]')) {
+    openWallet(event.target.value);
+    $('[data-wallet-picker]').focus();
+  }
+});
+
+$('#account-filter').addEventListener('change', event => {
+  state.account = event.target.value; state.point = null;
+  renderMoney(); renderHoldings(); chart(); drawAllocation();
+});
+
+
+function onPointer(event) {
+  if (!geometry) return;
+  const offset = event.clientX - canvas.getBoundingClientRect().left;
+  const progress = Math.max(0, Math.min(1, (offset - geometry.left) / (geometry.right - geometry.left)));
+  const index = Math.round(progress * (geometry.points.length - 1));
+  if (state.point !== index) { state.point = index; chart(); }
+}
+canvas.addEventListener('pointermove', onPointer);
+canvas.addEventListener('pointerdown', onPointer);
+canvas.addEventListener('pointerleave', event => {
+  if (event.pointerType === 'mouse') { state.point = null; chart(); }
+});
+canvas.addEventListener('keydown', event => {
+  if (!geometry || !['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key)) return;
+  event.preventDefault();
+  const last = geometry.points.length - 1;
+  const current = state.point ?? last;
+  state.point = event.key === 'Home' ? 0 : event.key === 'End' ? last :
+    Math.max(0, Math.min(last, current + (event.key === 'ArrowLeft' ? -1 : 1)));
+  chart();
+  $('#chart-announcement').textContent = `${dateLabel.format(geometry.points[state.point].date)}, market value ${dollars(geometry.points[state.point].value)}`;
+});
+canvas.addEventListener('blur', () => { state.point = null; chart(); });
+
+function revealDashboardOnScroll() {
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches || !('IntersectionObserver' in window)) return;
+  const observer = new IntersectionObserver(entries => {
+    for (const entry of entries) {
+      if (entry.isIntersecting) enter(entry.target);
+    }
+  }, { threshold: .16 });
+
+  function enter(element) {
+    element.dataset.motion = 'entered';
+    observer.unobserve(element);
+  }
+
+  for (const element of document.querySelectorAll('[data-dashboard-reveal]')) {
+    element.dataset.motion = 'pending';
+    element.addEventListener('focusin', () => enter(element), { once: true });
+    observer.observe(element);
+  }
+}
+
+projectCards.addEventListener('keydown', event => {
+  if (event.target !== projectCards || !['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key)) return;
+  const firstCard = projectCards.firstElementChild;
+  if (!firstCard) return;
+  event.preventDefault();
+  const step = firstCard.offsetWidth + parseFloat(getComputedStyle(projectCards).columnGap);
+  if (event.key === 'Home' || event.key === 'End') {
+    projectCards.scrollTo({ left: event.key === 'Home' ? 0 : projectCards.scrollWidth });
+  } else {
+    projectCards.scrollBy({ left: event.key === 'ArrowRight' ? step : -step });
+  }
+});
+
+const resize = new ResizeObserver(entries => {
+  if (entries.some(entry => entry.target === canvas)) chart();
+  if (entries.some(entry => entry.target === gauge)) drawAllocation();
+});
+resize.observe(canvas); resize.observe(gauge);
+renderMoney(); renderHoldings(); renderImpact();
+$('#timeline').innerHTML = schedules.length ? timelineMarkup(schedules) : '<li>No upcoming investments scheduled.</li>';
+if (model.wallet) openWallet(model.account === 'ira' ? 'ira' : 'individual');
+revealDashboardOnScroll();

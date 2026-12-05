@@ -1,0 +1,3 @@
+The globe's grayscale terrain detail is derived from the equirectangular Earth texture distributed with the Three.js examples.
+https://threejs.org/examples/textures/planets/earth_atmos_2048.jpg
+The land boundaries are from the public-domain Natural Earth dataset described in Natural-Earth.txt.
