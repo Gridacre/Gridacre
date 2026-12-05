@@ -171,7 +171,11 @@ The scheduler uses available wallet cash and verified offering inventory. A mont
 
 ## Live support chat
 
-The corner launcher opens Gridacre Support. In Tawk.to, select the Gridacre property and open **Administration → Chat Widget**. Copy **Direct Chat Link**. In Netlify, add `GRIDACRE_CHAT_WIDGET_URL` in **Project configuration → Environment variables** with the Functions scope (or all scopes), paste the direct link, and redeploy. The format is `https://tawk.to/chat/PROPERTY_ID/WIDGET_ID`. Answer messages in the Tawk.to inbox. Use **Widget Appearance → Advanced** to match Gridacre’s green `#15372D` and lime `#A8DD64`. Configure the logo and greeting in **Widget Content**. Until the link is configured, the launcher offers `support@gridacre.xyz`.
+1. Open the existing Gridacre Supabase project. In **SQL Editor → New query**, paste the entire contents of `supabase/support-chat.sql` and click **Run**.
+2. Commit the chat update to the GitHub branch Netlify deploys. Wait for a successful Netlify production deploy. The chat uses the project's existing Supabase keys and editor email. No additional environment variables are required.
+3. Open `/admin/support` and sign in with your existing Gridacre editor account. To check delivery, send a test message from the public launcher in a separate browser and answer it from the inbox.
+
+On a phone, bookmark the inbox or add it to the home screen. New conversations and replies appear while the respective page or panel is open and visible. This version has no separate push or email alerts. Anonymous visitor conversations are tied to the browser cookie for up to 30 days. Earlier Tawk.to conversations stay in Tawk.to. The native chat uses the existing Netlify and Supabase usage allowances.
 
 ### Error and maintenance pages
 

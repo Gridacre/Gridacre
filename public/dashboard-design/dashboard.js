@@ -269,7 +269,7 @@ function openWallet(account) {
       </label>
       <div class="wallet-card${ira ? ' wallet-card-ira' : ''}">
         <div class="wallet-card-head"><img src="/assets/gridacre-wordmark-${wordmark}.webp" alt="Gridacre"><span>Virtual card</span></div>
-        <div class="wallet-holder"><img src="/dashboard-design/avatar.webp" alt="" width="22" height="22"> ${ira ? 'Traditional IRA' : 'Individual account'}</div>
+        <div class="wallet-holder"><img src="/assets/gridacre-mark.png" alt="" width="22" height="22"> ${ira ? 'Traditional IRA' : 'Individual account'}</div>
         <div class="wallet-balance">
           <div><span>${label}</span><strong>${balance}</strong></div>
           <button type="button" class="wallet-switch" data-wallet-switch="${otherAccount}" aria-label="Switch to ${ira ? 'Gridacre Wallet' : 'Traditional IRA Wallet'}">

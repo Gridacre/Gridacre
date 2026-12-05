@@ -7,6 +7,7 @@ import { createInvestorRoutes, hasInvestorCookie, isInvestorRoute } from '../lib
 import { investorChat, investorControls, investorOverlays } from '../lib/investor-navigation.mjs';
 import { createStores } from '../lib/store.mjs';
 import { createSessionClient, currentEditor, expiredCookies, ownerUser, sessionCookies } from '../lib/session.mjs';
+import { supportInboxData, supportInboxDataPath, supportInboxPage, supportInboxPath, supportVisitorPath, visitorSupport } from '../lib/support-chat.mjs';
 
 export const config = { path: '/*', preferStatic: true };
 
@@ -130,14 +131,12 @@ export function createHandler(env = process.env) {
   const earningsEnabled = env.GRIDACRE_MANUAL_EARNINGS_ENABLED === 'true';
   const ordersEnabled = earningsEnabled && env.GRIDACRE_WALLET_ORDERS_ENABLED === 'true';
   const recurringEnabled = ordersEnabled && env.GRIDACRE_RECURRING_ENABLED === 'true';
-  const operationsPaths = new Set([adminInvestorsPath, adminEarningsPath, adminOrdersPath]);
+  const operationsPaths = new Set([adminInvestorsPath, adminEarningsPath, adminOrdersPath, supportInboxPath, supportInboxDataPath]);
   const investorRoute = createInvestorRoutes(supabaseUrl, publishableKey, {
     cryptoEnabled: env.GRIDACRE_CRYPTO_DEPOSITS_ENABLED === 'true', signupEnabled, earningsEnabled, ordersEnabled, recurringEnabled,
     passwordless: env.GRIDACRE_PASSWORDLESS_ENABLED === 'true', siteUrl: env.GRIDACRE_SITE_URL, secretKey, ownerEmail
   });
-  const supportChatUrl = env.GRIDACRE_CHAT_WIDGET_URL?.trim();
-  const chatUrl = /^https:\/\/tawk\.to\/chat\/[a-z\d]+\/[a-z\d]+\/?$/i.test(supportChatUrl || '') ? supportChatUrl : null;
-  return async function handle(request) {
+  return async function handle(request, context) {
     const pathname = new URL(request.url).pathname.replace(/\/$/, '');
     if (maintenanceMode) {
       return wantsPage(request) ? statusPage(request, 503)
@@ -145,9 +144,6 @@ export function createHandler(env = process.env) {
           : Response.json({ error: 'Gridacre is temporarily unavailable.' }, { status: 503, headers: { ...privateHeaders, 'retry-after': '300' } });
     }
     if (request.method === 'GET' || request.method === 'HEAD') {
-      if (pathname === '/support/chat-config') {
-        return request.method === 'HEAD' ? new Response(null, { headers: privateHeaders }) : json({ url: chatUrl });
-      }
       if (retiredWebinars.has(pathname)) return redirect('/articles/', 308);
       if (pathname === '/films' || pathname === '/films/index.html') {
         return wantsPage(request) ? statusPage(request, 404) : json({ error: 'Page not found.' }, 404);
@@ -170,6 +166,7 @@ export function createHandler(env = process.env) {
       }
       if (isInvestorRoute(path)) return formatPageError(request, await investorRoute(request, path));
       const serviceClient = createSessionClient(supabaseUrl, secretKey);
+      if (path === supportVisitorPath) return await visitorSupport(request, serviceClient, context?.ip, secretKey);
       const stores = createStores(serviceClient);
       let editor = { authorized: false, cookies: [] };
 
@@ -189,7 +186,7 @@ export function createHandler(env = process.env) {
           if (editor.access) await serviceClient.auth.admin.signOut(editor.access, 'local');
           return redirect('/admin', 303, expiredCookies());
         }
-        if (!editor.authorized && (operationsPaths.has(path) || path === '/admin/visual') && read) return redirect('/admin');
+        if (!editor.authorized && ((operationsPaths.has(path) && path !== supportInboxDataPath) || path === '/admin/visual') && read) return redirect('/admin');
         if (!editor.authorized) return path === '/admin' && read
           ? loginPage('', method)
           : json({ error: 'Sign in to the editor and try again.' }, 401);
@@ -202,7 +199,11 @@ export function createHandler(env = process.env) {
       }
 
       let response;
-      if (path === adminInvestorsPath) {
+      if (path === supportInboxPath) {
+        response = read ? supportInboxPage(request) : json({ error: 'Method not allowed.' }, 405);
+      } else if (path === supportInboxDataPath) {
+        response = await supportInboxData(request, serviceClient);
+      } else if (path === adminInvestorsPath) {
         response = await adminInvestors(request, serviceClient);
       } else if (path === adminEarningsPath) {
         response = await adminEarnings(request, serviceClient, earningsEnabled);
