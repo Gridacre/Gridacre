@@ -21,16 +21,25 @@ support.innerHTML = `<button type="button" class="gridacre-chat-greeting" aria-l
 <button class="gridacre-chat-toggle" type="button" aria-label="Open Gridacre support chat">
   <svg aria-hidden="true" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"><path d="M5 4h14a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H9l-6 4V6a2 2 0 0 1 2-2Z"/><path d="M7 9h10M7 13h7"/></svg>
 </button>
-<div class="gridacre-chat-alternative" hidden><p role="status">Chat could not load.</p><a target="_blank" rel="noopener noreferrer">Open Tawk.to in a new tab</a></div>`;
+<dialog class="gridacre-chat-alternative" aria-label="Gridacre Support">
+  <button type="button" class="gridacre-chat-close" aria-label="Close chat">×</button>
+</dialog>`;
 document.body.append(support);
 
 const toggle = support.querySelector('.gridacre-chat-toggle');
 const greeting = support.querySelector('.gridacre-chat-greeting');
 const alternative = support.querySelector('.gridacre-chat-alternative');
-alternative.querySelector('a').href = directUrl;
+const close = alternative.querySelector('button');
+close.addEventListener('click', () => alternative.close());
+alternative.addEventListener('close', () => {
+  requested = false;
+  toggle.hidden = false;
+  toggle.focus({ preventScroll: true });
+});
 let requested = openOnArrival;
 let ready = false;
 let failed = false;
+let useFallback = false;
 let loadTimer;
 let greetingTimer;
 let greeted = false;
@@ -52,7 +61,7 @@ function scheduleGreeting() {
   window.clearTimeout(greetingTimer);
   if (visibleSince !== undefined) remaining -= performance.now() - visibleSince;
   visibleSince = undefined;
-  if (!ready || document.hidden || requested || failed || isPrivatePage || greeted || greetingRemembered()) return;
+  if (document.hidden || requested || isPrivatePage || greeted || greetingRemembered()) return;
   visibleSince = performance.now();
   greetingTimer = window.setTimeout(() => {
     visibleSince = undefined;
@@ -62,18 +71,24 @@ function scheduleGreeting() {
 }
 
 function showFallback() {
-  alternative.hidden = false;
+  useFallback = true;
+  if (ready) window.Tawk_API.hideWidget();
+  if (!alternative.querySelector('iframe')) {
+    const frame = document.createElement('iframe');
+    frame.title = 'Gridacre Support on Tawk.to';
+    frame.referrerPolicy = 'no-referrer';
+    frame.src = directUrl;
+    alternative.append(frame);
+  }
   toggle.removeAttribute('aria-busy');
+  toggle.hidden = true;
+  if (!alternative.open) alternative.showModal();
 }
 
 function openChat() {
   hideGreeting();
-  if (isPrivatePage) {
-    location.assign(supportPage + '?open=1');
-    return;
-  }
   requested = true;
-  if (failed) return showFallback();
+  if (isPrivatePage || failed || useFallback) return showFallback();
   if (!ready) {
     toggle.setAttribute('aria-busy', 'true');
     return;
@@ -86,30 +101,29 @@ function loadWidget() {
   const api = window.Tawk_API = window.Tawk_API || {};
   const hideWhenClosed = () => {
     if (ready) api.hideWidget();
+    if (useFallback) return;
     requested = false;
     toggle.hidden = false;
   };
   api.onBeforeLoad = () => {
-    if (!requested) api.hideWidget();
+    if (!requested || useFallback) api.hideWidget();
   };
   api.onLoad = () => {
     ready = true;
     failed = false;
-    alternative.hidden = true;
     clearTimeout(loadTimer);
     toggle.removeAttribute('aria-busy');
-    if (requested) openChat();
-    else {
-      api.hideWidget();
-      scheduleGreeting();
-    }
+    if (useFallback) api.hideWidget();
+    else if (requested) openChat();
+    else api.hideWidget();
   };
   api.onChatMaximized = () => {
+    if (useFallback) return api.hideWidget();
     hideGreeting();
     toggle.hidden = true;
   };
   api.onChatMinimized = hideWhenClosed;
-  api.onChatHidden = () => { toggle.hidden = false; };
+  api.onChatHidden = () => { if (!alternative.open) toggle.hidden = false; };
   const script = document.createElement('script');
   script.src = embedUrl;
   script.async = true;
@@ -127,6 +141,7 @@ function loadWidget() {
 if (!isPrivatePage) {
   loadWidget();
   document.addEventListener('visibilitychange', scheduleGreeting);
+  scheduleGreeting();
 }
 
 document.addEventListener('click', event => {

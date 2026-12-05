@@ -317,7 +317,10 @@ export default {
               .replace("frame-src 'self' https://tawk.to", "frame-src 'self' https://tawk.to https://*.tawk.to")
               + "; connect-src 'self' https://*.tawk.to wss://*.tawk.to";
           }
-          if (page.usesInlineStyles) headers['content-security-policy'] = secured['content-security-policy'].replace("style-src 'self'", "style-src 'self' 'unsafe-inline'");
+          if (page.usesInlineStyles) {
+            headers['content-security-policy'] = (headers['content-security-policy'] || secured['content-security-policy'])
+              .replace("style-src 'self'", "style-src 'self' 'unsafe-inline'");
+          }
           const html = env.investorPortal ? addInvestorLinks(page.html, env.investorSignedIn, env.investorNavigation, env.investorSignup) : page.html.replace(investorLoginMarkup, '');
           return respond(request.method === 'HEAD' ? null : html.replace('</head>', moneyDisplayAssets + (env.investorPortal ? '<link rel="stylesheet" href="/support/chat.css"><script type="module" src="/support/chat.js"></script>' : '') + '</head>'), 'text/html; charset=utf-8', 200, headers);
         }

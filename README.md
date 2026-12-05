@@ -175,7 +175,7 @@ The public site loads the standard Tawk.to website widget for Gridacre’s exist
 
 Reply and view active visitors in the Tawk.to app or inbox. Set the chat title to **Gridacre Support** and update the widget colors in **Administration → Chat Widget**. If the property restricts domains, allow `gridacre.xyz` in Tawk.to. The checkout uses the public property and widget IDs, so this update does not need a Netlify chat variable or Supabase migration.
 
-The public support page opens the same Tawk.to widget for visitors coming from a private dashboard route. Existing native Gridacre conversations remain in the Gridacre Support Inbox and are not imported into Tawk.to.
+If the widget fails to load, the launcher opens the same Tawk.to conversation in an on-page dialog. It also uses that dialog on private routes so that Tawk.to’s script does not run against private site pages. Existing native Gridacre conversations remain in the Gridacre Support Inbox and are not imported into Tawk.to.
 
 ### Error and maintenance pages
 

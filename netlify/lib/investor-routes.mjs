@@ -2,7 +2,7 @@ import { renderHandoffDashboard } from './handoff-view.mjs';
 import { recurringPath, recurringRequest } from './recurring-investments.mjs';
 import { handleOrders, ordersPath } from './wallet-orders.mjs';
 import { earningsBody, earningsPath, submitCashRequest, withdrawalBody } from './manual-earnings.mjs';
-import { createInvestorMagic, magicConfirmPath, manageSessionsPath, sessionsPage } from './investor-magic.mjs';
+import { createInvestorMagic, magicConfirmPath, magicRequestPage, manageSessionsPath, sessionsPage } from './investor-magic.mjs';
 import { createSessionClient, readCookie, cookieSecurity } from './session.mjs';
 import { cryptoDepositBody } from './investor-crypto-view.mjs';
 import { cryptoDestinations, depositAmountPattern } from './crypto-destinations.mjs';
@@ -12,6 +12,8 @@ import { investorActivityCsv, investorDashboardPage, investorLoginPage, investor
 const accessName = '__Host-gridacre-investor-access';
 const refreshName = '__Host-gridacre-investor-refresh';
 const routes = new Set([...Object.keys(lightInvestorRoutes), earningsPath, '/dashboard/activity.csv', '/investor/login', '/investor/logout', '/investor/signup', '/investor/verify-email', magicConfirmPath, manageSessionsPath]);
+const magicRoutes = new Set(['/investor/signup', '/investor/login', magicConfirmPath]);
+const magicPageHeaders = { 'referrer-policy': 'strict-origin' };
 const privateHeaders = {
   'cache-control': 'private, no-store',
   'x-content-type-options': 'nosniff',
@@ -101,14 +103,22 @@ export function createInvestorRoutes(url, key, { cryptoEnabled = false, earnings
   return async function handleInvestor(request, path) {
     const method = request.method;
     const read = method === 'GET' || method === 'HEAD';
+    const isMagicPage = magic && magicRoutes.has(path);
     if (!read && request.headers.get('origin') !== new URL(request.url).origin) {
+      if (isMagicPage) {
+        return reply(request, magicRequestPage({
+          signup: path === '/investor/signup' && signupEnabled,
+          showSignup: signupEnabled,
+          error: 'Open gridacre.xyz directly in your browser, then request a new link.'
+        }), 403, undefined, magicPageHeaders);
+      }
       return reply(request, 'Open the investor site to continue.', 403, 'text/plain; charset=utf-8');
     }
-    if (magic && ['/investor/signup', '/investor/login', magicConfirmPath].includes(path)) {
+    if (isMagicPage) {
       const outcome = await magic.handle(request, path);
       if (outcome.location) return redirect(request, outcome.location, outcome.session
         ? sessionCookies(outcome.session, outcome.remembered) : []);
-      return reply(request, outcome.html, outcome.status || 200, undefined, { 'referrer-policy': 'no-referrer' });
+      return reply(request, outcome.html, outcome.status || 200, undefined, magicPageHeaders);
     }
     if (path === magicConfirmPath || (magic && path === '/investor/verify-email')) return redirect(request, '/investor/login');
     const { auth } = createSessionClient(url, key);

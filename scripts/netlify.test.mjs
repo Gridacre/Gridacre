@@ -85,14 +85,23 @@ test('passwordless login uses the configured origin and can display a recovery p
     GRIDACRE_SELF_SIGNUP_ENABLED: 'true'
   });
   const signIn = await handler(new Request(origin + '/investor/login'));
+  assert.equal(signIn.headers.get('referrer-policy'), 'strict-origin');
   const html = await signIn.text();
   assert.match(html, /Email me a link/);
   assert.doesNotMatch(html, /type="password"/);
   assert.equal((await handler(new Request('https://another.example/investor/login'))).status, 503);
   const incomplete = await handler(new Request(origin + '/investor/confirm'));
   assert.equal(incomplete.status, 400);
-  assert.equal(incomplete.headers.get('referrer-policy'), 'no-referrer');
+  assert.equal(incomplete.headers.get('referrer-policy'), 'strict-origin');
   assert.match(await incomplete.text(), /Request a new link/);
+  for (const source of ['null', 'https://another.example']) {
+    const rejected = await handler(new Request(origin + '/investor/signup', {
+      method: 'POST', headers: { origin: source }, body: new URLSearchParams({ email: 'test@example.com' })
+    }));
+    assert.equal(rejected.status, 403);
+    assert.match(rejected.headers.get('content-type'), /^text\/html/);
+    assert.match(await rejected.text(), /Open gridacre\.xyz directly in your browser/);
+  }
 });
  
 test('signup requires age confirmation, accepts a magic link, and opens the crypto-enabled dashboard', async (t) => {
@@ -162,6 +171,7 @@ test('signup requires age confirmation, accepts a magic link, and opens the cryp
   }));
   const signup = await get('/investor/signup');
   assert.equal(signup.status, 200);
+  assert.equal(signup.headers.get('referrer-policy'), 'strict-origin');
   const signupHtml = await signup.text();
   assert.match(signupHtml, /I confirm I am 18 or older/);
   assert.match(signupHtml, />Continue<\/button>/);
