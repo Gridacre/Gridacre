@@ -1,207 +1,74 @@
 a[href*="webinar" i], :where(.investor-chat) { display: none !important }
-
 .gridacre-chat {
-  --chat-right: max(12px, env(safe-area-inset-right));
-  --chat-bottom: max(12px, env(safe-area-inset-bottom));
-  --chat-launcher-size: 48px;
-}
-
-.gridacre-chat-toggle,
-.gridacre-chat-panel {
   position: fixed;
-  right: var(--chat-right);
-  left: auto;
-  top: auto;
-  z-index: 1500;
-  box-sizing: border-box;
-}
-
-.gridacre-chat-toggle {
-  bottom: var(--chat-bottom);
-  display: grid;
-  place-items: center;
-  width: var(--chat-launcher-size);
-  height: var(--chat-launcher-size);
-  padding: 0;
-  border: 0;
-  border-radius: 50%;
-  background: #a8dd64;
-  color: #15372d;
-  cursor: pointer;
-  box-shadow: 0 4px 16px #0003;
-}
-
-.gridacre-chat-panel {
-  bottom: max(calc(var(--chat-bottom) + var(--chat-launcher-size) + 8px), calc(var(--chat-viewport-inset, 0px) + 8px));
-  margin: 0;
-  width: min(360px, calc(100% - var(--chat-right) - max(12px, env(safe-area-inset-left))));
-  max-width: none;
-  height: min(410px, 62vh);
-  height: min(410px, 62dvh, calc(100dvh - var(--chat-bottom) - var(--chat-launcher-size) - 20px), max(124px, calc(var(--chat-visible-height, 100dvh) - 24px)));
-  max-height: none;
-  padding: 0;
-  overflow: hidden;
-  border: 1px solid #dce5dd;
-  border-radius: 18px;
-  background: #fff;
-  color: #15372d;
-  font: 400 1rem/1.4 system-ui, sans-serif;
-  box-shadow: 0 12px 36px #102b2240;
-}
-
-.gridacre-chat-panel[open] {
   display: flex;
-  flex-direction: column;
-}
-
-.gridacre-chat-panel header {
-  display: flex;
-  flex: none;
   align-items: center;
   gap: 9px;
-  padding: 7px 9px 7px 12px;
-  background: #15372d;
-  color: #fff;
+  right: max(14px, env(safe-area-inset-right));
+  bottom: max(14px, env(safe-area-inset-bottom));
+  z-index: 1500;
+  max-width: calc(100vw - 28px);
+  font: 500 14px/1.4 system-ui, sans-serif;
 }
-
-.gridacre-chat-panel h2 {
-  margin: 0;
-  color: inherit;
-  font: 650 .95rem/1.2 system-ui, sans-serif;
+.gridacre-chat [hidden] { display: none }
+.gridacre-chat button {
+  border: 0;
+  color: #15372d;
+  cursor: pointer;
+  font: inherit;
 }
-
-.gridacre-chat-panel header p {
-  margin: 1px 0 0;
-  color: #d3dfd5;
-  font-size: .72rem;
-}
-
-.gridacre-chat-mark {
+.gridacre-chat-toggle {
+  flex: none;
   display: grid;
   place-items: center;
-  width: 32px;
-  height: 32px;
-  flex: none;
+  width: 50px;
+  height: 50px;
+  padding: 0;
   border-radius: 50%;
   background: #a8dd64;
+  box-shadow: 0 4px 16px #0003;
 }
-
-.gridacre-chat-panel [data-close] {
-  display: grid;
-  place-items: center;
-  flex: none;
-  width: 44px;
-  height: 44px;
-  margin-left: auto;
-  padding: 0;
-  border: 0;
-  border-radius: 50%;
-  background: transparent;
-  color: inherit;
-  font-size: 25px;
-  cursor: pointer;
-}
-
-.gridacre-chat-panel [data-close]:hover {
-  background: #ffffff20;
-}
-
-.gridacre-chat-panel[open] {
-  animation: gridacre-chat-enter 160ms ease-out both;
-}
-@keyframes gridacre-chat-enter {
-  from { opacity: 0; transform: translateY(6px) }
-}
-@media (prefers-reduced-motion: reduce) {
-  .gridacre-chat-panel[open] { animation: none }
-}
-.gridacre-chat-transcript {
-  flex: 1;
-  min-height: 0;
-  overflow: auto;
-  padding: 12px;
-  color: #17332b;
-  background: #f4f6f3;
-  overscroll-behavior: contain;
-}
-.gridacre-chat-intro {
-  margin: 0;
-  max-width: 28ch;
-  color: #4a5b51;
-  font-size: .875rem;
-}
-.gridacre-chat-panel .support-message {
-  width: fit-content;
-  max-width: 88%;
-  margin: 0 0 8px;
-  padding: 7px 9px;
-  border-radius: 12px;
-  background: #fff;
-}
-.gridacre-chat-panel .support-message-visitor {
-  margin-left: auto;
-  background: #def2cc;
-}
-.gridacre-chat-panel .support-message small {
-  color: #4d6153;
-  font-size: .68rem;
-}
-.gridacre-chat-panel .support-message p {
-  margin: 3px 0 0;
-  font-size: .88rem;
-  white-space: pre-wrap;
-  overflow-wrap: anywhere;
-}
-.gridacre-chat-status {
-  padding: 0 10px;
-  color: #465a4f;
-  font-size: .75rem;
-}
-.gridacre-chat-status:empty { display: none }
-.gridacre-chat-earlier {
-  background: #f4f6f3;
-  border: 0;
-  padding: 8px;
-  color: #15372d;
-  font: inherit;
-  font-size: .75rem;
-  text-decoration: underline;
-  cursor: pointer;
-}
-.gridacre-chat-panel [hidden] { display: none }
-.gridacre-chat-compose {
-  display: flex;
-  align-items: flex-end;
-  gap: 6px;
-  padding: 6px 8px;
-  border-top: 1px solid #e0e7e0;
-}
-.gridacre-chat-compose textarea {
-  box-sizing: border-box;
-  flex: 1;
-  min-width: 0;
+.gridacre-chat-toggle[aria-busy="true"] { opacity: .7 }
+.gridacre-chat-greeting, .gridacre-chat-alternative {
+  padding: 10px 13px;
   min-height: 44px;
-  max-height: 78px;
-  padding: 10px;
-  resize: vertical;
-  border: 1px solid #ced9cf;
-  border-radius: 12px;
-  background: white;
+  border-radius: 14px;
+  background: #fff;
+  box-shadow: 0 4px 18px #15372d24;
   color: #15372d;
-  font: inherit;
-  font-size: 16px;
 }
-.gridacre-chat-compose button {
-  flex: none;
-  display: grid;
-  width: 44px;
-  height: 44px;
-  place-items: center;
-  padding: 0;
-  border: 0;
-  border-radius: 50%;
-  background: #a8dd64;
-  color: #15372d;
-  cursor: pointer;
+.gridacre-chat-greeting {
+  position: absolute;
+  right: 0;
+  bottom: calc(100% + 9px);
+  width: max-content;
+  max-width: min(240px, calc(100vw - 28px));
+  text-align: left;
 }
-.gridacre-chat-compose button:disabled { opacity: .5 }
+.gridacre-chat-line {
+  display: block;
+  overflow: hidden;
+}
+.gridacre-chat-line > span { display: block }
+.gridacre-chat-line:first-child { font-weight: 650 }
+.gridacre-chat-alternative {
+  position: absolute;
+  right: 0;
+  bottom: calc(100% + 8px);
+  width: min(230px, 75vw);
+}
+.gridacre-chat-alternative p { margin: 0 0 3px }
+.gridacre-chat-alternative a { color: inherit }
+.gridacre-chat button:focus-visible, .gridacre-chat a:focus-visible {
+  outline: 2px solid #1d6046;
+  outline-offset: 3px;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .gridacre-chat-greeting:not([hidden]) { animation: gridacre-greeting-in 210ms ease-out both }
+  .gridacre-chat-greeting:not([hidden]) .gridacre-chat-line > span {
+    animation: gridacre-greeting-line 240ms cubic-bezier(.2,.65,.3,1) both;
+  }
+  .gridacre-chat-greeting:not([hidden]) .gridacre-chat-line + .gridacre-chat-line > span { animation-delay: 115ms }
+  @keyframes gridacre-greeting-in { from { opacity: 0; transform: translateY(6px) } }
+  @keyframes gridacre-greeting-line { from { opacity: 0; transform: translateY(100%) } }
+}

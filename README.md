@@ -171,11 +171,11 @@ The scheduler uses available wallet cash and verified offering inventory. A mont
 
 ## Live support chat
 
-1. Open the existing Gridacre Supabase project. In **SQL Editor → New query**, paste the entire contents of `supabase/support-chat.sql` and click **Run**.
-2. Commit the chat update to the GitHub branch Netlify deploys. Wait for a successful Netlify production deploy. The chat uses the project's existing Supabase keys and editor email. No additional environment variables are required.
-3. Open `/admin/support` and sign in with your existing Gridacre editor account. To check delivery, send a test message from the public launcher in a separate browser and answer it from the inbox.
+The public site loads the standard Tawk.to website widget for Gridacre’s existing property. The Gridacre launcher opens that widget directly. A two-line greeting rises above the launcher after 12 seconds on a visible public page, once per browser tab. The lines appear immediately for visitors who prefer reduced motion. Disable automatic maximization in the Tawk.to dashboard to let visitors choose when to open the chat.
 
-On a phone, bookmark the inbox or add it to the home screen. New conversations and replies appear while the respective page or panel is open and visible. This version has no separate push or email alerts. Anonymous visitor conversations are tied to the browser cookie for up to 30 days. Earlier Tawk.to conversations stay in Tawk.to. The native chat uses the existing Netlify and Supabase usage allowances.
+Reply and view active visitors in the Tawk.to app or inbox. Set the chat title to **Gridacre Support** and update the widget colors in **Administration → Chat Widget**. If the property restricts domains, allow `gridacre.xyz` in Tawk.to. The checkout uses the public property and widget IDs, so this update does not need a Netlify chat variable or Supabase migration.
+
+The public support page opens the same Tawk.to widget for visitors coming from a private dashboard route. Existing native Gridacre conversations remain in the Gridacre Support Inbox and are not imported into Tawk.to.
 
 ### Error and maintenance pages
 
