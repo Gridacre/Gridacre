@@ -1,0 +1,13 @@
+.page-loader {
+  display:grid; place-items:center; position:fixed; inset:0; z-index:1000;
+  background:var(--page-loader-surface,var(--white,#fff));
+  pointer-events:none; opacity:0; visibility:hidden;
+}
+.page-loader.visible { opacity:1; visibility:visible }
+.page-loader img { width:54px; height:54px; opacity:.85 }
+.page-loader.visible img { animation:loader-pulse .46s ease-out both }
+:is(.dashboard-page,.investor-home) .page-loader { --page-loader-surface:#101110 }
+:is(.dashboard-page,.investor-home) .page-loader img { filter:brightness(1.55) }
+:is(.phone-preview,.phone-light-preview) .page-loader { width:min(100%,390px); margin-inline:auto }
+@keyframes loader-pulse { 0% { opacity:.42; transform:scale(.91) } 62% { opacity:1; transform:scale(1.06) } 100% { opacity:.9; transform:scale(1) } }
+@media(prefers-reduced-motion:reduce) { .page-loader { display:none } }

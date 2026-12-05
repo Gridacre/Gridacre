@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="robots" content="noindex,nofollow">
+  <title>Visual website editor | Gridacre</title>
+  <link rel="stylesheet" href="/style.css">
+  <link rel="stylesheet" href="/theme.css">
+  <link rel="stylesheet" href="/support/visual-editor.css">
+  <script type="module" src="/support/visual-editor.js"></script>
+  <link rel="icon" href="/assets/gridacre-mark.png">
+  <link rel="stylesheet" href="/page-loader.css"><script src="/transitions.js" defer></script>
+</head>
+<body class="editor crm-shell crm-site-editor">
+<div class="page-loader" aria-hidden="true"><img src="/assets/gridacre-mark.png" alt="" width="54" height="54"></div>
+  <!-- VISUAL ADMIN NAVIGATION -->
+  <main class="visual-editor">
+    <a class="visual-admin-back" href="/admin/investors?view=accounts">‹ Back to admin</a>
+    <header class="visual-header">
+      <div><h1>Visual website editor</h1><p>Click a highlighted figure or detail on the page to edit it.</p></div>
+      <button type="button" class="cta green" id="visual-save" disabled>Publish changes</button>
+    </header>
+    <div class="visual-toolbar">
+      <label for="visual-portfolio">Page</label>
+      <select id="visual-portfolio" disabled></select>
+      <a id="visual-published" target="_blank" rel="noopener" href="/investment/5/">Open public page</a>
+      <button type="button" class="cta pale" id="visual-section" hidden>Edit this section</button>
+      <span id="visual-status" role="status" aria-live="polite">Loading portfolio editor…</span>
+    </div>
+    <iframe id="visual-frame" title="Public page with editable details"></iframe>
+  </main>
+  <dialog id="visual-dialog" class="visual-dialog" aria-labelledby="visual-title">
+    <form id="visual-field-form">
+      <h2 id="visual-title">Edit detail</h2>
+      <label for="visual-amount">Value</label>
+      <input id="visual-amount" name="value" required maxlength="140">
+      <label for="visual-note">Explanation shown beside the value (optional)</label>
+      <textarea id="visual-note" name="note" rows="3" maxlength="500"></textarea>
+      <div class="visual-dialog-actions">
+        <button class="cta pale" type="button" data-cancel>Cancel</button>
+        <button class="cta pale" type="button" data-restore>Use original</button>
+        <button class="cta green" type="submit">Apply to draft</button>
+      </div>
+    </form>
+  </dialog>
+  <dialog id="visual-site-dialog" class="visual-dialog visual-site-dialog" aria-labelledby="visual-site-title">
+    <form id="visual-site-form">
+      <h2 id="visual-site-title">Edit section</h2>
+      <div id="visual-site-fields"></div>
+      <p id="visual-site-status" role="status"></p>
+      <div class="visual-dialog-actions">
+        <button class="cta pale" type="button" id="visual-site-cancel">Cancel</button>
+        <button class="cta green" type="submit" id="visual-site-apply">Apply to draft</button>
+      </div>
+    </form>
+  </dialog>
+</body>
+</html>

@@ -1,0 +1,105 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<title>Site editor</title>
+<!-- HOST SETTINGS -->
+<link rel="icon" href="/assets/gridacre-mark.png"><link rel="stylesheet" href="/style.css"><link rel="stylesheet" href="/theme.css"><script type="module" src="/admin.js"></script>
+  <link rel="stylesheet" href="/page-loader.css"><script src="/transitions.js" defer></script>
+</head>
+<body class="editor theme-editor">
+<div class="page-loader" aria-hidden="true"><img src="/assets/gridacre-mark.png" alt="" width="54" height="54"></div>
+<div class="crm-workspace">
+<main class="studio" data-studio data-view="page">
+  <form id="content-form">
+    <header class="studio-header">
+      <div class="studio-heading">
+        <div class="studio-heading-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M3 9h18m-7 0v11"/></svg></div>
+        <div><h1>Advanced site editor</h1><p>Manage site-wide branding, media, and page copy. <a href="/admin/visual">Open the visual editor</a> for figures, offerings, annual reports, careers, and reviews.</p><p id="editor-status" role="status" aria-live="polite">Loading content…</p></div>
+      </div>
+      <div class="studio-actions">
+        <a id="studio-published" class="studio-live" href="/" target="_blank" rel="noopener">Published page <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 4h6v6m0-6-9 9m8 0v5a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2h5"/></svg></a>
+        <button id="save" class="cta green" type="submit" disabled>Save changes</button>
+      </div>
+    </header>
+
+    <section class="studio-page-card" aria-label="Selected page">
+      <label for="theme-page">Page</label>
+      <select id="theme-page"><option value="/">Homepage</option></select>
+      <button class="cta pale studio-preview-entry" type="button" data-studio-view="preview">Preview page</button>
+    </section>
+
+    <div class="studio-layout">
+      <section class="studio-canvas" aria-label="Page preview">
+        <div class="studio-canvas-top">
+          <button class="studio-back studio-mobile" type="button" data-studio-view="page">‹ Page</button>
+          <div><h2>Page preview</h2><p id="studio-preview-status" role="status">Loading preview…</p></div>
+          <div class="studio-canvas-controls">
+            <div class="studio-device" role="group" aria-label="Preview device">
+              <button type="button" data-preview-device="desktop" aria-pressed="true">Desktop</button>
+              <button type="button" data-preview-device="phone" aria-pressed="false">Phone</button>
+            </div>
+            <button id="preview" class="studio-refresh" type="button" disabled>Refresh</button>
+          </div>
+        </div>
+        <div class="studio-frame-surround">
+          <div class="studio-frame-window" id="studio-frame-window">
+            <iframe id="preview-frame" title="Selected page preview" sandbox="allow-same-origin"></iframe>
+          </div>
+        </div>
+      </section>
+
+      <section class="studio-inspector" aria-label="Editing controls">
+        <div class="studio-inspector-top">
+          <button class="studio-back studio-mobile" type="button" data-studio-view="page">‹ Page</button>
+          <h2>Edit page</h2>
+        </div>
+        <nav class="studio-section-list" aria-label="Editor sections">
+          <button type="button" data-studio-view="text"><span class="studio-section-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 19 9.5 5 15 19M6 14h7m4-4h4m-2 0v9"/></svg></span><span>Text</span></button>
+          <button type="button" data-studio-view="images"><span class="studio-section-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="3"/><circle cx="8" cy="9" r="1.5"/><path d="m3 16 5-4 4 4 4-5 5 5"/></svg></span><span>Images</span></button>
+          <button type="button" data-studio-view="documents"><span class="studio-section-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8Zm0 0v5h5M8 12h8m-8 4h6"/></svg></span><span>PDFs</span></button>
+          <button type="button" data-studio-view="comparison"><span class="studio-section-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 20h16M7 16v-4m5 4V5m5 11V9"/></svg></span><span>Comparison</span></button>
+          <button type="button" data-studio-view="brand"><span class="studio-section-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="m12 3 9 9-9 9-9-9 9-9Z"/><path d="M12 8v8m-4-4h8"/></svg></span><span>Branding</span></button>
+          <button type="button" data-studio-view="library"><span class="studio-section-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="4" y="4" width="6" height="6" rx="1"/><rect x="14" y="4" width="6" height="6" rx="1"/><rect x="4" y="14" width="6" height="6" rx="1"/><rect x="14" y="14" width="6" height="6" rx="1"/></svg></span><span>Library</span></button>
+        </nav>
+        <div class="studio-panels">
+          <fieldset id="theme-media" disabled>
+            <section data-studio-panel="text">
+              <h3>Page text</h3>
+              <div id="theme-page-copy"></div>
+            </section>
+            <section data-studio-panel="images" hidden>
+              <h3>Page images</h3><div id="theme-slots"></div>
+            </section>
+            <section data-studio-panel="documents" hidden>
+              <h3>Page PDFs</h3><div id="theme-pdf-slots"></div><div id="theme-documents"></div>
+            </section>
+            <section data-studio-panel="library" hidden>
+              <h3>Media library</h3>
+              <p>Upload images up to 12 MB and PDFs up to 25 MB to reuse across pages.</p>
+              <input id="theme-upload" type="file" aria-label="Upload to media library" accept="image/png,image/jpeg,image/webp,image/gif,image/avif,application/pdf,.pdf">
+              <div id="theme-library"></div>
+            </section>
+          </fieldset>
+          <section data-studio-panel="comparison" hidden>
+            <h3>Homepage comparison</h3><div id="theme-comparison"></div>
+          </section>
+          <section data-studio-panel="brand" hidden>
+            <h3>Site branding</h3>
+            <div class="studio-logo">
+              <img id="logo-preview" src="/assets/gridacre-wordmark-dark.webp" alt="Current logo">
+              <label>Upload logo <input id="upload" type="file" accept="image/png,image/jpeg,image/webp"></label>
+              <p>PNG, JPEG, or WebP up to 400 KB.</p>
+              <button id="reset-logo" type="button" class="text-link">Use Gridacre logo</button>
+            </div>
+            <div id="brand-fields"></div>
+          </section>
+        </div>
+      </section>
+    </div>
+  </form>
+  <!-- EDITOR SESSION -->
+</main></div>
+</body>
+</html>

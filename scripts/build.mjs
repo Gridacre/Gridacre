@@ -1,0 +1,192 @@
+import { corePortfolios, investmentAllocationPaths, investmentBlendedTarget } from '../src/builder.js';
+import { renderSiteIcons } from '../src/site-icons.js';
+import { productionBars } from '../netlify/lib/investor-catalog.mjs';
+import referenceCatalog from '../netlify/lib/investor-catalog-data.mjs';
+import { cp, mkdir, readFile, readdir, rename, rm, writeFile } from 'node:fs/promises';
+import { createHash } from 'node:crypto';
+import { gzipSync } from 'node:zlib';
+
+const root = new URL('../', import.meta.url);
+const file = relative => new URL(relative, root);
+const read = relative => readFile(file(relative), 'utf8');
+const netlify = process.argv.includes('--netlify');
+const maintenanceMode = netlify && process.env.GRIDACRE_MAINTENANCE_MODE === 'true';
+const digest = bytes => createHash('sha256').update(bytes).digest('hex').slice(0, 20);
+
+await mkdir(file('dist/server/'), { recursive: true });
+await mkdir(file('dist/public/assets/'), { recursive: true });
+const retiredWebinarDirectories = new Set(['quarterly-webinars', '2024-q3-investor-webinar-recap']);
+for (const directory of retiredWebinarDirectories) {
+  await rm(file('dist/public/' + directory), { recursive: true, force: true });
+}
+await cp(file('public-handoff/'), file('dist/public/'), {
+  recursive: true,
+  filter: path => !retiredWebinarDirectories.has(path.split('/').at(-1))
+});
+// The handoff HTML references the original hashed bundle name. Re-fingerprint the
+// locally patched entry so browsers fetch the updated loader after a deployment.
+const handoffEntry = 'index_143a2918edc47b158957.js';
+const handoffEntryHash = digest(await readFile(file('dist/public/' + handoffEntry))).slice(0, 16);
+const versionedHandoffEntry = 'index_gridacre_' + handoffEntryHash + '.js';
+await rename(file('dist/public/' + handoffEntry), file('dist/public/' + versionedHandoffEntry));
+// Invalidate the captured webpack menu chunk and the runtime that points to it.
+const menuHash = 'f7ecdc596c9603ec0ac5';
+const menuChunk = '7942.7942.' + menuHash + '.js';
+const versionedMenuHash = digest(await readFile(file('dist/public/' + menuChunk)));
+await rename(file('dist/public/' + menuChunk), file('dist/public/7942.7942.' + versionedMenuHash + '.js'));
+const handoffRuntime = 'runtime_dfb5fe8b56dadbd6759b.js';
+const runtime = (await read('dist/public/' + handoffRuntime)).replace(menuHash, versionedMenuHash);
+const versionedRuntime = 'runtime_' + digest(runtime) + '.js';
+await writeFile(file('dist/public/' + versionedRuntime), runtime);
+await rm(file('dist/public/' + handoffRuntime));
+const handoffPages = (await readdir(file('public-handoff/'), { recursive: true }))
+  .filter(path => path.endsWith('.html') && !retiredWebinarDirectories.has(path.split('/')[0]));
+await Promise.all(handoffPages.map(async path => {
+  const html = await read('dist/public/' + path);
+  const updated = html.replaceAll(handoffEntry, versionedHandoffEntry).replaceAll(handoffRuntime, versionedRuntime);
+  if (updated !== html) await writeFile(file('dist/public/' + path), updated);
+}));
+// Keep large captured query results off pages that never request them.
+const publicFixtureRows = JSON.parse(await read('public-handoff/public-data.json'));
+const fixturesByOperation = new Map();
+for (const row of publicFixtureRows) {
+  const name = /^\s*query\s+([_A-Za-z]\w*)/.exec(row.query)?.[1] || 'anonymous';
+  if (!fixturesByOperation.has(name)) fixturesByOperation.set(name, []);
+  fixturesByOperation.get(name).push(row);
+}
+await mkdir(file('dist/public/public-queries/'), { recursive: true });
+await Promise.all([...fixturesByOperation].map(([name, rows]) =>
+  writeFile(file('dist/public/public-queries/' + name + '.json'), JSON.stringify(rows))));
+await writeFile(file('dist/public/public-portfolio-returns.json'), JSON.stringify(Object.fromEntries(
+  (publicFixtureRows.find(row => row.response?.data?.allPublicNonClosedPortfolios)?.response.data.allPublicNonClosedPortfolios ?? [])
+    .map(({ id, realizedIRR }) => [id, realizedIRR])
+)));
+await writeFile(file('dist/public/_headers'), `/${versionedHandoffEntry}
+  Cache-Control: public, max-age=31536000, immutable
+/assets/*
+  Cache-Control: public, max-age=3600
+/public-queries/*
+  Cache-Control: public, max-age=3600
+`);
+await cp(file('public/support/'), file('dist/public/support/'), { recursive: true });
+await cp(file('public/dashboard-design/'), file('dist/public/dashboard-design/'), { recursive: true });
+const media = { webp: 'image/webp', png: 'image/png', svg: 'image/svg+xml', ttf: 'font/ttf', json: 'application/json; charset=utf-8' };
+const assets = {};
+const externalReferenceAssets = await read('src/reference-assets.json');
+const externalAssetPaths = JSON.parse(externalReferenceAssets);
+for (const name of (await readdir(file('public/assets/'))).sort()) {
+  if (Object.hasOwn(externalAssetPaths, '/assets/' + name)) continue;
+  const mime = media[name.split('.').at(-1)];
+  if (!mime) throw new Error('Unsupported asset: ' + name);
+  await cp(file('public/assets/' + name), file('dist/public/assets/' + name));
+  if (netlify) continue;
+  assets['/assets/' + name] = [(await readFile(file('public/assets/' + name))).toString('base64'), mime];
+}
+
+const components = {
+  home: 'home.html', portfolio: 'portfolio.html', editor: 'admin.html', visualEditor: 'visual-editor.html', stylesheet: 'style.css',
+  referenceTemplate: 'reference.html', referenceStylesheet: 'reference.css', referenceScript: 'reference.js',
+  globeScript: 'globe.js', builderScript: 'builder.js', publicChartsScript: 'public-charts.js',
+  themeStylesheet: 'theme.css', themeEditorScript: 'theme-editor.js',
+  transitionScript: 'transitions.js', pageLoaderStyles: 'page-loader.css', moneyDisplayStyles: 'money-display.css', moneyDisplayScript: 'money-display.js',
+  portfolioStylesheet: 'portfolio.css', homepageScript: 'home.js', siteIconScript: 'site-icons.js', portfolioScript: 'portfolio.js', editorScript: 'admin.js'
+};
+const partials = Object.fromEntries(await Promise.all(['header', 'footer', 'dialog'].map(async name => [name, await read('src/' + name + '.html')])));
+const declarations = await Promise.all(Object.entries(components).map(async ([name, path]) => {
+  const source = (await read('src/' + path)).replace(/\{\{>(\w+)\}\}/g, (_, partial) => {
+    if (!Object.hasOwn(partials, partial)) throw new Error('Unknown template partial ' + partial);
+    return partials[partial];
+  });
+  return 'const ' + name + ' = ' + JSON.stringify(renderSiteIcons(source)) + ';';
+}));
+const worker = await read('src/worker.js');
+const portfolioData = JSON.parse(await read('src/reference-portfolios.json'));
+const investmentPortfolioColors = { 9: 'africa', 5: 'brazil', 48: 'latam', 7: 'us' };
+const investmentPositions = portfolioData.index.positions;
+const investmentWeights = investmentPositions.map(position => position.weight);
+const investmentRanges = investmentPositions.map(position =>
+  corePortfolios.find(portfolio => portfolio.color === investmentPortfolioColors[position.id])?.range);
+const investmentInitial = {
+  paths: investmentAllocationPaths(investmentWeights),
+  target: investmentBlendedTarget(investmentWeights, investmentRanges)
+};
+const impactProjects = referenceCatalog.portfolios.flatMap(portfolio => portfolio.assets)
+  .filter(project => project.monthly?.length && Number.isFinite(project.latitude) && Number.isFinite(project.longitude));
+const uniqueImpactProjects = [...new Map(impactProjects.map(project => [project.id, project])).values()];
+const portfolioRoutes = { 'community-solar-brazil': 5, 'solar-usa': 7, 'solarize-africa': 9, 'latam-energy': 48 };
+const { total, annual, operating, reporting, updatedThrough, monthly } = referenceCatalog.publicImpact;
+const productionMonths = months => months.map(([month, mwh]) => ({ month, mwh }));
+const referenceProduction = {
+  generatedMWh: total,
+  trailingTwelveMonthMWh: annual,
+  operatingProjectCount: operating,
+  reportingProjectCount: reporting,
+  reportingCoveragePercent: operating ? reporting * 100 / operating : 0,
+  reportingWindowDays: 30,
+  countryCount: new Set(uniqueImpactProjects.map(project => project.country)).size,
+  updatedThrough,
+  monthlyProduction: productionMonths(monthly),
+  projectProduction: uniqueImpactProjects.map(project => {
+    const portfolio = referenceCatalog.portfolios.find(item => item.assets.some(asset => asset.id === project.id));
+    return {
+      id: project.id, name: project.name, country: project.country, latitude: project.latitude, longitude: project.longitude,
+      systemSizeAC: null, systemSizeDC: null, imagePublicId: null, imageUrl: null, imageLargeUrl: null,
+      portfolioId: portfolioRoutes[portfolio?.id] ?? null, portfolioName: portfolio?.title ?? null,
+      generatedMWh: project.generated, trailingTwelveMonthMWh: project.monthly.slice(-12).reduce((sum, [, mwh]) => sum + mwh, 0),
+      updatedThrough: project.updatedThrough, monthlyProduction: productionMonths(project.monthly)
+    };
+  })
+};
+await writeFile(file('dist/public/reference-production.json'), JSON.stringify(referenceProduction));
+
+await writeFile(file('dist/server/index.js'), [
+  await read('src/content.js'),
+  ...declarations,
+  'const externalReferenceAssets = ' + externalReferenceAssets + ';',
+  'const referencePortfolioData = ' + JSON.stringify(portfolioData) + ';',
+  'const investmentInitial = ' + JSON.stringify(investmentInitial) + ';',
+  'const referenceDataEncoded = ' + JSON.stringify(gzipSync(await read('src/reference-data.json'), { level: 9 }).toString('base64')) + ';',
+  'const referenceImpactData = ' + JSON.stringify(referenceCatalog.publicImpact) + ';',
+  'const referenceImpactChart = ' + JSON.stringify(productionBars(referenceCatalog.publicImpact.monthly)) + ';',
+  await read('src/site-icons.js'),
+  'const referenceFeatures = ' + await read('src/reference-feature-data.json') + ';',
+  'const referenceImpactProjects = ' + JSON.stringify(uniqueImpactProjects) + ';',
+  'const referenceImpactMarkets = ' + new Set(uniqueImpactProjects.map(project => project.country)).size + ';',
+  await read('src/reference-routes.js'),
+  await read('src/reference-features.js'),
+  await read('src/reference-faq.js'),
+  await read('src/theme.js'),
+  await read('src/admin-shell.js'),
+  await read('src/portfolio-editor-settings.js'),
+  'const assets = ' + JSON.stringify(assets) + ';',
+  worker.replace(/^import .+\n/gm, '')
+].join('\n'));
+for (const path of Object.values(components).filter(path => /\.(js|css)$/.test(path))) {
+  await cp(file('src/' + path), file('dist/public/' + path));
+}
+await cp(file('src/investor-dashboard.css'), file('dist/public/investor-dashboard.css'));
+await Promise.all(['investor-navigation.css', 'investor-navigation.js', 'investor-dashboard.js', 'investor-light-dashboard.css', 'investor-light-dashboard.js', 'investor-crypto.js', 'investor-magic.js'].map(name =>
+  cp(file('src/' + name), file('dist/public/' + name))));
+
+// Inline the logo so these pages can render independently of app assets and data.
+const statusTemplate = await read('src/status-page.html');
+const statusLogo = 'data:image/webp;base64,' + (await readFile(file('public/assets/gridacre-wordmark-dark.webp'))).toString('base64');
+const statusPage = values => statusTemplate.replace(/\{\{(\w+)\}\}/g, (_, key) => ({ ...values, logo: statusLogo })[key]);
+const notFoundPage = statusPage({
+  status: 'Error 404', title: 'Page not found', message: 'The page may have moved, or the address may be incorrect.',
+  target: '/', action: 'Back to homepage'
+});
+const unavailablePage = statusPage({
+  status: 'Temporarily unavailable', title: 'We’ll be back soon',
+  message: 'We’re working to get Gridacre back online. Thank you for your patience.',
+  target: '', action: 'Try again'
+});
+if (maintenanceMode) {
+  await rm(file('dist/public/'), { recursive: true, force: true });
+  await mkdir(file('dist/public/'), { recursive: true });
+}
+await Promise.all([
+  writeFile(file('dist/public/404.html'), notFoundPage),
+  writeFile(file('dist/public/maintenance.html'), unavailablePage),
+  writeFile(file('dist/server/status-pages.js'), `export const maintenanceMode = ${maintenanceMode};\nexport const notFoundPage = ${JSON.stringify(notFoundPage)};\nexport const unavailablePage = ${JSON.stringify(unavailablePage)};\n`)
+]);

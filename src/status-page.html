@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex">
+  <meta name="theme-color" content="#17382e">
+  <title>{{title}} | Gridacre</title>
+  <link rel="icon" type="image/webp" href="{{logo}}">
+  <style>
+    * { box-sizing: border-box }
+    body { margin: 0; background: #f2f5ee; color: #17382e; font: 1rem/1.55 system-ui, sans-serif }
+    main { min-height: 100vh; min-height: 100dvh; display: grid; place-items: center; padding: 20px }
+    article { width: min(100%, 600px); border-radius: 28px; padding: clamp(24px, 7vw, 56px); background: white }
+    .brand { display: block; width: 132px; height: auto; margin-bottom: 28px }
+    .status { display: inline-block; border-radius: 999px; padding: 4px 12px; background: #ebf3e5; font-size: .85rem; font-weight: 650 }
+    h1 { font-size: clamp(2rem, 7vw, 3.25rem); line-height: 1.05; letter-spacing: -.04em; margin: 14px 0 }
+    p { max-width: 44ch; margin: 0; color: #43594d }
+    nav { display: flex; gap: 12px; flex-wrap: wrap; margin-top: 24px }
+    nav a { color: #17382e; padding: 10px 17px; border-radius: 999px; min-height: 44px; font-weight: 650 }
+    nav a:first-child { background: #a8dd64; text-decoration: none }
+    nav a:focus-visible { outline: 2px solid #17382e; outline-offset: 3px }
+  </style>
+</head>
+<body>
+  <main><article>
+    <img class="brand" src="{{logo}}" width="132" alt="Gridacre">
+    <span class="status">{{status}}</span>
+    <h1>{{title}}</h1>
+    <p>{{message}}</p>
+    <nav aria-label="Next steps"><a href="{{target}}">{{action}}</a><a href="mailto:support@gridacre.xyz">Email support</a></nav>
+  </article></main>
+</body>
+</html>

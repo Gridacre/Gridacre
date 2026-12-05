@@ -2,6 +2,12 @@
 
 Gridacre is a responsive website theme with a private editor at `/admin`. Netlify serves the site. Your own Supabase project stores its content and uploads and authenticates the editor.
 
+## Update an existing Netlify deployment
+
+Commit the extracted package to the root of the GitHub repository connected to your existing Netlify project. Keep the current Netlify environment variables, Supabase project, SMTP configuration, and custom domain. GitHub triggers the Netlify build. Supabase schema changes are applied separately in Supabase. This dashboard merge adds no migrations. If an existing feature was set up only partially, apply its missing migrations in the order documented below.
+
+After Netlify finishes, sign in at `/dashboard` and check the wallet, portfolio holdings, and account activity against a known test account. The dashboard uses combined holdings and performance across accounts. Individual and Traditional IRA cash are shown separately. Personal impact values are unavailable until there is a source for account-level figures. IRA funding remains with the custodian, and the app has no sell-order workflow.
+
 ## Deploy your copy
 
 1. Create a Supabase project. In **SQL Editor**, open a new query, paste all of [supabase/setup.sql](supabase/setup.sql), and run it. This creates the content and media tables and a private bucket named `gridacre-media`.
@@ -26,9 +32,21 @@ If you publish a distributable copy in a public GitHub template repository, you 
 [Deploy to Netlify](https://app.netlify.com/start/deploy?repository=https://github.com/your-account/gridacre-netlify)
 ```
 
+## Public website files
+
+The supplied public website is in `public-handoff/`. The build publishes those pages at their original paths. Its sign-up and login links lead to this package's Supabase investor authentication. Public catalog pages use the supplied data snapshot. Forms inside the supplied public pages, such as contact forms, do not send submissions.
+
+The replacement pages read the published hero figures, Core estimated annualized IRR range, and annual reports from the existing Supabase content store.
+
+- In **Site editor → Homepage → Text → Homepage headline & template text → Public website figures**, edit Total Invested, Realized Return, Total MW, and the low and high estimated annualized IRR. Click **Save changes**. The published estimate is separate from the blended target calculated by the allocation sliders.
+- In **Site editor → Annual Reports → PDFs → Published annual reports**, upload a PDF or select it from the library, set its title, then click **Save changes**. Open the public Annual Reports page to check the published link.
+- Other template and theme settings in the editor apply to the legacy templates. The replacement pages use the supplied assets for the rest of their content.
+
+This change reuses the existing content and media tables and requires no new SQL migrations.
+
 ## Edit the site
 
-Sign in at `/admin` and choose **Site editor**. The same navigation opens the investor directory and deposit queue on desktop and mobile.
+Sign in at `/admin` to open **Advanced site editor** for branding, page copy, images, and the shared media library. Use **Visual website editor** to edit figures, portfolio details, annual reports, careers, and reviews directly on the relevant page. Both editors link to Investors and Deposits.
 
 Choose the page at the top. On a laptop, the draft preview sits beside the editing controls. Switch its viewport between **Desktop** and **Phone**. On a phone, open **Preview page** or tap a section to edit, then use **‹ Page** to return. Use **Refresh** to check current draft changes, and **Save changes** to publish.
 
@@ -73,9 +91,9 @@ For a fictional sample dashboard, run `node scripts/dashboard-preview.mjs` and s
 2. In Supabase **Authentication → Sign In / Providers**, enable the Email provider and **Confirm email**. Allow new users to sign up if you want public registration. Set the email OTP expiry to **900 seconds**. In **URL Configuration**, use your full Netlify production URL, such as `https://your-site.netlify.app`, as the **Site URL**. Add the same origin followed by `/investor/confirm**` under **Redirect URLs**. This allows the verification page's per-link query string.
 3. In **Authentication → Email → Templates**, paste [supabase/investor-magic-link.html](supabase/investor-magic-link.html) into both **Confirm signup** and **Magic link**. Keep both template variables. Use a configured SMTP provider and verified sender for public email delivery. A Netlify hostname is valid as the website URL.
 4. In Netlify **Project configuration → Environment variables**, set `GRIDACRE_PASSWORDLESS_ENABLED=true` and `GRIDACRE_SITE_URL=https://your-site.netlify.app` using your actual production origin. Set `GRIDACRE_SELF_SIGNUP_ENABLED=true` if new investors should be able to register. Scope the variables to Production and Functions if offered. Upload the updated files to your GitHub repository and commit them together to deploy.
-5. On the live site, test **Create Account** using a new inbox outside your Supabase team. Open the email link, continue, and verify the investor dashboard and the CRM entry. Sign out, sign back in through the emailed link, and test **Settings → Manage signed-in devices** from two browsers.
+5. On the live site, test **Create Account** using a new inbox outside your Supabase team. Enter the email address, confirm you are 18 or older, and select **Continue**. Open the emailed link and verify the investor dashboard and CRM entry. If crypto deposits are enabled, open **Crypto Deposit** from the dashboard. Sign out, sign back in through the emailed link, and test **Settings → Manage signed-in devices** from two browsers.
 
-Links expire after 15 minutes and can be used once. The confirmation screen defaults to keeping the device signed in for up to seven days of inactivity. Clearing the checkbox gives a 30-minute session. Investors can revoke their other device sessions. Investors signed in before passwordless is enabled need a fresh link after the rollout. Admin sign-in continues to use the editor's email and password, with a shorter refresh cookie.
+Links expire after 15 minutes and can be used once. Signup links open the dashboard in the browser and keep the device signed in for up to seven days of inactivity. For returning sign-ins, clear the checkbox on a shared device to use a 30-minute session. Investors can revoke their other device sessions. Investors signed in before passwordless is enabled need a fresh link after the rollout. Admin sign-in continues to use the editor's email and password, with a shorter refresh cookie.
 
 ### Legacy password signup
 
@@ -150,3 +168,33 @@ Portfolio Assets and Monthly Measured Production use the dated reference snapsho
 3. From **Auto-Invest** or **Schedule recurring monthly investments**, the investor chooses an available portfolio, a monthly amount, and a first investment date after today in UTC. They authorize the wallet purchase and can edit, pause or cancel it from **Your schedules**.
 
 The scheduler uses available wallet cash and verified offering inventory. A month with insufficient wallet cash or shares is skipped. Missed months are skipped without a catch-up charge. A schedule pauses if the published terms URL changes, the share price rises beyond the accepted price, the minimum increases above the authorized amount, or eligibility changes. Publish terms under a new permanent URL whenever they change. Purchases use the existing order and holdings transaction. Use a test Supabase project when testing the scheduled function against sample data.
+
+## Live support chat
+
+The corner launcher opens Gridacre Support. In Tawk.to, select the Gridacre property and open **Administration → Chat Widget**. Copy **Direct Chat Link**. In Netlify, add `GRIDACRE_CHAT_WIDGET_URL` in **Project configuration → Environment variables** with the Functions scope (or all scopes), paste the direct link, and redeploy. The format is `https://tawk.to/chat/PROPERTY_ID/WIDGET_ID`. Answer messages in the Tawk.to inbox. Use **Widget Appearance → Advanced** to match Gridacre’s green `#15372D` and lime `#A8DD64`. Configure the logo and greeting in **Widget Content**. Until the link is configured, the launcher offers `support@gridacre.xyz`.
+
+### Error and maintenance pages
+
+Gridacre serves a branded page for missing browser routes and an availability message for application failures. Both are standalone and use the Gridacre logo.
+
+For planned work, set `GRIDACRE_MAINTENANCE_MODE=true` for the production **Builds** scope in Netlify, then redeploy. The maintenance build responds with HTTP 503 on public and protected pages. After the work, remove the variable or set it to `false` and redeploy. This switch takes effect when a build is published. During a Netlify or DNS outage, the same domain may be unreachable. An independently hosted status page is needed for that case.
+
+## Visual portfolio editor
+
+In `/admin`, open **Visual portfolio editor** and select Community Solar in Brazil, U.S. Energy Infrastructure, Solarize Africa, or LATAM Energy. The editor opens the actual public page in a preview. Click a highlighted figure or detail in **Portfolio Metrics**, **Schedule**, or **Structure**, enter the new value, and choose **Apply to draft**. Use **Publish changes** to update the website. **Use original** removes an override.
+
+The visual editor changes published portfolio descriptions. Configure actual order requirements and eligibility in **Offerings**, and earning rates in **Earnings**. Use the published offering terms when updating the public descriptions. This editor uses the existing Supabase content table.
+
+## Visual website editor
+
+Open **Visual website editor** in `/admin` and select the Homepage, Open Portfolios, a portfolio, Annual Reports, Careers, or Reviews. Click a highlighted value on the page or use **Edit this section**. Apply changes to the draft, review them, and use **Publish changes** when ready.
+
+- Open portfolios controls which published portfolio cards appear in public listings. The public count follows the list. Actual offering availability and eligibility are controlled in **Offerings**.
+- Portfolio return and invested figures share their published values between the public cards and portfolio details. Calculated targets, actual investor holdings, and earnings use their own data.
+- Upload a PDF in **Annual Reports** and apply the draft to see its cover card before publishing.
+- Run [supabase/career-applications.sql](supabase/career-applications.sql) once in Supabase SQL Editor to accept name-only applications. **Careers → Edit this section → Latest applications** shows the most recent submissions to signed-in editors.
+- Add or remove reviews under **Reviews**. Published reviews are served by Gridacre.
+
+**Portfolio returns.** In the Homepage preview, use **Edit portfolio returns** to change a published portfolio IRR. You can also click a highlighted IRR directly on an Open Portfolios card. Both edit the same portfolio detail record. Clear an override to restore the supplied figure.
+
+**Public climate impact.** The Impact page uses the measured-production reference snapshot bundled in the project when the supplied public data has no Impact metrics. It labels the snapshot and shows the reporting date. This is historical reference data.

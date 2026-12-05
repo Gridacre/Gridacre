@@ -1,0 +1,37 @@
+<div class="page-loader" aria-hidden="true"><img src="/assets/gridacre-mark.png" alt=""></div>
+<header class="topbar" id="top">
+  <a class="brand" href="/#home" aria-label="{{brand}} Home"><img src="{{lightLogo}}" alt="{{brand}}"><img src="{{darkLogo}}" alt="" aria-hidden="true"></a>
+  <button class="nav-toggle nav-pill" type="button" aria-controls="main-nav" aria-expanded="false" aria-label="Menu">{{icon:menu}}</button>
+  <nav id="main-nav" class="main-nav" aria-label="Main navigation">
+    <a class="nav-pill" href="/investments">{{navInvestments}}</a>
+    <details class="resource">
+      <summary class="nav-pill">{{navResources}} {{icon:chevron-down}}</summary>
+      <div class="resource-menu">
+      <a href="/faq"><i>{{icon:info}}</i><span>FAQ</span></a>
+      <a href="/performance"><i>{{icon:trend}}</i><span>Performance</span></a>
+      <a href="/liquidity"><i>{{icon:wallet}}</i><span>Liquidity</span></a>
+      <a href="/impact"><i>{{icon:leaf}}</i><span>Impact</span></a>
+      <a href="/articles"><i>{{icon:document}}</i><span>Articles</span></a>
+      <a href="/reviews"><i>{{icon:chat}}</i><span>Reviews</span></a>
+      <a href="/annual-report"><i>{{icon:download}}</i><span>Annual Reports</span></a>
+      <a href="/market-intelligence"><i>{{icon:layers}}</i><span>Market Intelligence</span></a>
+      <a href="/energy-infrastructure-investing"><i>{{icon:bolt}}</i><span>Energy Infrastructure</span></a>
+      <a href="/investing-in-private-markets"><i>{{icon:building}}</i><span>Private Markets</span></a>
+      <a href="/ira"><i>{{icon:shield}}</i><span>IRA</span></a>
+      <a href="/how-it-works"><i>{{icon:globe}}</i><span>How It Works</span></a>
+      </div>
+    </details>
+    <a class="nav-pill" href="/wealth">{{navWealth}}</a>
+    <a class="nav-pill" href="/about-us">{{navAbout}}</a>
+    <!-- INVESTOR LOGIN --><button class="nav-pill nav-mobile-action" data-modal="login">{{navLogin}}</button><!-- /INVESTOR LOGIN -->
+    <button class="nav-pill nav-mobile-action" data-modal="contact">{{contactButton}}</button>
+    <a class="nav-pill nav-mobile-action green" href="/get-started" data-investor-account>{{navAccount}}</a>
+  </nav>
+  <div class="nav-actions">
+    <!-- INVESTOR LOGIN --><button class="nav-pill login" data-modal="login">{{navLogin}}</button><!-- /INVESTOR LOGIN -->
+    <a class="nav-pill green account" href="/get-started" data-investor-account>{{navAccount}}</a>
+    <button class="nav-pill chat" data-modal="contact" aria-label="{{contactButton}}">{{icon:chat}}</button>
+    <!-- INVESTOR CONTROLS -->
+  </div>
+</header>
+<!-- INVESTOR OVERLAYS -->

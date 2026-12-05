@@ -1,0 +1,125 @@
+:root {
+  --investor-surface:#112e29;
+  --investor-surface-light:#183f35;
+  --investor-surface-ink:#f5f7f1;
+  --investor-surface-muted:#bdcbc3;
+  --investor-surface-lime:#a0df62;
+}
+.investor-controls { display:flex; align-items:center; gap:8px }
+.investor-icon {
+  appearance:none; box-sizing:border-box; display:grid; place-items:center; width:42px; height:42px; flex:none;
+  border:0; border-radius:50%; padding:0; color:#123934; background:#f3f1f6; cursor:pointer;
+}
+.investor-icon svg { width:20px; height:20px }
+.investor-bell { background:#123934; color:#fff }
+:is(.investor-menu,.investor-panel) {
+  --nav-ink:var(--investor-surface-ink); --nav-quiet:var(--investor-surface-muted); --nav-lime:var(--investor-surface-lime); --nav-focus:#baf285;
+  box-sizing:border-box; border:0; color-scheme:dark; color:var(--nav-ink);
+  font:400 1rem/1.4 Sequel,Arial,sans-serif;
+  box-shadow:0 20px 68px #09171365;
+}
+:is(.investor-menu,.investor-panel) :focus-visible { outline:2px solid var(--nav-focus); outline-offset:2px }
+:is(.investor-menu,.investor-panel)::backdrop { background:#10191566; backdrop-filter:blur(6px) }
+.investor-menu {
+  position:fixed; inset:12px 12px auto auto; margin:0; padding:0;
+  width:min(410px,calc(100% - 24px)); max-height:calc(100dvh - 24px);
+  background:var(--investor-surface); border-radius:26px; overflow:hidden;
+}
+.investor-menu[open] { display:flex; flex-direction:column }
+.investor-menu-head {
+  display:flex; align-items:center; justify-content:space-between; padding:12px 14px 11px 19px; flex:none;
+  background:var(--investor-surface);
+}
+.investor-menu-head img { display:block; width:112px; max-height:36px; object-fit:contain; object-position:left }
+.investor-menu-head .investor-icon,.investor-panel-close { background:#ffffff12; color:var(--nav-ink) }
+.investor-menu-scroll { padding:0 14px 16px; overflow:auto; overscroll-behavior:contain; scrollbar-width:thin }
+.investor-menu-scroll .investor-wallet-link {
+  display:grid; grid-template-columns:40px 1fr 17px; align-items:center; gap:10px; min-height:68px; margin-bottom:14px;
+  padding:9px 13px; border-radius:19px; background:linear-gradient(135deg,#b4ee77,#97dc60); color:#142c1a;
+  text-decoration:none;
+}
+.investor-wallet-link strong,.investor-wallet-link small { display:block }
+.investor-wallet-link strong { font:400 1.2rem/1.1 Sequel Head,Sequel,Arial,sans-serif; letter-spacing:-.025em }
+.investor-wallet-link small { margin-top:3px; font-size:.76rem; color:#274630 }
+.investor-wallet-link .investor-menu-icon { width:38px; height:38px; background:#16362416 }
+.investor-menu-group { padding:5px; border-radius:18px; background:#ffffff08; margin-bottom:10px }
+.investor-menu-group:last-child { margin-bottom:0 }
+.investor-menu-group>p {
+  margin:0; padding:6px 9px 3px; color:var(--nav-quiet);
+  font-size:.73rem; letter-spacing:.045em; text-transform:uppercase;
+}
+.investor-menu-group :is(a,button) {
+  display:grid; grid-template-columns:32px minmax(0,1fr) 17px; align-items:center; gap:9px;
+  box-sizing:border-box; width:100%; min-height:44px; padding:4px 9px; color:var(--nav-ink); background:transparent;
+  border:0; text-decoration:none; border-radius:13px; text-align:left; font:400 .91rem/1.25 Sequel,Arial,sans-serif; cursor:pointer;
+}
+.investor-menu-group :is(a,button):is(:hover,:focus-visible),.investor-menu-group .investor-current { background:#ffffff12 }
+.investor-menu-group .investor-current .investor-menu-icon { color:#173725; background:var(--nav-lime) }
+.investor-menu-group form { margin:0 }
+.investor-menu-icon { display:grid; place-items:center; width:31px; height:31px; border-radius:50%; background:#ffffff12; color:#d5e8db }
+.investor-menu-icon svg,.investor-menu-group :is(a,button)>svg,.investor-wallet-link>svg { width:16px; height:16px }
+.investor-menu-group :is(a,button)>svg { color:var(--nav-quiet) }
+.investor-panel {
+  --emblem-edge:#202824;
+  width:min(430px,calc(100% - 28px)); max-width:none; max-height:calc(100dvh - 28px);
+  padding:32px 22px 22px; border-radius:26px; background:#202824; overflow:auto; overscroll-behavior:contain;
+}
+.investor-panel[data-panel="notifications"] { background:linear-gradient(145deg,#29352d,#19221e 78%); --emblem-edge:#25302a }
+.investor-panel-close { position:absolute; inset:11px 11px auto auto; width:38px; height:38px }
+.investor-panel [data-investor-panel-body] { display:grid; justify-items:center; text-align:center }
+.investor-panel h2 { margin:15px 0 6px; font:400 1.55rem/1.1 Sequel Head,Sequel,Arial,sans-serif; letter-spacing:-.03em }
+.investor-panel p { margin:0; max-width:34ch; color:var(--nav-quiet); font-size:.91rem; line-height:1.45 }
+.investor-panel-link {
+  display:inline-flex; align-items:center; justify-content:center; gap:7px; min-height:44px; margin:19px 0 0; padding:0 16px;
+  border-radius:15px; background:var(--nav-lime); color:#1a2c1a; text-decoration:none; font-weight:600; font-size:.83rem;
+}
+.investor-panel-link svg { width:16px; height:16px }
+.investor-panel .paired-emblem { display:flex; justify-content:center; align-items:center }
+.investor-panel .paired-emblem>span {
+  display:grid; place-items:center; width:44px; height:44px; border-radius:50%; color:white; background:#123934;
+}
+.investor-panel .paired-emblem>span:first-child { background:var(--nav-lime) }
+.investor-panel .paired-emblem>span+span { margin-left:-7px; border:2px solid var(--emblem-edge) }
+.investor-panel .paired-emblem img { width:27px; height:27px; object-fit:contain }
+.investor-panel .paired-emblem svg { width:19px; height:19px }
+body:has(.investor-menu[open],.investor-panel[open]) { overflow:hidden }
+.topbar[data-investor-header] .nav-actions :is(.mobile-bell,.account) { display:none }
+.investor-chat { display:none }
+
+:is(.phone-light-preview,.phone-preview) .investor-menu {
+  inset:8px 0 auto; margin-inline:auto; width:min(374px,calc(100% - 16px)); max-height:calc(100dvh - 16px);
+}
+@media(max-width:920px) {
+  .topbar[data-investor-header] > .nav-toggle,.topbar[data-investor-header] .nav-actions .login { display:none }
+  .topbar[data-investor-header] .nav-actions { grid-column:2 / 4 }
+}
+@media(max-width:600px) {
+  .investor-menu { inset:8px 0 auto; margin-inline:auto; width:min(410px,calc(100% - 16px)); max-height:calc(100dvh - 16px) }
+  .investor-menu-scroll { padding-bottom:calc(14px + env(safe-area-inset-bottom,0px)) }
+  .investor-panel { inset:auto 0 max(8px,env(safe-area-inset-bottom,0px)); margin:0 auto; width:min(430px,calc(100% - 16px)) }
+  .investor-chat {
+    display:grid; position:fixed; right:8px; bottom:max(14px,env(safe-area-inset-bottom)); z-index:15;
+    width:54px; height:54px; color:white; background:#054a3d; box-shadow:0 2px 11px #061b1850;
+  }
+  .homepage>.investor-chat { bottom:max(86px,calc(env(safe-area-inset-bottom) + 64px)) }
+  .investor-chat svg { width:25px; height:25px }
+}
+@media(prefers-reduced-motion:no-preference) {
+  .investor-menu[open] { animation:investor-drawer-enter .32s cubic-bezier(.2,.65,.25,1) both }
+  .investor-panel[open] { animation:investor-panel-enter .27s cubic-bezier(.2,.65,.25,1) both }
+  :is(.investor-menu,.investor-panel)[open]::backdrop { animation:investor-backdrop-enter .2s ease-out both }
+  .investor-menu-group :is(a,button),.investor-panel-link,.investor-wallet-link { transition:background-color .18s,transform .18s }
+  :is(.investor-panel-link,.investor-wallet-link):active { transform:scale(.98) }
+}
+@keyframes investor-drawer-enter { from { opacity:0; translate:18px 0 } to { opacity:1; translate:0 0 } }
+@keyframes investor-panel-enter { from { opacity:0; translate:0 18px } to { opacity:1; translate:0 0 } }
+@keyframes investor-backdrop-enter { from { opacity:0 } to { opacity:1 } }
+
+.investor-alerts { list-style:none; margin:12px 0 0; padding:0; width:100%; text-align:left }
+.investor-alerts li {
+  display:grid; grid-template-columns:26px minmax(0,1fr) auto; align-items:center; gap:8px;
+  padding:9px 11px; background:#ffffff0d; border-radius:12px; margin-top:5px; font-size:.82rem;
+}
+.investor-alerts li>div>span { display:block }
+.investor-alerts small { display:block; margin-top:2px; font-size:.73rem; color:var(--nav-quiet) }
+.investor-alerts strong { font-weight:500; color:#c4ed98; white-space:nowrap }
