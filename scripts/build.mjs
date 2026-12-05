@@ -15,13 +15,13 @@ const digest = bytes => createHash('sha256').update(bytes).digest('hex').slice(0
 
 await mkdir(file('dist/server/'), { recursive: true });
 await mkdir(file('dist/public/assets/'), { recursive: true });
-const retiredWebinarDirectories = new Set(['quarterly-webinars', '2024-q3-investor-webinar-recap']);
-for (const directory of retiredWebinarDirectories) {
+const retiredHandoffDirectories = new Set(['quarterly-webinars', '2024-q3-investor-webinar-recap', 'films']);
+for (const directory of retiredHandoffDirectories) {
   await rm(file('dist/public/' + directory), { recursive: true, force: true });
 }
 await cp(file('public-handoff/'), file('dist/public/'), {
   recursive: true,
-  filter: path => !retiredWebinarDirectories.has(path.split('/').at(-1))
+  filter: path => !retiredHandoffDirectories.has(path.split('/').at(-1))
 });
 // The handoff HTML references the original hashed bundle name. Re-fingerprint the
 // locally patched entry so browsers fetch the updated loader after a deployment.
@@ -29,18 +29,26 @@ const handoffEntry = 'index_143a2918edc47b158957.js';
 const handoffEntryHash = digest(await readFile(file('dist/public/' + handoffEntry))).slice(0, 16);
 const versionedHandoffEntry = 'index_gridacre_' + handoffEntryHash + '.js';
 await rename(file('dist/public/' + handoffEntry), file('dist/public/' + versionedHandoffEntry));
-// Invalidate the captured webpack menu chunk and the runtime that points to it.
-const menuHash = 'f7ecdc596c9603ec0ac5';
-const menuChunk = '7942.7942.' + menuHash + '.js';
-const versionedMenuHash = digest(await readFile(file('dist/public/' + menuChunk)));
-await rename(file('dist/public/' + menuChunk), file('dist/public/7942.7942.' + versionedMenuHash + '.js'));
+// Fingerprint locally changed webpack chunks and the runtime that points to them.
+const patchedChunks = {
+  7942: 'f7ecdc596c9603ec0ac5',
+  4674: '9d6faf92790cfe2cc708',
+  8253: 'c39a068fd6972d9f3444'
+};
 const handoffRuntime = 'runtime_dfb5fe8b56dadbd6759b.js';
-const runtime = (await read('dist/public/' + handoffRuntime)).replace(menuHash, versionedMenuHash);
+let runtime = await read('dist/public/' + handoffRuntime);
+for (const [id, hash] of Object.entries(patchedChunks)) {
+  const prefix = 'dist/public/' + id + '.' + id + '.';
+  const chunk = prefix + hash + '.js';
+  const versionedHash = digest(await readFile(file(chunk)));
+  await rename(file(chunk), file(prefix + versionedHash + '.js'));
+  runtime = runtime.replace(id + ':"' + hash + '"', id + ':"' + versionedHash + '"');
+}
 const versionedRuntime = 'runtime_' + digest(runtime) + '.js';
 await writeFile(file('dist/public/' + versionedRuntime), runtime);
 await rm(file('dist/public/' + handoffRuntime));
 const handoffPages = (await readdir(file('public-handoff/'), { recursive: true }))
-  .filter(path => path.endsWith('.html') && !retiredWebinarDirectories.has(path.split('/')[0]));
+  .filter(path => path.endsWith('.html') && !retiredHandoffDirectories.has(path.split('/')[0]));
 await Promise.all(handoffPages.map(async path => {
   const html = await read('dist/public/' + path);
   const updated = html.replaceAll(handoffEntry, versionedHandoffEntry).replaceAll(handoffRuntime, versionedRuntime);

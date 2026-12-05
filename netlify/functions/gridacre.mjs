@@ -149,6 +149,9 @@ export function createHandler(env = process.env) {
         return request.method === 'HEAD' ? new Response(null, { headers: privateHeaders }) : json({ url: chatUrl });
       }
       if (retiredWebinars.has(pathname)) return redirect('/articles/', 308);
+      if (pathname === '/films' || pathname === '/films/index.html') {
+        return wantsPage(request) ? statusPage(request, 404) : json({ error: 'Page not found.' }, 404);
+      }
     }
     if (!supabaseUrl || !publishableKey || !secretKey || !ownerEmail) {
       return formatPageError(request, json({ error: 'Gridacre needs its Supabase and editor environment variables. See the setup guide.' }, 503));

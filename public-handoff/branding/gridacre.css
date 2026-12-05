@@ -1,0 +1,62 @@
+svg:not([data-gridacre-logo]):has(> .logo-leaf) { visibility: hidden; }
+svg[data-gridacre-logo] {
+  background-position: center;
+  background-repeat: no-repeat;
+  background-size: contain;
+}
+svg[data-gridacre-logo] > * { opacity: 0; }
+svg[data-gridacre-logo="wordmark-dark"] { background-image: url('/branding/gridacre-wordmark-dark.webp'); }
+svg[data-gridacre-logo="wordmark-light"] { background-image: url('/branding/gridacre-wordmark-light.webp'); }
+svg[data-gridacre-logo="mark-dark"] { background-image: url('/favicons/gridacre-192.png'); }
+svg[data-gridacre-logo="mark-light"] { background-image: url('/branding/gridacre-mark-light.png'); }
+[data-gridacre-unavailable] { display: none !important; }
+[data-gridacre-archive-cover] { cursor: default; }
+
+.gridacre-ira-preview {
+  position: absolute;
+  right: -140px;
+  bottom: 228px;
+  z-index: 4;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-height: 39px;
+  padding: 0 11px;
+  border-radius: 999px;
+  background: #01362e;
+  color: #fff;
+  font-size: 13px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.gridacre-ira-preview img { border-radius: 50%; background: #fff; }
+
+.gridacre-team-card { position: relative; overflow: hidden; isolation: isolate; aspect-ratio: 3 / 4; border-radius: 24px; background: #01362e; }
+.gridacre-team-portrait, .gridacre-team-portrait img { width: 100%; height: 100%; }
+.gridacre-team-portrait img { display: block; object-fit: cover; object-position: center top; }
+.gridacre-team-card::after { content: ""; position: absolute; z-index: 0; inset: 48% 0 0; background: linear-gradient(transparent, rgba(0, 25, 20, .94)); }
+.gridacre-team-details { position: absolute; z-index: 1; inset: auto 0 0; padding: 1.05rem; color: #fff; }
+.gridacre-team-details h3 { font: inherit; font-weight: 700; font-size: clamp(1.05rem, 1.6vw, 1.4rem); line-height: 1.1; margin: 0 0 .3rem; }
+.gridacre-team-details > p { font-size: .875rem; line-height: 1.2; margin: 0; }
+.gridacre-team-bio-button, .gridacre-team-bio-close { border: 1px solid currentColor; color: inherit; background: transparent; border-radius: .65rem; cursor: pointer; font: inherit; padding: .45rem .7rem; }
+.gridacre-team-bio-button { margin-top: .75rem; font-size: .8rem; }
+.gridacre-team-bio { width: min(38rem, calc(100% - 2rem)); max-height: calc(100dvh - 3rem); box-sizing: border-box; border: 0; border-radius: 24px; padding: clamp(1.25rem, 4vw, 2rem); color: #01362e; background: #fff; }
+.gridacre-team-bio::backdrop { background: rgba(0, 25, 20, .65); }
+.gridacre-team-bio-close { float: right; margin-left: .75rem; }
+.gridacre-team-bio h3 { margin-top: .35rem; }
+.gridacre-team-bio p { color: #152d26; line-height: 1.5; }
+.gridacre-team-bio-role { font-weight: 700; }
+
+.gridacre-loading-mark {
+  display: block;
+  object-fit: contain;
+  animation: gridacre-loading-pulse 1s ease-in-out infinite alternate;
+}
+.gridacre-loading-mark.is-paused { animation-play-state: paused; }
+@keyframes gridacre-loading-pulse {
+  from { opacity: .7; transform: scale(.94); }
+  to { opacity: 1; transform: scale(1.04); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .gridacre-loading-mark { animation: none; }
+}
