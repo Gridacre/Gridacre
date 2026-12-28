@@ -7,8 +7,8 @@ export default `<!doctype html>
   <meta name="theme-color" content="#0f100e">
   <title>Investor Dashboard | Gridacre</title>
   <link rel="icon" href="/assets/gridacre-mark.png">
-  <link rel="stylesheet" href="/dashboard-design/dashboard.css?v=profile-icons">
-  <script type="module" src="/dashboard-design/dashboard.js?v=profile-icons"></script>
+  <link rel="stylesheet" href="/dashboard-design/dashboard.css?v=impact-layout">
+  <script type="module" src="/dashboard-design/dashboard.js?v=unslop-polish"></script>
   <link rel="stylesheet" href="/support/chat.css">
   <script type="module" src="/support/chat.js"></script>
 </head>
@@ -94,7 +94,7 @@ export default `<!doctype html>
           </div>
         </section>
 
-        <section class="impact" aria-labelledby="impact-title">
+        <section class="impact" id="impact" aria-labelledby="impact-title">
           <div class="impact-details">
             <div class="impact-head">
               <div class="section-label"><span class="section-icon"><svg aria-hidden="true" focusable="false" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><path d="M20 4c0 9-2 14-10 14a5 5 0 0 1-5-5c0-7 7-9 15-9ZM4 20l11-11"/></svg></span><div><h2 id="impact-title">My Impact</h2></div></div>

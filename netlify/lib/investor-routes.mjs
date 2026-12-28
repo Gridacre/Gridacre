@@ -1,3 +1,4 @@
+import { investorIdentity, identityPath } from './investor-identity.mjs';
 import { renderHandoffDashboard } from './handoff-view.mjs';
 import { recurringPath, recurringRequest } from './recurring-investments.mjs';
 import { handleOrders, ordersPath } from './wallet-orders.mjs';
@@ -11,7 +12,7 @@ import { investorActivityCsv, investorDashboardPage, investorLoginPage, investor
 
 const accessName = '__Host-gridacre-investor-access';
 const refreshName = '__Host-gridacre-investor-refresh';
-const routes = new Set([...Object.keys(lightInvestorRoutes), earningsPath, '/dashboard/activity.csv', '/investor/login', '/investor/logout', '/investor/signup', '/investor/verify-email', magicConfirmPath, manageSessionsPath]);
+const routes = new Set([...Object.keys(lightInvestorRoutes), identityPath, earningsPath, '/dashboard/activity.csv', '/investor/login', '/investor/logout', '/investor/signup', '/investor/verify-email', magicConfirmPath, manageSessionsPath]);
 const magicRoutes = new Set(['/investor/signup', '/investor/login', magicConfirmPath]);
 const magicPageHeaders = { 'referrer-policy': 'strict-origin' };
 const privateHeaders = {
@@ -109,12 +110,16 @@ export function createInvestorRoutes(url, key, { cryptoEnabled = false, earnings
         return reply(request, magicRequestPage({
           signup: path === '/investor/signup' && signupEnabled,
           showSignup: signupEnabled,
-          error: 'Open gridacre.xyz directly in your browser, then request a new link.'
+          error: 'Open gridacre.xyz directly in your browser, then request a new code.'
         }), 403, undefined, magicPageHeaders);
       }
       return reply(request, 'Open the investor site to continue.', 403, 'text/plain; charset=utf-8');
     }
     if (isMagicPage) {
+      if (read && path === '/investor/login' && hasInvestorCookie(request)) {
+        const current = await authenticate(request, createSessionClient(url, key).auth, magic);
+        if (current) return redirect(request, '/dashboard', current.cookies);
+      }
       const outcome = await magic.handle(request, path);
       if (outcome.location) return redirect(request, outcome.location, outcome.session
         ? sessionCookies(outcome.session, outcome.remembered) : []);
@@ -272,13 +277,18 @@ export function createInvestorRoutes(url, key, { cryptoEnabled = false, earnings
       }), 200, undefined, {}, session.cookies);
     }
     const depositRoute = path === '/dashboard/deposits';
-    if (!read && (!(depositRoute || path === earningsPath || path === ordersPath || path === recurringPath) || method !== 'POST')) return reply(request, 'Method not allowed.', 405);
+    if (!read && (!(depositRoute || path === identityPath || path === earningsPath || path === ordersPath || path === recurringPath) || method !== 'POST')) return reply(request, 'Method not allowed.', 405);
     const session = await authenticate(request, auth, magic);
     if (!session) return redirect(request, '/investor/login', hasInvestorCookie(request) ? forgetSession() : []);
     const data = await snapshot(session.access);
     if (!data) return reply(request, investorLoginPage({
       error: 'This account does not have an investor profile. Contact Gridacre to activate access.', forbidden: true
     }), 403, undefined, {}, forgetSession());
+    if (path === identityPath) {
+      const result = await investorIdentity(request, createSessionClient(url, secretKey), session.userId);
+      return result.location ? redirect(request, result.location, session.cookies)
+        : reply(request, result.html, result.status, undefined, {}, session.cookies);
+    }
     if (path === recurringPath) {
       const client = createSessionClient(url,key,session.access);
       const service = createSessionClient(url,secretKey);

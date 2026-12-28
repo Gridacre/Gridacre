@@ -18,3 +18,40 @@ gridacre-reviews{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(1
 
 .review-skeleton { min-height: 9rem; border-radius: 20px; background: #edf1ed; }
 .public-review-status { margin-block: 1rem; }
+
+/* Improve legibility in the public handoff without changing content or layout. */
+.site :is(a, button, input, select, textarea, summary, [role="button"]):focus-visible {
+  outline:2px solid #32694b;
+  outline-offset:4px;
+}
+.site main :is(h1, h2.MuiTypography-h2) {text-wrap:balance}
+.site main h1 {line-height:1.08}
+.site main h1 + .MuiTypography-h5 {max-inline-size:46ch;line-height:1.45;text-wrap:pretty}
+@media (max-width:600px) {
+  .site main h1.MuiTypography-root {font-size:clamp(1.9rem,8vw,2.65rem)}
+  .site main h1 + .MuiTypography-h5 {font-size:1rem}
+  .site main .MuiButton-root {min-height:44px}
+}
+@media (prefers-reduced-motion:reduce) {
+  .site main .fade-in {opacity:1;transform:none;animation:none;transition:none}
+}
+@media (min-width:900px) {
+  /* Keep the Wealth portfolio carousel's overflow inside its own scroll area. */
+  .site main .MuiGrid-container:has(> .mui-1rr68v3 .mui-15o54rv) {overflow-x:clip}
+  .site main .mui-15o54rv {max-inline-size:calc(100vw - 72px)}
+}
+
+@media (max-width:599px) {
+  .site main:has(#my-impact) #energea-payoff > .MuiGrid-item {min-inline-size:0;max-inline-size:100%}
+}
+
+/* Let long glossary terms and their category label occupy separate lines. */
+.site main :has(> h1):has(> .MuiChip-root) {flex-wrap:wrap;gap:8px;min-inline-size:0}
+.site main :has(> h1):has(> .MuiChip-root) > h1 {min-inline-size:0;overflow-wrap:anywhere}
+
+@media (max-width:599px) {
+  .site main .MuiGrid-container > .mui-1rr68v3:has(> .MuiGrid-spacing-xs-10) {
+    min-inline-size:0;
+    max-inline-size:100%;
+  }
+}

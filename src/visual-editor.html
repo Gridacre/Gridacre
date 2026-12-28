@@ -16,44 +16,73 @@
 <div class="page-loader" aria-hidden="true"><img src="/assets/gridacre-mark.png" alt="" width="54" height="54"></div>
   <!-- VISUAL ADMIN NAVIGATION -->
   <main class="visual-editor">
-    <a class="visual-admin-back" href="/admin/investors?view=accounts">‹ Back to admin</a>
     <header class="visual-header">
-      <div><h1>Visual website editor</h1><p>Click a highlighted figure or detail on the page to edit it.</p></div>
+      <div><a class="visual-admin-back" href="/admin/investors?view=accounts">‹ Back to admin</a>
+      <h1>Visual website editor</h1><p id="visual-status" role="status" aria-live="polite">Loading website editor…</p></div>
       <button type="button" class="cta green" id="visual-save" disabled>Publish changes</button>
     </header>
-    <div class="visual-toolbar">
-      <label for="visual-portfolio">Page</label>
-      <select id="visual-portfolio" disabled></select>
-      <a id="visual-published" target="_blank" rel="noopener" href="/investment/5/">Open public page</a>
-      <button type="button" class="cta pale" id="visual-section" hidden>Edit this section</button>
-      <span id="visual-status" role="status" aria-live="polite">Loading portfolio editor…</span>
+    <div class="visual-workbench">
+      <nav class="visual-pages" aria-label="Website pages">
+        <h2>Pages</h2>
+        <div id="visual-pages"></div>
+        <h2>Portfolio pages</h2>
+        <div id="visual-portfolios"></div>
+      </nav>
+      <section class="visual-canvas" aria-labelledby="visual-page-title">
+        <div class="visual-canvas-toolbar">
+          <button type="button" class="visual-secondary" id="visual-home" hidden>‹ Back to Homepage</button>
+          <div><h2 id="visual-page-title" tabindex="-1">Homepage</h2><a id="visual-published" target="_blank" rel="noopener" href="/">Open public page</a></div>
+          <div class="visual-devices" role="group" aria-label="Preview size">
+            <button type="button" data-visual-device="desktop" aria-pressed="true">Desktop</button>
+            <button type="button" data-visual-device="phone" aria-pressed="false">Phone</button>
+          </div>
+          <button type="button" class="visual-secondary" id="visual-open-preview">Preview draft</button>
+        </div>
+        <p class="visual-inline-help">Select a highlighted item on the page to edit it.</p>
+        <div id="visual-frame-window" class="visual-frame-window">
+          <iframe id="visual-frame" title="Public page with editable details"></iframe>
+        </div>
+      </section>
+
     </div>
-    <iframe id="visual-frame" title="Public page with editable details"></iframe>
+    <dialog class="visual-task-dialog" id="visual-task-dialog" aria-label="Edit draft">
+      <header><span>Edit draft</span><button type="button" class="visual-secondary" id="visual-close-task">Close</button></header>
+      <div id="visual-task-content">
+      <section id="visual-inspector" class="visual-inspector" aria-label="Editing controls">
+        <p id="visual-empty">Select a highlighted detail in the preview to edit it.</p>
+        <form id="visual-field-form" hidden>
+          <h2 id="visual-title" tabindex="-1">Edit detail</h2>
+          <label for="visual-amount">Value</label>
+          <input id="visual-amount" name="value" required maxlength="140">
+          <label for="visual-note">Explanation (optional)</label>
+          <textarea id="visual-note" name="note" rows="3" maxlength="500"></textarea>
+          <div class="visual-actions">
+            <button class="visual-secondary" type="button" data-cancel>Cancel</button>
+            <button class="visual-secondary" type="button" data-restore>Use original</button>
+            <button class="cta green" type="submit">Done</button>
+          </div>
+        </form>
+        <form id="visual-site-form" hidden>
+          <h2 id="visual-site-title" tabindex="-1">Edit section</h2>
+          <div id="visual-site-fields"></div>
+          <div class="visual-actions">
+            <button class="visual-secondary" type="button" id="visual-site-cancel">Cancel</button>
+            <button class="cta green" type="submit" id="visual-site-apply">Done</button>
+          </div>
+        </form>
+        <p id="visual-site-status" role="status" aria-live="polite"></p>
+      </section>
+      </div>
+    </dialog>
+    <dialog class="visual-task-dialog visual-draft-dialog" id="visual-draft-dialog" aria-label="Draft preview">
+      <header><span>Draft preview</span><div class="visual-devices" role="group" aria-label="Draft preview size">
+        <button type="button" data-draft-device="desktop" aria-pressed="true">Desktop</button>
+        <button type="button" data-draft-device="phone" aria-pressed="false">Phone</button>
+        <button type="button" class="visual-secondary" id="visual-close-preview">Close</button>
+      </div></header>
+      <div class="visual-draft-stage"><iframe id="visual-draft-frame" title="Unpublished page preview"></iframe></div>
+    </dialog>
+    <form class="crm-mobile-signout" action="/admin/logout" method="post"><button class="text-link">Sign out</button></form>
   </main>
-  <dialog id="visual-dialog" class="visual-dialog" aria-labelledby="visual-title">
-    <form id="visual-field-form">
-      <h2 id="visual-title">Edit detail</h2>
-      <label for="visual-amount">Value</label>
-      <input id="visual-amount" name="value" required maxlength="140">
-      <label for="visual-note">Explanation shown beside the value (optional)</label>
-      <textarea id="visual-note" name="note" rows="3" maxlength="500"></textarea>
-      <div class="visual-dialog-actions">
-        <button class="cta pale" type="button" data-cancel>Cancel</button>
-        <button class="cta pale" type="button" data-restore>Use original</button>
-        <button class="cta green" type="submit">Apply to draft</button>
-      </div>
-    </form>
-  </dialog>
-  <dialog id="visual-site-dialog" class="visual-dialog visual-site-dialog" aria-labelledby="visual-site-title">
-    <form id="visual-site-form">
-      <h2 id="visual-site-title">Edit section</h2>
-      <div id="visual-site-fields"></div>
-      <p id="visual-site-status" role="status"></p>
-      <div class="visual-dialog-actions">
-        <button class="cta pale" type="button" id="visual-site-cancel">Cancel</button>
-        <button class="cta green" type="submit" id="visual-site-apply">Apply to draft</button>
-      </div>
-    </form>
-  </dialog>
 </body>
 </html>

@@ -13,3 +13,6 @@
 [data-gridacre-setting][role="button"]{outline:1px dashed #318000;outline-offset:3px}
 
 [data-gridacre-card-irr][role="button"]{outline:1px dashed #318000;outline-offset:4px;cursor:pointer}
+
+[data-gridacre-setting]:not(button) { cursor:pointer }
+[data-gridacre-setting]:not(button):is(:hover,:focus-visible) { outline:2px solid #8ad754; outline-offset:4px }

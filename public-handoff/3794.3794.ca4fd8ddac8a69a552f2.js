@@ -43,7 +43,7 @@ function portfolioMetricValues(group,groupIndex,id,portfolioEditor){
       value:portfolioEditor.editing?(0,P.jsx)("button",{
         type:"button",className:"gridacre-editable-value","data-portfolio-field":field,
         onClick:event=>window.parent.postMessage({
-          type:"gridacre-portfolio-select",id,field,value:event.currentTarget.textContent.trim()
+          type:"gridacre-portfolio-select",id,field,value:event.currentTarget.textContent.trim(),rect:event.currentTarget.getBoundingClientRect().toJSON()
         },location.origin),
         children:value
       }):value,

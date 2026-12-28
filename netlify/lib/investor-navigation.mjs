@@ -101,7 +101,7 @@ export function investorOverlays({ preview = false, logo, dashboard = preview ? 
   const shortcuts = [
     menuItem('My Dashboard', 'home', dashboard, null, current === dashboard ? 'investor-current' : ''),
     panel('notifications'), menuItem('Auto-Invest', 'repeat', preview ? '/dashboard-recurring.html' : '/dashboard/recurring'),
-    panel('reinvest', 'Reinvest Dividends'), menuItem('Crypto Deposit','cash',deposit), panel('documents'), panel('settings')
+    panel('reinvest', 'Reinvest Dividends'), menuItem('Crypto Deposit','cash',deposit), panel('documents'), menuItem('Identity verification','document',preview ? '/dashboard-identity.html' : '/dashboard/identity'), panel('settings')
   ];
   const linksByScreen = dashboardLinks.map(([label, href]) =>
     menuItem(label, /Asset/.test(label) ? 'globe' : 'chart', href, null, current === href ? 'investor-current' : ''));

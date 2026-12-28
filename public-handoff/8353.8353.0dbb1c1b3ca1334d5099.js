@@ -10,7 +10,7 @@
   if(reports===null)return (0,k.jsx)("p",{children:"Loading annual reports…"});
   if(!reports.length)return (0,k.jsx)("p",{children:"No annual report PDFs have been published yet."});
   return reports.map((report,index)=>(0,k.jsx)(i.Ay,{item:!0,xs:12,sm:6,md:4,children:(0,k.jsxs)("article",{
-    style:{background:"#f4f5f2",borderRadius:"20px",overflow:"hidden"},
+    "data-gridacre-setting":"reports","data-gridacre-index":index,style:{background:"#f4f5f2",borderRadius:"20px",overflow:"hidden"},
     children:[
       (0,k.jsx)("img",{src:"/branding/media/report-cover.webp",width:"720",alt:"",style:{display:"block",width:"100%",height:"auto"}}),
       (0,k.jsx)(c.A,{component:"h3",variant:"h5",style:{padding:"1rem 1rem .5rem"},children:report.title}),

@@ -143,6 +143,9 @@ const sources = {
 
 export { fileSignature, filePattern, imageTypes, imageLimit, pdfLimit, publicFilename, mediaPrefix, isEditorPath };
 
+const visualHeroFields = ['heroLead', 'heroAccent', 'heroLine', 'heroSubtitle'];
+const visualHero = content => Object.fromEntries(visualHeroFields.map(key => [key, content[key]]));
+
 function isEditorPath(path) {
   return path === '/admin' || path === '/admin/visual' || path === '/api/editor' || path === '/api/editor/portfolio-details' || path === '/api/editor/career-applications' || path === '/api/preview' || path.startsWith('/api/theme/');
 }
@@ -157,7 +160,7 @@ export default {
         const { content, theme, portfolioDetails, presentation } = await getContent(env.contentStore);
         return json({
           portfolioDetails, presentation,
-          figures: parsePublicFigures(content),
+          figures: parsePublicFigures(content), heroCopy: visualHero(content),
           reports: theme.pages['/annual-report']?.documents ?? []
         });
       }
@@ -165,7 +168,7 @@ export default {
         const { content, theme, portfolioDetails, presentation, revision } = await getContent(env.contentStore);
         const figures = Object.fromEntries(Object.keys(websiteFigureFields).map(key => [key, content[key]]));
         return json({ portfolioDetails, revision, portfolios: editablePortfolios, fields: portfolioDetailLabels,
-          figures, figureFields: websiteFigureFields, presentation, reports: theme.pages['/annual-report']?.documents ?? [] });
+          figures, figureFields: websiteFigureFields, heroCopy: visualHero(content), presentation, reports: theme.pages['/annual-report']?.documents ?? [] });
       }
       if (path === '/api/editor/portfolio-details' && request.method === 'PUT') {
         if (request.headers.get('origin') !== url.origin || !request.headers.get('content-type')?.startsWith('application/json')) {
@@ -183,7 +186,8 @@ export default {
         if (stored.revision !== data.revision) return json({ error: 'Someone has published changes. Reload the editor before trying again.' }, 409);
         const figures = Object.fromEntries(Object.keys(websiteFigureFields)
           .map(key => [key, data.figures?.[key] ?? stored.content[key]]));
-        const content = validate({ ...stored.content, ...figures });
+        const heroCopy = Object.fromEntries(visualHeroFields.map(key => [key, data.heroCopy?.[key] ?? stored.content[key]]));
+        const content = validate({ ...stored.content, ...figures, ...heroCopy });
         const presentation = data.presentation === undefined ? stored.presentation : validatePresentation(data.presentation);
         let theme = stored.theme;
         if (data.reports !== undefined) {
@@ -198,7 +202,7 @@ export default {
         if (!await env.contentStore.save(JSON.stringify({ ...content, theme, portfolioDetails, presentation }), data.revision)) {
           return json({ error: 'Someone has published changes. Reload the editor before trying again.' }, 409);
         }
-        return json({ portfolioDetails, figures, presentation, reports: theme.pages['/annual-report']?.documents ?? [], revision: data.revision + 1 });
+        return json({ portfolioDetails, figures, heroCopy: visualHero(content), presentation, reports: theme.pages['/annual-report']?.documents ?? [], revision: data.revision + 1 });
       }
       if (path === '/api/editor/career-applications' && request.method === 'GET') {
         return json(await env.careerApplications?.list() ?? []);
@@ -288,8 +292,8 @@ export default {
       if (file) return serveMedia(request, env.BUCKET, file[1]);
       if (Object.hasOwn(sources, path)) {
         const [source, mime] = sources[path];
-        const body = path === '/admin' && env.directUploads
-          ? source.replace('<!-- HOST SETTINGS -->', '<meta name="gridacre-upload" content="direct">')
+        const body = path === '/admin'
+          ? source.replace('<!-- HOST SETTINGS -->', env.directUploads ? '<meta name="gridacre-upload" content="direct">' : '')
             .replace('<body class="editor theme-editor">', '<body class="editor theme-editor crm-shell crm-site-editor">' + renderAdminNavigation('editor'))
             .replace('<!-- EDITOR SESSION -->', '<form class="crm-mobile-signout" action="/admin/logout" method="post"><button class="text-link">Sign out</button></form>')
           : source;

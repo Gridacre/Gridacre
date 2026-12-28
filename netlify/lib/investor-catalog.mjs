@@ -51,7 +51,7 @@ function assetMap(paths, portfolio, preview, embedded, active) {
     <div><canvas data-project-globe data-lime-pins${embedded ? ' data-auto-rotate' : ''} data-center-longitude="${portfolio.assets[0]?.longitude ?? 0}" data-center-latitude="${portfolio.assets[0]?.latitude ?? 0}" aria-label="Globe of portfolio projects"></canvas></div>
     <div class="asset-list">${(embedded ? portfolio.assets.slice(0, 8) : portfolio.assets).map(asset => {
       const name = escape(asset.name);
-      const photo = `<img loading="lazy" src="${projectPhoto(asset,portfolio.image)}"${embedded ? ` data-project-fallback="/assets/index-${portfolio.image}.webp"` : ''} alt="">`;
+      const photo = `<img loading="lazy" src="${projectPhoto(asset,portfolio.image)}" data-project-fallback="/assets/index-${portfolio.image}.webp" alt="">`;
       const label = `<span>${escape(portfolio.title)}</span>`;
       const projectUrl = preview ? '/dashboard-project-'+asset.id+'.html' : paths.project+'?asset='+asset.id;
       const locate = `data-longitude="${asset.longitude}" data-latitude="${asset.latitude}" data-project="${name}" data-project-name="${name}" aria-label="Locate ${name} on globe" aria-pressed="false"`;

@@ -76,7 +76,8 @@ function chart() {
   }
   const unit = width > 800 ? 1.85 : width > 500 ? 1.45 : 1.15;
   const left = 8 * unit;
-  const right = width - 26 * unit;
+  const compact = width < 500;
+  const right = width - (compact ? 52 : 26 * unit);
   const top = 22 * unit;
   const bottom = height - 8 * unit;
   const values = points.map(point => point.value);
@@ -89,17 +90,18 @@ function chart() {
   const y = value => bottom - (bottom - top) * (value - low) / (high - low);
   geometry = { x, y, left, right, top, bottom, width, points };
 
-  ctx.font = `${6.7 * unit}px Geist, Arial, sans-serif`;
+  ctx.font = `${compact ? 10 : 6.7 * unit}px Geist, Arial, sans-serif`;
   ctx.textBaseline = 'middle';
-  ctx.fillStyle = '#aeb4a9';
-  for (let row = 0; row <= 8; row++) {
-    const value = high - (high - low) * row / 8;
+  ctx.fillStyle = '#b8c0b2';
+  const ticks = compact ? 4 : 8;
+  for (let row = 0; row <= ticks; row++) {
+    const value = high - (high - low) * row / ticks;
     const line = y(value);
-    if (row === 0 || row === 8 || row === 2) {
+    if (row === 0 || row === ticks || row === 2) {
       ctx.strokeStyle = '#b4c4ae19';
       ctx.beginPath(); ctx.moveTo(left, line); ctx.lineTo(right, line); ctx.stroke();
     }
-    ctx.fillText(axisCurrency.format(value), right + 4 * unit, line, 21 * unit);
+    ctx.fillText(axisCurrency.format(value), right + 4 * unit, line, compact ? 46 : 21 * unit);
   }
 
   const stroke = ctx.createLinearGradient(left, 0, right, 0);
@@ -120,19 +122,20 @@ function chart() {
   ctx.strokeStyle = stroke; ctx.lineWidth = Math.max(1.25, unit * 1.5); ctx.lineJoin = 'round'; ctx.stroke();
 
   const ending = points.length - 1;
-  const index = state.point ?? Math.round(ending * .84);
+  const index = state.point ?? (compact ? ending : Math.round(ending * .84));
   const point = points[index];
   ctx.strokeStyle = '#c6dcbc51'; ctx.lineWidth = 1; ctx.setLineDash([3, 3]);
   ctx.beginPath(); ctx.moveTo(x(index), y(point.value)); ctx.lineTo(x(index), bottom); ctx.stroke(); ctx.setLineDash([]);
-  for (const [mark, size] of [[ending, 3.1], [index, 2.5]]) {
+  for (const [mark, size] of index === ending ? [[ending, 3.1]] : [[ending, 3.1], [index, 2.5]]) {
     ctx.beginPath(); ctx.arc(x(mark), y(points[mark].value), size * unit, 0, Math.PI * 2);
     ctx.fillStyle = '#1b2820'; ctx.fill(); ctx.lineWidth = 1.2 * unit; ctx.strokeStyle = '#b9dda5'; ctx.stroke();
   }
 
   const tip = $('#chart-tip');
-  tip.hidden = false;
+  tip.hidden = compact && state.point === null;
+  if (tip.hidden) return;
   tip.innerHTML = `<time>${dateLabel.format(point.date)}</time><div><span>Market value</span><strong>${dollars(point.value)}</strong></div><div><span>Dividends paid</span><strong>${dollars(point.dividends)}</strong></div>`;
-  tip.style.left = `${Math.max(4, Math.min(x(index) - tip.offsetWidth / 2, width - tip.offsetWidth - 10))}px`;
+  tip.style.left = `${Math.max(4, Math.min(x(index) - tip.offsetWidth / 2, (compact ? right : width) - tip.offsetWidth - 6))}px`;
   tip.style.top = `${state.point === null ? bottom - tip.offsetHeight - 12 : Math.max(2, Math.min(bottom - tip.offsetHeight, y(point.value) - tip.offsetHeight - 11))}px`;
 }
 
@@ -317,7 +320,7 @@ function openInformation(name) {
       ...(features.earnings ? [['Earnings and withdrawals', '/dashboard/earnings']] : []),
       ['Portfolio assets', '/dashboard/assets'], ['Historical performance', '/dashboard/historical'],
       ['Returns calculator', '/dashboard/calculator'], ['Dividends', '/dashboard/dividends'], ['My impact', '/dashboard/impact'],
-      ['Account activity', '/dashboard/activity.csv'], ['Manage signed-in devices', '/investor/sessions']
+      ['Account activity', '/dashboard/activity.csv'], ['Manage signed-in devices', '/investor/sessions'], ['Identity verification', '/dashboard/identity']
     ];
     openDialog('Account settings', links.map(([label, path]) => `<div class="doc"><a href="${path}">${label}</a></div>`).join('')
       + '<form action="/investor/logout" method="post"><button class="button light" type="submit">Sign out</button></form>');

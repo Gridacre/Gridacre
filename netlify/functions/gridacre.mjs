@@ -1,3 +1,4 @@
+import { adminIdentity, adminIdentityPath } from '../lib/investor-identity.mjs';
 import { maintenanceMode, notFoundPage, unavailablePage } from '../../dist/server/status-pages.js';
 import { adminOrders, adminOrdersPath } from '../lib/wallet-orders.mjs';
 import { adminEarnings, adminEarningsPath } from '../lib/manual-earnings.mjs';
@@ -94,7 +95,7 @@ async function signIn(request, auth, ownerEmail) {
   if (email !== ownerEmail || !password) return loginPage(message, request.method, 401);
   const { data } = await auth.signInWithPassword({ email, password });
   if (!data.session || !ownerUser(data.user, ownerEmail)) return loginPage(message, request.method, 401);
-  return redirect('/admin', 303, sessionCookies(data.session));
+  return redirect('/admin/visual', 303, sessionCookies(data.session));
 }
 
 async function handleUpload(request, path, stores) {
@@ -131,7 +132,7 @@ export function createHandler(env = process.env) {
   const earningsEnabled = env.GRIDACRE_MANUAL_EARNINGS_ENABLED === 'true';
   const ordersEnabled = earningsEnabled && env.GRIDACRE_WALLET_ORDERS_ENABLED === 'true';
   const recurringEnabled = ordersEnabled && env.GRIDACRE_RECURRING_ENABLED === 'true';
-  const operationsPaths = new Set([adminInvestorsPath, adminEarningsPath, adminOrdersPath, supportInboxPath, supportInboxDataPath]);
+  const operationsPaths = new Set([adminIdentityPath, adminInvestorsPath, adminEarningsPath, adminOrdersPath, supportInboxPath, supportInboxDataPath]);
   const investorRoute = createInvestorRoutes(supabaseUrl, publishableKey, {
     cryptoEnabled: env.GRIDACRE_CRYPTO_DEPOSITS_ENABLED === 'true', signupEnabled, earningsEnabled, ordersEnabled, recurringEnabled,
     passwordless: env.GRIDACRE_PASSWORDLESS_ENABLED === 'true', siteUrl: env.GRIDACRE_SITE_URL, secretKey, ownerEmail
@@ -203,6 +204,8 @@ export function createHandler(env = process.env) {
         response = read ? supportInboxPage(request) : json({ error: 'Method not allowed.' }, 405);
       } else if (path === supportInboxDataPath) {
         response = await supportInboxData(request, serviceClient);
+      } else if (path === adminIdentityPath) {
+        response = await adminIdentity(request, serviceClient);
       } else if (path === adminInvestorsPath) {
         response = await adminInvestors(request, serviceClient);
       } else if (path === adminEarningsPath) {

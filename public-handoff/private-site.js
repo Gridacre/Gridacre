@@ -1,4 +1,7 @@
 (() => {
+  const homeRail = document.createElement('script');
+  homeRail.src = '/branding/home-portfolio-rail.js';
+  document.head.append(homeRail);
   const chatStyles = document.createElement('link');
   chatStyles.rel = 'stylesheet';
   chatStyles.href = '/support/chat.css';
@@ -64,7 +67,7 @@
       }
     }
     const product = data.getBlendedProduct;
-    if (figures && product?.id === 1 && product.projectedCOCYield) {
+    if (figures && String(product?.id) === '1' && product.projectedCOCYield) {
       data.getBlendedProduct = {
         ...product, projectedCOCYield: `${figures.targetIrrLow}-${figures.targetIrrHigh}%`
       };
@@ -75,6 +78,9 @@
       return parts ? Number(parts[1].replaceAll(',', '')) * ({ k: 1e3, m: 1e6, b: 1e9 }[parts[2]?.toLowerCase()] ?? 1) : NaN;
     };
     function publishedCard(portfolio) {
+      if (String(portfolio.id) === '1' && figures?.targetIrrLow != null && figures?.targetIrrHigh != null) {
+        return { ...portfolio, projectedCOCYield: `${figures.targetIrrLow}-${figures.targetIrrHigh}%` };
+      }
       const changes = portfolioDetails?.[portfolio.id];
       if (!changes) return portfolio;
       const irr = number(changes.irr?.value);
@@ -174,17 +180,18 @@
     if (isVisualEditor && portfolio) {
       event.preventDefault();
       event.stopImmediatePropagation();
-      window.parent.postMessage({
-        type: 'gridacre-portfolio-select', id: portfolio.dataset.gridacreCardIrr,
-        field: 'irr', value: portfolio.textContent.trim()
-      }, location.origin);
+      const rect = portfolio.getBoundingClientRect().toJSON();
+      window.parent.postMessage(portfolio.dataset.gridacreCardIrr === '1'
+        ? { type: 'gridacre-site-select', field: 'targetIrr', rect }
+        : { type: 'gridacre-portfolio-select', id: portfolio.dataset.gridacreCardIrr, rect,
+          field: 'irr', value: portfolio.textContent.trim() }, location.origin);
       return;
     }
     const marker = event.target.closest('[data-gridacre-setting]');
     if (isVisualEditor && marker) {
       event.preventDefault();
       event.stopImmediatePropagation();
-      window.parent.postMessage({ type: 'gridacre-site-select', field: marker.dataset.gridacreSetting }, location.origin);
+      window.parent.postMessage({ type: 'gridacre-site-select', field: marker.dataset.gridacreSetting, index: marker.hasAttribute('data-gridacre-index') ? Number(marker.dataset.gridacreIndex) : undefined, rect: marker.getBoundingClientRect().toJSON() }, location.origin);
       return;
     }
     const control = event.target.closest('a, button, [role="button"]');
@@ -198,6 +205,10 @@
     if (isVisualEditor && control instanceof HTMLAnchorElement) {
       event.preventDefault();
       event.stopImmediatePropagation();
+      const url = new URL(control.href, location.href);
+      if (url.origin === location.origin && /^\/product\/1\/?$/.test(url.pathname)) {
+        window.parent.postMessage({ type: 'gridacre-preview-index' }, location.origin);
+      }
       return;
     }
     if (control instanceof HTMLAnchorElement) localizeLink(control);
@@ -213,8 +224,18 @@
       location.assign('/login/');
     }
   }, true);
+  if (isVisualEditor) {
+    function enableCanvasTargets() {
+      for (const marker of document.querySelectorAll(':is([data-gridacre-setting],[data-gridacre-card-irr]):not(button):not([role="button"])')) {
+        marker.tabIndex = 0;
+        marker.setAttribute('role', 'button');
+      }
+    }
+    new MutationObserver(enableCanvasTargets).observe(document.documentElement, { childList:true, subtree:true });
+    enableCanvasTargets();
+  }
   if (isVisualEditor) document.addEventListener('keydown', event => {
-    if ((event.key === 'Enter' || event.key === ' ') && event.target.matches('[data-gridacre-card-irr]')) {
+    if ((event.key === 'Enter' || event.key === ' ') && event.target.matches('[data-gridacre-card-irr],[data-gridacre-setting]:not(button)')) {
       event.preventDefault();
       event.target.click();
     }

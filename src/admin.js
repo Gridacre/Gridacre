@@ -28,6 +28,8 @@ let device = 'desktop';
 let activePanel = 'text';
 let displayedPage;
 let restoreScroll = 0;
+let refreshTimer;
+let savedDraft;
 
 function setBusy(value) {
   busy = value;
@@ -104,20 +106,20 @@ function inputLabel(key) {
 }
 function renderFields(groups, content) {
   const brandFields = document.querySelector('#brand-fields');
-  const templateFields = document.createElement('details');
+  const templateFields = document.createElement('section');
   templateFields.id = 'template-fields';
   templateFields.className = 'studio-template-fields';
-  const templateLabel = document.createElement('summary');
+  const templateLabel = document.createElement('h4');
   templateLabel.textContent = 'Template text';
   templateFields.append(templateLabel);
   const pageCopy = document.querySelector('#theme-page-copy');
   pageCopy.before(templateFields);
   for (const [group, values] of Object.entries(groups)) {
-    const section = document.createElement('details');
+    const section = document.createElement('section');
+    section.className = 'studio-field-group';
     const brand = group === 'Brand and navigation';
-    section.open = brand || group === 'Public website figures';
     if (!brand) section.dataset.templatePage = group === 'Solarize Africa' ? '/investment/9' : '/';
-    const summary = document.createElement('summary');
+    const summary = document.createElement('h5');
     summary.textContent = group;
     const grid = document.createElement('div');
     grid.className = 'editor-grid';
@@ -142,7 +144,7 @@ function updatePageContext() {
   publishedLink.href = path;
   const template = document.querySelector('#template-fields');
   template.hidden = !['/', '/investment/9'].includes(path);
-  template.querySelector('summary').textContent = path === '/' ? 'Homepage headline & template text' : 'Portfolio heading & template text';
+  template.querySelector('h4').textContent = path === '/' ? 'Homepage headline & template text' : 'Portfolio heading & template text';
   for (const group of template.querySelectorAll('[data-template-page]')) group.hidden = group.dataset.templatePage !== path;
 }
 
@@ -152,14 +154,12 @@ function collect() {
 function showInvalid() {
   for (const [key, control] of inputs) {
     if (control.validity.valid && control.value.trim()) continue;
-    const group = control.closest('details');
+    const group = control.closest('.studio-field-group');
     if (group.dataset.templatePage && mediaPage.value !== group.dataset.templatePage) {
       mediaPage.value = group.dataset.templatePage;
       mediaPage.dispatchEvent(new Event('change'));
     }
-    group.open = true;
     const template = group.closest('#template-fields');
-    if (template) template.open = true;
     showView(template ? 'text' : 'brand', false);
     control.focus();
     status.textContent = 'Fill in ' + inputLabel(key) + '.';
@@ -224,6 +224,7 @@ document.querySelector('#reset-logo').addEventListener('click', () => {
   upload.value = '';
   setLogo('');
   status.textContent = 'Gridacre logo restored in this draft.';
+  noteDraftChange();
 });
 
 form.addEventListener('submit', async event => {
@@ -231,9 +232,11 @@ form.addEventListener('submit', async event => {
   if (busy || uploading || showInvalid()) return;
   setBusy(true);
   status.textContent = 'Saving…';
+  const submittedDraft = draftFingerprint();
   try {
     const result = await (await send('/api/editor', 'PUT')).json();
     revision = result.revision;
+    savedDraft = submittedDraft;
     status.textContent = 'Changes saved.';
     void refreshPreview();
   } catch (error) {
@@ -250,9 +253,25 @@ mediaPage.addEventListener('change', () => {
 form.addEventListener('keydown', event => {
   if (event.key === 'Enter' && event.target.type === 'search') event.preventDefault();
 });
+function noteDraftChange() {
+  clearTimeout(refreshTimer);
+  previewStatus.textContent = 'Draft changed';
+  if (!busy && !uploading && (!phone.matches || studio.dataset.view === 'preview')) {
+    refreshTimer = setTimeout(() => {
+      if (!busy && !uploading) void refreshPreview();
+    }, 500);
+  }
+}
 form.addEventListener('input', event => {
-  if (event.target.closest('.studio-panels') && event.target.type !== 'search') {
-    previewStatus.textContent = 'Refresh to see edits';
+  if (event.target.closest('.studio-panels') && event.target.type !== 'search' && event.target.type !== 'file') noteDraftChange();
+});
+function draftFingerprint() {
+  return JSON.stringify([collect(), editor?.snapshot()]);
+}
+window.addEventListener('beforeunload', event => {
+  if (savedDraft && draftFingerprint() !== savedDraft) {
+    event.preventDefault();
+    event.returnValue = '';
   }
 });
 
@@ -269,6 +288,7 @@ try {
     value => { uploading = value; setBusy(busy); }
   );
   updatePageContext();
+  savedDraft = draftFingerprint();
   status.textContent = 'Ready to edit.';
   setBusy(false);
   void refreshPreview();

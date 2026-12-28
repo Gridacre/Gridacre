@@ -158,6 +158,62 @@ export async function mountThemeEditor(initial, notify, setUploading) {
     page.documents.push({ title: item.name.replace(/\.pdf$/i, '').slice(0, 140) || 'Document', url: item.url });
   }
 
+  function openMediaPicker(trigger, slot, kind, page) {
+    const dialog = make('dialog', '', { class: 'studio-media-picker', 'aria-label': 'Replace ' + slot.label });
+    const heading = make('h2', 'Replace ' + slot.label);
+    const done = button('Close', () => dialog.close());
+    const toolbar = make('div', '', { class: 'studio-media-toolbar' });
+    toolbar.append(heading, done);
+    dialog.append(toolbar);
+    const library = make('div', '', { class: 'studio-media-grid' });
+    const search = make('input', '', { type: 'search', placeholder: 'Search uploaded files', 'aria-label': 'Search uploaded files' });
+    const choices = [...items.values()].filter(item => item.kind === kind).sort((a, b) => a.name.localeCompare(b.name));
+    function filter() {
+      const visible = choices.filter(item => item.name.toLowerCase().includes(search.value.trim().toLowerCase()));
+      library.replaceChildren(...visible.map(item => {
+        const itemButton = button(item.name, () => {
+          page.media[slot.key] = item.url;
+          dialog.close();
+          renderPageMedia();
+          notify('Replacement selected. Save changes to publish it.');
+        }, 'studio-media-tile');
+        if (kind === 'image') itemButton.prepend(make('img', '', { src: item.url, alt: '', loading: 'lazy' }));
+        return itemButton;
+      }));
+      if (!visible.length) library.append(make('p', 'No matching files in the library.'));
+    }
+    search.addEventListener('input', filter);
+    const uploadField = make('input', '', { type: 'file', accept: formats[kind], 'aria-label': 'Upload replacement for ' + slot.label });
+    uploadField.addEventListener('change', () => {
+      const file = uploadField.files[0];
+      if (!file) return;
+      dialog.close();
+      void upload(file, kind, item => { page.media[slot.key] = item.url; });
+    });
+    dialog.append(search, library, uploadField);
+    if (page.media[slot.key]) dialog.append(button('Restore original', () => {
+      delete page.media[slot.key];
+      dialog.close();
+      renderPageMedia();
+      notify('Original restored in this draft.');
+    }));
+    document.body.append(dialog);
+    const origin = trigger.getBoundingClientRect();
+    filter();
+    dialog.showModal();
+    const target = dialog.getBoundingClientRect();
+    if (!matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      const x = origin.left + origin.width / 2 - target.left - target.width / 2;
+      const y = origin.top + origin.height / 2 - target.top - target.height / 2;
+      dialog.animate([{ transform: `translate(${x}px,${y}px) scale(.8)`, opacity: .2 }, { transform: 'none', opacity: 1 }],
+        { duration: 350, easing: 'cubic-bezier(.22,1,.36,1)' });
+    }
+    dialog.addEventListener('close', () => {
+      dialog.remove();
+      (trigger.isConnected ? trigger : document.querySelector('[data-studio-view="images"]'))?.focus({ preventScroll: true });
+    }, { once: true });
+  }
+
   function renderPageMedia() {
     const page = pageSettings();
     const groups = { image: [], pdf: [], text: [] };
@@ -201,24 +257,8 @@ export async function mountThemeEditor(initial, notify, setUploading) {
         }
         const description = make('div', '', { class: 'theme-slot-main' });
         description.append(make('strong', slot.label));
-        const replace = mediaSelect(kind, 'Choose from library');
-        if (current) replace.value = current;
-        replace.addEventListener('change', () => {
-          if (!replace.value) return;
-          page.media[slot.key] = replace.value;
-          renderPageMedia();
-          notify('Replacement selected. Save changes to apply it.');
-        });
-        const uploadField = make('input', '', { type: 'file', accept: formats[kind], 'aria-label': 'Upload replacement for ' + slot.label });
-        uploadField.addEventListener('change', () => upload(uploadField.files[0], kind, item => {
-          page.media[slot.key] = item.url;
-        }));
-        description.append(replace, uploadField);
-        if (current) description.append(button('Restore original', () => {
-          delete page.media[slot.key];
-          renderPageMedia();
-          notify('Original restored in this draft.');
-        }));
+        const replace = button('Replace ' + (kind === 'image' ? 'image' : 'PDF'), () => openMediaPicker(replace, slot, kind, page), 'cta pale');
+        description.append(replace);
         card.append(description);
         section.append(card);
       }
@@ -278,9 +318,49 @@ export async function mountThemeEditor(initial, notify, setUploading) {
   }
 
   function updatePages(pages) {
-    const options = pages.sort((a, b) => a.value === '/' ? -1 : b.value === '/' ? 1 : a.label.localeCompare(b.label));
+    const options = [...pages].sort((a, b) => a.value === '/' ? -1 : b.value === '/' ? 1 : a.label.localeCompare(b.label));
+    const search = document.getElementById('studio-page-search');
+    const results = document.getElementById('studio-page-results');
+    const empty = document.getElementById('studio-page-empty');
+    const current = document.getElementById('studio-current-page');
+    const requested = new URLSearchParams(location.search).get('page');
     mediaPage.replaceChildren(...options.map(option => new Option(option.label, option.value)));
-    mediaPage.addEventListener('change', () => void loadSlots());
+    if (options.some(option => option.value === requested)) mediaPage.value = requested;
+    const pageButtons = options.map(option => {
+      const entry = button(option.label, () => {
+        if (mediaPage.value === option.value) return;
+        mediaPage.value = option.value;
+        mediaPage.dispatchEvent(new Event('change'));
+      }, 'studio-page-entry');
+      entry.dataset.page = option.value;
+      return [entry, (option.label + ' ' + option.value).toLocaleLowerCase()];
+    });
+    results.replaceChildren(...pageButtons.map(([entry]) => entry));
+    function updateSelection() {
+      current.textContent = mediaPage.selectedOptions[0]?.text || 'Homepage';
+      for (const [entry] of pageButtons) {
+        if (entry.dataset.page === mediaPage.value) entry.setAttribute('aria-current', 'page');
+        else entry.removeAttribute('aria-current');
+      }
+    }
+    search.addEventListener('input', () => {
+      const term = search.value.trim().toLocaleLowerCase();
+      let matches = 0;
+      for (const [entry, text] of pageButtons) {
+        entry.hidden = !text.includes(term);
+        if (!entry.hidden) matches++;
+      }
+      empty.hidden = matches > 0;
+    });
+    mediaPage.addEventListener('change', () => {
+      const url = new URL(location.href);
+      if (mediaPage.value === '/') url.searchParams.delete('page');
+      else url.searchParams.set('page', mediaPage.value);
+      history.replaceState(null, '', url);
+      updateSelection();
+      void loadSlots();
+    });
+    updateSelection();
   }
 
   async function loadLibrary() {

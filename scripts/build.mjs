@@ -31,9 +31,18 @@ const versionedHandoffEntry = 'index_gridacre_' + handoffEntryHash + '.js';
 await rename(file('dist/public/' + handoffEntry), file('dist/public/' + versionedHandoffEntry));
 // Fingerprint locally changed webpack chunks and the runtime that points to them.
 const patchedChunks = {
+  77: '774c0cfde83f1f809574',
+  2707: '98d64d6ec5f6bcdc80c1',
+  3794: 'ca4fd8ddac8a69a552f2',
   7942: 'f7ecdc596c9603ec0ac5',
   4674: '9d6faf92790cfe2cc708',
-  8253: 'c39a068fd6972d9f3444'
+  5545: 'e25e8bff04999e0af482',
+  7060: '47b6cef02cd8037faf69',
+  9934: 'a1e767ed39dbd433638a',
+  8253: 'c39a068fd6972d9f3444',
+  8353: '0dbb1c1b3ca1334d5099',
+  8936: '9de14bbc743cab963e06',
+  9776: '3896115afa27e1b5642b'
 };
 const handoffRuntime = 'runtime_dfb5fe8b56dadbd6759b.js';
 let runtime = await read('dist/public/' + handoffRuntime);
@@ -51,7 +60,12 @@ const handoffPages = (await readdir(file('public-handoff/'), { recursive: true }
   .filter(path => path.endsWith('.html') && !retiredHandoffDirectories.has(path.split('/')[0]));
 await Promise.all(handoffPages.map(async path => {
   const html = await read('dist/public/' + path);
-  const updated = html.replaceAll(handoffEntry, versionedHandoffEntry).replaceAll(handoffRuntime, versionedRuntime);
+  let updated = html.replaceAll(handoffEntry, versionedHandoffEntry).replaceAll(handoffRuntime, versionedRuntime);
+  // The navigation can mount before the article loads. Keep the static
+  // content and its anchors until the client has rendered an article title.
+  if (updated.includes('id="article-post-static-fallback"')) {
+    updated = updated.replace('if (root.childElementCount > 0) {', "if (root.querySelector('main h1')) {");
+  }
   if (updated !== html) await writeFile(file('dist/public/' + path), updated);
 }));
 // Keep large captured query results off pages that never request them.

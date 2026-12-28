@@ -93,8 +93,10 @@ class GridacreReviews extends HTMLElement {
         : editMode ? 'Add a review, then publish it to display it here.' : 'No reviews have been published yet.';
       this.append(create('p', message, 'public-review-status'));
     }
-    for (const review of reviews) {
+    for (const [index, review] of reviews.entries()) {
       const card = create('article', '', 'public-review');
+      card.dataset.gridacreSetting = 'reviews';
+      card.dataset.gridacreIndex = String(index);
       const quote = create('blockquote', review.text);
       card.append(create('h3', review.title), quote, create('p', review.author));
       this.append(card);

@@ -30,6 +30,7 @@ const toggle = support.querySelector('.gridacre-chat-toggle');
 const greeting = support.querySelector('.gridacre-chat-greeting');
 const alternative = support.querySelector('.gridacre-chat-alternative');
 const close = alternative.querySelector('button');
+
 close.addEventListener('click', () => alternative.close());
 alternative.addEventListener('close', () => {
   requested = false;
@@ -123,7 +124,9 @@ function loadWidget() {
     toggle.hidden = true;
   };
   api.onChatMinimized = hideWhenClosed;
-  api.onChatHidden = () => { if (!alternative.open) toggle.hidden = false; };
+  api.onChatHidden = () => {
+    if (!alternative.open) toggle.hidden = false;
+  };
   const script = document.createElement('script');
   script.src = embedUrl;
   script.async = true;

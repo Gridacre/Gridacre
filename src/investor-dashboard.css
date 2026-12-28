@@ -374,7 +374,6 @@ body:has(.dashboard-dialog[open],.light-sheet[open]) { overflow:hidden }
 .signup-wizard fieldset{min-width:0;margin:0;padding:0;border:0;text-align:left}
 .signup-wizard legend{font-size:clamp(1rem,3.5vw,1.35rem);font-weight:600;color:var(--forest);padding:0;margin:0 0 16px}
 .signup-choices{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
-.signup-funding{grid-template-columns:repeat(3,minmax(0,1fr))}
 .signup-wizard .signup-choice{display:block;position:relative;cursor:pointer}
 .signup-choice input{position:absolute;width:1px;height:1px;opacity:0}
 .signup-choice>span{min-height:122px;padding:13px;display:flex;flex-direction:column;align-items:flex-start;gap:4px;border:1px solid transparent;border-radius:17px;background:#f2f3f2;color:var(--forest);line-height:1.2;transition:background .2s,color .2s}
@@ -390,5 +389,91 @@ body:has(.dashboard-dialog[open],.light-sheet[open]) { overflow:hidden }
 .signup-actions .action,.signup-back{width:auto;min-height:44px;padding:10px 20px}
 .signup-actions .action:disabled{background:#e5e8e4;color:#5d685f;cursor:default}
 .signup-back{border:0;background:none;color:var(--forest)}
-@media(max-width:420px){.signup-choice>span{min-height:105px;padding:9px}.signup-funding .signup-choice small{font-size:.68rem}}
+@media(max-width:420px){.signup-choice>span{min-height:105px;padding:9px}}
 @media(prefers-reduced-motion:no-preference){.signup-wizard [data-signup-step]:not([hidden]){animation:signup-step .2s ease-out}@keyframes signup-step{from{opacity:0;transform:translateY(5px)}}}
+
+.signup-wizard:has(.signup-funding-step:not([hidden])) {
+  width:min(100% - 28px,540px);
+  margin-block:clamp(10px,4vh,42px) 28px;
+  padding:clamp(18px,5vw,36px);
+  border-color:#e2e7df;
+  background:#f7f8f3;
+  text-align:left;
+}
+.signup-wizard:has(.signup-funding-step:not([hidden])) .signup-mark {display:none}
+.signup-wizard:has(.signup-funding-step:not([hidden])) h1 {
+  margin:0 0 12px;
+  color:#4a6257;
+  font-size:.76rem;
+  font-weight:650;
+  letter-spacing:.06em;
+  text-transform:uppercase;
+}
+.signup-wizard .signup-funding-step legend {
+  margin-bottom:8px;
+  font-size:clamp(1.55rem,6vw,2.1rem);
+  line-height:1.12;
+  letter-spacing:-.04em;
+}
+.signup-wizard .signup-funding-step p {margin:0 0 18px;color:#4c5c54;font-size:.9rem}
+.signup-funding {overflow:clip;border:1px solid #d9e1d7;border-radius:16px;background:#fff}
+.signup-funding-option {position:relative;display:block;margin:0;cursor:pointer}
+.signup-funding-option + .signup-funding-option {border-top:1px solid #e2e7df}
+.signup-funding-option input {position:absolute;width:1px;height:1px;margin:0;opacity:0}
+.signup-funding-row {
+  display:grid;
+  grid-template-columns:32px minmax(0,1fr) minmax(0,92px) 18px;
+  align-items:center;
+  gap:8px;
+  min-height:68px;
+  padding:8px 12px;
+  color:#173a2d;
+}
+.signup-funding-symbol {
+  display:grid;
+  width:32px;
+  height:32px;
+  place-items:center;
+  border-radius:50%;
+  font-size:1.05rem;
+  font-weight:700;
+}
+.signup-funding-symbol--btc {background:#f7ead1;color:#764800}
+.signup-funding-symbol--usdt {background:#def2e6;color:#146348}
+.signup-funding-symbol--usdc {background:#e1edfc;color:#1f5191}
+.signup-funding-currency {display:grid;gap:3px;line-height:1.15}
+.signup-funding-currency strong {font-size:.92rem;font-weight:650}
+.signup-funding-currency > span,.signup-funding-network {color:#50635a;font-size:.73rem}
+.signup-funding-network {color:#3e5348;font-size:.78rem;line-height:1.25}
+.signup-funding-indicator {width:18px;height:18px;border:1px solid #778e7d;border-radius:50%}
+.signup-funding-option input:checked + .signup-funding-row {background:#e9f4dd}
+.signup-funding-option input:checked + .signup-funding-row .signup-funding-indicator {
+  border:5px solid #246347;
+  background:#fff;
+}
+.signup-funding-option input:focus-visible + .signup-funding-row {outline:2px solid #246347;outline-offset:-3px}
+@media (hover:hover) {
+  .signup-funding-option:hover input:not(:checked) + .signup-funding-row {background:#f3f7ef}
+}
+@media (min-width:440px) {
+  .signup-funding-row {grid-template-columns:38px minmax(0,1fr) minmax(0,7em) 18px;gap:14px;padding-inline:15px}
+  .signup-funding-symbol {width:38px;height:38px}
+}
+.signup-wizard:has(.signup-funding-step:not([hidden])) .signup-actions:not(:has([data-signup-back][hidden])) {
+  display:grid;
+  grid-template-columns:auto 1fr;
+  gap:12px;
+  margin-top:18px;
+}
+.signup-wizard:has(.signup-funding-step:not([hidden])) .signup-actions .action {
+  width:100%;
+  min-height:48px;
+  margin:0;
+}
+.signup-wizard:has(.signup-funding-step:not([hidden])) .signup-back {
+  min-height:48px;
+  padding-inline:12px;
+  text-decoration:underline;
+  text-underline-offset:3px;
+}
+.signup-wizard:has(.signup-funding-step:not([hidden])) > p:last-child {margin:16px 0 0;text-align:center}
