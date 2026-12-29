@@ -62,7 +62,6 @@
   gap:12px;
   padding:9px 10px;
 }
-.portfolio-overview-figures>div:nth-child(2) { border-top:1px solid #ffffff13 }
 .portfolio-overview-figures dt { color:#c3c7bf; font-size:.81rem }
 .portfolio-overview-figures dd { color:#e5f1de; font-variant-numeric:tabular-nums; font-weight:600; text-align:right; overflow-wrap:anywhere }
 .portfolio-overview-figures>div:last-child {
