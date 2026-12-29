@@ -9,6 +9,7 @@ import { amountString, balanceMarkup, day, escape, money, moneyDisplayHead, page
 export const earningsPath = '/dashboard/earnings';
 export const adminEarningsPath = '/admin/earnings';
 const uuid = /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i;
+const maxRateBasisPoints = 2147483647n; // PostgreSQL integer storage limit.
 
 function hundredths(input) {
   if (!/^(?:0|[1-9][0-9]{0,10})(?:\.[0-9]{1,2})?$/.test(input)) return null;
@@ -154,9 +155,10 @@ async function adminChange(form, client) {
     const rate = hundredths(value(form, 'rate'));
     const effective = value(form, 'effective');
     const portfolio = value(form, 'portfolio');
-    if (rate == null || rate > 10000n || !/^\d{4}-\d{2}-\d{2}$/.test(effective) || !/^[a-z0-9][a-z0-9-]{0,79}$/.test(portfolio)) {
-      return 'Enter an annual rate from 0% to 100% and a valid effective date.';
+    if (rate == null || !/^\d{4}-\d{2}-\d{2}$/.test(effective) || !/^[a-z0-9][a-z0-9-]{0,79}$/.test(portfolio)) {
+      return 'Enter a nonnegative annual rate with up to two decimal places and a valid effective date.';
     }
+    if (rate > maxRateBasisPoints) return 'This annual rate is too large to store.';
     const { error } = await client.rpc('gridacre_set_earning_rate', { p_portfolio: portfolio, p_effective: effective, p_bps: Number(rate) });
     if (error?.code === '22023') return error.message;
     if (error) throw error;
@@ -192,7 +194,7 @@ function decision(row, next, caption, confirmation, action) {
 }
 
 export async function adminEarnings(request, client, enabled) {
-  if (!enabled) return adminPage(request, '<h1>Earnings operations</h1><p>Apply the manual earnings migration and enable the Netlify setting to use this section.</p>', 503);
+  if (!enabled) return adminPage(request, '<h1>Earnings operations</h1><p>Apply the manual earnings migration and enable the Netlify setting to use this section.</p><a href="/admin/calculator-settings">Returns Calculator settings</a>', 503);
   if (!['GET','HEAD','POST'].includes(request.method)) return adminPage(request, 'Method not allowed.', 405);
   let notice = '';
   let previousForm;
@@ -238,7 +240,7 @@ export async function adminEarnings(request, client, enabled) {
       <p class="admin-section-note">${current ? `Current annual rate · ${amountString(BigInt(current.annual_bps),2)}% since ${day(current.effective_on)}` : 'No annual rate is configured.'}</p>
       <form class="operations-form" method="post" action="${adminEarningsPath}">
         <input type="hidden" name="action" value="rate"><input type="hidden" name="portfolio" value="${escape(selectedPortfolio.id)}">
-        <label>Annual rate (%)<input name="rate" type="number" min="0" max="100" step="0.01" value="${escape(submitted?.get('rate') ?? (current ? amountString(BigInt(current.annual_bps),2) : ''))}" required></label>
+        <label>Annual rate (%)<input name="rate" type="number" min="0" step="0.01" value="${escape(submitted?.get('rate') ?? (current ? amountString(BigInt(current.annual_bps),2) : ''))}" required></label>
         <label>Effective date (UTC)<input name="effective" type="date" min="${today}" value="${escape(submitted?.get('effective') ?? today)}" required></label>
         <p class="admin-section-note">New rates apply from the chosen date. Earlier accrued earnings keep their original rate.</p>
         <button class="cta green" type="submit">Save rate</button>
@@ -276,6 +278,7 @@ export async function adminEarnings(request, client, enabled) {
     status: state(row.status), tone: ['pending','sending'].includes(row.status) ? 'pending' : row.status === 'rejected' ? 'closed' : 'good'
   })).join('');
   return adminPage(request, `<h1>Earnings</h1>
+  <p><a href="/admin/calculator-settings">Returns Calculator settings</a></p>
   ${notice && !modal ? `<p role="alert">${escape(notice)}</p>` : params.has('saved') ? '<p role="status">Saved.</p>' : ''}
   <section><h2>Annual earning rates</h2><p class="admin-section-note">Select a portfolio to review its rate or schedule a change.</p>
   ${portfolioCards ? `<div class="admin-grid">${portfolioCards}</div>` : '<p>No portfolios are configured.</p>'}</section>

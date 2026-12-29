@@ -86,7 +86,7 @@ export async function recurringRequest(request,client,service,userId,enabled) {
     client.rpc('gridacre_monthly_plans_for_investor')
   ]);
   // Earlier installations can still render the link while setup is pending.
-  if (!enabled && [result.error,list.error].some(error=>['PGRST202','42883'].includes(error?.code))) {
+  if ([result.error,list.error].some(error=>['PGRST202','PGRST205','42883','42P01'].includes(error?.code))) {
     return {status:503,body:scheduleView({offerings:[]},[],{enabled:false})};
   }
   if (result.error) throw result.error;

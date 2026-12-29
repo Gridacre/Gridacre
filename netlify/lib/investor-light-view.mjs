@@ -1,3 +1,4 @@
+import { defaultMonthlyRate } from './calculator-settings.mjs';
 import { corePortfolios as core } from '../../src/builder.js';
 import { dashboardBrandBar, dashboardMenuAssets, dashboardMenuStyles, renderDashboardMenu } from './dashboard-menu.mjs';
 import { accountEmblem, dashboardEmblem, dashboardHeading, wordmark } from './investor-brand.mjs';
@@ -243,7 +244,8 @@ function portfolio(paths, snapshot) {
   const holdings = renderHoldingCards(model.holdings, { summaryOnly: true });
   const shares = model.holdings.reduce((sum, holding) => sum + holding.shares, 0n);
   const price = model.holdings.length === 1 ? model.holdings[0].usd_micros : null;
-  const priceDisplay = price == null ? '—' : '$' + amountString(BigInt(price), 6).replace(/(\.\d{2}\d*?)0+$/, '$1');
+  const priceDisplay = model.holdings.length > 1 ? '<span>Varies by portfolio</span>' :
+    price == null ? 'No price recorded' : '$' + amountString(BigInt(price), 6).replace(/(\.\d{2}\d*?)0+$/, '$1');
   return `${logoBar(paths, true)}<main class="portfolio-overview" id="main">
     <section aria-labelledby="breakdown-title">
       ${dashboardHeading('Portfolio Breakdown', icon('pie'), 'breakdown-title')}
@@ -352,8 +354,9 @@ function historical(paths, snapshot, preview) {
   </main>`;
 }
 
-function calculator(paths) {
-  return `<main class="returns-screen calculator-screen" id="main" data-return-calculator>
+function calculator(paths, monthlyRate = defaultMonthlyRate) {
+  const annual = ((1 + monthlyRate) ** 12 - 1) * 100;
+  return `<main class="returns-screen calculator-screen" id="main" data-return-calculator data-monthly-rate="${monthlyRate}">
     <header class="calculator-title"><a class="light-back" href="${paths.home}" aria-label="Dashboard home">‹</a><div class="light-logo-actions">${bellButton}${menuButton}</div>${dashboardHeading('Returns Calculator', icon('chart'))}<p>Investment profit estimation</p></header>
     <section class="return-calculator">
       <p>How much do you plan to invest?</p>
@@ -373,7 +376,7 @@ function calculator(paths) {
       </dl></div></div>
       <div class="return-legend calculator-legend"><span>Value of shares</span><span>Dividend payout</span></div>
       <label class="calculator-term"><span>Reinvestment period</span><output data-calculator-years-label>13 years</output><input type="range" min="1" max="30" value="13" data-calculator-years></label>
-      <p class="light-footnote">Illustration based on 10.64% annual returns with reinvestment.</p>
+      <p class="light-footnote">Illustration based on ${(monthlyRate * 100).toFixed(2)}% monthly dividend yield (${annual.toFixed(2)}% annual equivalent with reinvestment).</p>
     </section>
   </main>`;
 }
@@ -397,7 +400,7 @@ export function investorLightPage(snapshot, { screen = 'home', page = 1, preview
     dividends: ['Dividends', () => dividends(paths,snapshot)],
     impact: ['Impact and production', () => impact(paths,preview,snapshot)],
     historical: ['Historical Performance', () => historical(paths,snapshot,preview)],
-    calculator: ['Returns Calculator', () => calculator(paths)]
+    calculator: ['Returns Calculator', () => calculator(paths,snapshot.calculatorMonthlyRate)]
   };
   const [title, markup] = pages[screen];
   const activityRows = recentAccountActivity(snapshot, { limit: 3 }).rows;
@@ -407,9 +410,9 @@ export function investorLightPage(snapshot, { screen = 'home', page = 1, preview
   if (preview || snapshot.manual_earnings) menuLinks.push(['Earnings and withdrawals', preview ? '/dashboard-earnings.html' : '/dashboard/earnings']);
   return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="robots" content="noindex,nofollow"><title>${title} | Gridacre</title>
-  <link rel="stylesheet" href="/support/chat.css"><script type="module" src="/support/chat.js"></script><link rel="stylesheet" href="/investor-dashboard.css"><link rel="stylesheet" href="/investor-navigation.css"><link rel="stylesheet" href="/investor-light-dashboard.css">
+  <link rel="stylesheet" href="/support/chat.css"><script type="module" src="/support/chat.js?v=mobile-followup"></script><link rel="stylesheet" href="/investor-dashboard.css"><link rel="stylesheet" href="/investor-navigation.css"><link rel="stylesheet" href="/investor-light-dashboard.css?v=mobile-followup">
   ${sharedMenu ? dashboardMenuAssets : dashboardMenuStyles}
-  <script src="/investor-navigation.js" defer></script><script src="/investor-dashboard.js" defer></script><script type="module" src="/investor-light-dashboard.js"></script>
+  <script src="/investor-navigation.js" defer></script><script src="/investor-dashboard.js" defer></script><script type="module" src="/investor-light-dashboard.js?v=mobile-followup"></script>
   ${screen === 'assets' || screen === 'home' && (!preview || !phone) ? '<script type="module" src="/globe.js"></script>' : ''}
   ${screen === 'deposits' ? '<script src="/investor-crypto.js" defer></script>' : ''}${moneyDisplayHead}${pageLoaderHead}</head>
   <body class="light-dashboard${preview && phone ? ' phone-light-preview' : ''}${screen === 'home' ? ' investor-home' : ' investor-subpage'}${sharedMenu ? ' shared-dashboard-menu' : ''}${dark ? ' dark-dashboard-subpage' : ''}">${pageLoader}<a class="skip" href="#main">Skip to content</a>

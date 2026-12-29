@@ -44,8 +44,8 @@ export function dividendHeadline(snapshot, dividends) {
   return `You have received <strong class="dividend-count">${count} ${count === 1 ? 'dividend' : 'dividends'}</strong> totalling <strong class="dividend-total">${balanceMarkup(dividends)}</strong>`;
 }
 
-export const pageLoaderHead = '<link rel="icon" href="/assets/gridacre-mark.png"><link rel="stylesheet" href="/page-loader.css"><script src="/transitions.js" defer></script>';
-export const pageLoader = '<div class="page-loader" aria-hidden="true"><img src="/assets/gridacre-mark.png" alt="" width="54" height="54"></div>';
+export const pageLoaderHead = '<link rel="icon" href="/assets/gridacre-mark.png"><link rel="stylesheet" href="/page-loader.css?v=3"><script src="/transitions.js?v=3" defer></script>';
+export const pageLoader = '<div class="page-loader" popover="manual" aria-hidden="true"><img src="/assets/gridacre-mark.png" alt="" width="54" height="54"></div>';
 
 export const moneyDisplayHead = '<link rel="stylesheet" href="/money-display.css"><script src="/money-display.js" defer></script>';
 
@@ -66,7 +66,7 @@ export function investorFooter({ preview = false, home = preview ? '/dashboard-p
     <div class="investor-footer-surface">
       <div class="investor-footer-inner">
         <a class="investor-footer-brand" href="/" aria-label="Gridacre homepage">${wordmark(true)}</a>
-        <nav aria-label="Dashboard footer"><a href="${home}">Dashboard home</a><a href="${link('wallet')}">Wallet</a><a href="${link('assets')}">Portfolio assets</a><a href="${website}/#contact">Contact support</a></nav>
+        <nav aria-label="Dashboard footer"><a href="${home}">Dashboard home</a><a href="${link('wallet')}">Wallet</a><a href="${link('assets')}">Portfolio assets</a><a href="/support/live.html?open=1" data-gridacre-chat>Contact support</a></nav>
         <nav class="investor-footer-legal" aria-label="Legal"><a href="${website}/privacy-policy">Privacy policy</a><a href="${website}/terms-of-service">Terms of service</a></nav>
       </div>
     </div>
@@ -202,7 +202,7 @@ function holdingDetail(holding, id, summaryOnly) {
      <p class="holding-value">${balanceMarkup(holding.value)}</p>
      <dl class="breakdown-items">
       ${datum('Shares owned', formatShares(holding.shares))}
-      ${datum('Current share price', holding.usd_micros == null ? '—' : '$' + amountString(BigInt(holding.usd_micros), 6))}
+      ${datum('Current share price', holding.usd_micros == null ? 'No price recorded' : '$' + amountString(BigInt(holding.usd_micros), 6).replace(/(\.\d{2}\d*?)0+$/, '$1'))}
       ${summaryOnly ? '' : `${datum('Dividends', balanceMarkup(holding.dividends))}
       ${datum('Adjusted principal', balanceMarkup(holding.adjusted_principal_cents == null ? null : BigInt(holding.adjusted_principal_cents)))}
       ${datum('Personal return (IRR)', holding.irr === null ? '—' : rate.format(holding.irr))}`}
@@ -261,12 +261,12 @@ function accountActivity(snapshot) {
     .sort((first, second) => first.executed_on.localeCompare(second.executed_on));
 }
 
-export function recentAccountActivity(snapshot, { page = 1, limit = 25 } = {}) {
+export function recentAccountActivity(snapshot, { page = 1, limit = 25, numbered = false } = {}) {
   const events = accountActivity(snapshot);
   const pages = Math.max(1, Math.ceil(events.length / limit));
   const current = Math.min(page, pages);
   const index = new Map(snapshot.portfolios.map(portfolio => [portfolio.id, portfolio.name]));
-  const entries = events.slice().reverse().slice((current - 1) * limit, current * limit).map(event => {
+  const entries = events.slice().reverse().slice((current - 1) * limit, current * limit).map((event, entryIndex) => {
     const cash = cashLabel(event);
     const label = cash || index.get(event.portfolio_id);
     const detail = cash ? ({crypto_withdrawal:'Sent', ira_transfer:'Transferred'}[event.kind] || 'Credited') :
@@ -274,7 +274,7 @@ export function recentAccountActivity(snapshot, { page = 1, limit = 25 } = {}) {
     const outgoing = event.kind === 'investment' || event.kind === 'crypto_withdrawal';
     const symbol = event.kind === 'dividend' || event.kind === 'earnings_payout' ? 'cash' :
       event.kind === 'reinvestment' || event.kind === 'ira_transfer' ? 'repeat' : outgoing ? 'arrowOut' : 'arrowIn';
-    return `<li${outgoing ? ' data-activity-outgoing' : ''}><span class="activity-event-icon">${icon(symbol)}</span>
+    return `<li${outgoing ? ' data-activity-outgoing' : ''}${numbered ? ` data-entry-number="${(current - 1) * limit + entryIndex + 1}"` : ''}><span class="activity-event-icon">${icon(symbol)}</span>
       <div><span>${escape(label || detail || 'Account activity')}</span><small>${detail} · ${day(event.executed_on)}</small></div>
       <strong>${balanceMarkup(BigInt(event.usd_cents))}</strong></li>`;
   });
@@ -282,8 +282,8 @@ export function recentAccountActivity(snapshot, { page = 1, limit = 25 } = {}) {
 }
 
 export function renderAccountActivity(snapshot, { preview = false, page = 1, historyHref, expanded = false } = {}) {
-  const limit = historyHref ? 3 : preview ? Number.MAX_SAFE_INTEGER : 12;
-  const { entries, pages, current } = recentAccountActivity(snapshot, { page, limit });
+  const limit = expanded ? 5 : historyHref ? 3 : preview ? Number.MAX_SAFE_INTEGER : 12;
+  const { entries, pages, current } = recentAccountActivity(snapshot, { page, limit, numbered:expanded });
   const exportUrl = preview ? '/sample-account-activity.csv' : '/dashboard/activity.csv';
   const pager = historyHref || pages <= 1 ? '' : `<nav class="pagination" aria-label="Account activity pages">
     ${current > 1 ? `<a href="?page=${current - 1}#activity">Newer</a>` : ''}
@@ -297,7 +297,7 @@ export function renderAccountActivity(snapshot, { preview = false, page = 1, his
     <ul class="activity-list">${additional.join('')}</ul>${pager}</details>` : pager;
   return `<section class="activity-card" id="activity" aria-labelledby="activity-title">
     <header><${expanded ? 'h1' : 'h2'} id="activity-title">${expanded ? dashboardEmblem(icon('document')) : icon('document')} Account activity</${expanded ? 'h1' : 'h2'}><a class="activity-download" href="${exportUrl}" aria-label="Download account activity" download>${icon('download')} <span>CSV</span></a></header>
-    ${visible.length ? `<ul class="activity-list">${visible.join('')}</ul>${more}` : '<p>Recorded deposits, investments, sales and dividends will appear here.</p>'}
+    ${visible.length ? `<${expanded ? 'ol' : 'ul'} class="activity-list"${expanded ? ` start="${(current - 1) * limit + 1}" role="list"` : ''}>${visible.join('')}</${expanded ? 'ol' : 'ul'}>${more}` : '<p>Recorded deposits, investments, sales and dividends will appear here.</p>'}
   </section>`;
 }
 

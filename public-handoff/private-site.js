@@ -36,6 +36,53 @@
     return value;
   };
   const signature = (query, variables) => JSON.stringify([(query ?? '').replace(/\s+/g, ' ').trim(), canonicalize(variables ?? {})]);
+  const sessionVisible = /^(?!\/(?:admin|investor|dashboard|login|signup|get-started|support)(?:[/.]|$))/.test(location.pathname);
+  let signedIn = false;
+  const loginLinks = /^(?:log[ -]?in|sign[ -]?in)$/i;
+  const signupLinks = /^(?:create (?:an )?account|sign up|register|get started)$/i;
+  const dedicatedAuthPaths = /^\/(?:login|get-started|register|signup|investor\/(?:login|signup))(?:\/|$)/i;
+
+  function applyInvestorSession() {
+    if (!signedIn) return;
+    for (const control of document.querySelectorAll('a[href], button, [role="button"]')) {
+      const label = (control.getAttribute('aria-label') || control.textContent).trim();
+      if (control.matches('[data-gridacre-dashboard-entry],[data-gridacre-signed-in-hidden]')) continue;
+      const route = control instanceof HTMLAnchorElement ? new URL(control.href,location.href) : null;
+      if (!(route?.origin === location.origin && dedicatedAuthPaths.test(route.pathname)) &&
+          !loginLinks.test(label) && !signupLinks.test(label)) continue;
+
+      // In a navigation group, keep one dashboard link when the two public auth links coexist.
+      const group = control.closest('nav,[role="menu"],[role="dialog"],.MuiDrawer-paper,header');
+      if (group?.querySelector('[data-gridacre-dashboard-entry]')) {
+        control.hidden = true;
+        control.setAttribute('data-gridacre-signed-in-hidden','');
+        continue;
+      }
+      control.setAttribute('data-gridacre-dashboard-entry','');
+      control.setAttribute('aria-label','Dashboard');
+      if (route) control.href = '/dashboard';
+      const text = [...control.childNodes].find(node => node.nodeType === Node.TEXT_NODE && node.textContent.trim());
+      if (text) text.textContent = 'Dashboard';
+      else control.textContent = 'Dashboard';
+    }
+  }
+
+  if (sessionVisible && !isVisualEditor) {
+    localFetch('/api/investor-session', { cache:'no-store', signal:AbortSignal.timeout(5000) })
+      .then(response => response.ok ? response.json() : null)
+      .then(session => {
+        if (!session?.signedIn) return;
+        signedIn = true;
+        const styles = document.createElement('link');
+        styles.rel = 'stylesheet';
+        styles.href = '/support/signed-in-navigation.css';
+        document.head.append(styles);
+        applyInvestorSession();
+        const sessionObserver = new MutationObserver(applyInvestorSession);
+        sessionObserver.observe(document.documentElement,{subtree:true,childList:true,attributes:true,attributeFilter:['href']});
+      }).catch(() => {});
+  }
+
   const fixtureRequests = new Map();
   let publicSettingsRequest;
   let referenceProductionRequest;
@@ -311,6 +358,14 @@
     }
     const control = event.target.closest('a, button, [role="button"]');
     if (!control) return;
+    if (signedIn && control.hasAttribute('data-gridacre-dashboard-entry') &&
+        event.button === 0 && !event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey) {
+      event.preventDefault();
+      event.stopImmediatePropagation();
+      document.dispatchEvent(new Event('gridacre:navigating'));
+      location.assign('/dashboard');
+      return;
+    }
     const normalizedLabel = (control.getAttribute('aria-label') || control.textContent).trim();
     if (/^watch video$/i.test(normalizedLabel) && /^\/investment\/(?:5|9)(?:\/|$)/.test(location.pathname)) {
       event.preventDefault();

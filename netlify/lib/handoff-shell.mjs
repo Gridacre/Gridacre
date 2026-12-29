@@ -6,14 +6,15 @@ export default `<!doctype html>
   <meta name="robots" content="noindex">
   <meta name="theme-color" content="#0f100e">
   <title>Investor Dashboard | Gridacre</title>
-  <link rel="icon" href="/assets/gridacre-mark.png">
-  <link rel="stylesheet" href="/dashboard-design/dashboard.css?v=solar-projects">
-  <script type="module" src="/dashboard-design/dashboard.js?v=solar-projects"></script>
+  <link rel="stylesheet" href="/dashboard-design/dashboard.css?v=accrued-dividends">
+  <script type="module" src="/dashboard-design/dashboard.js?v=accrued-dividends"></script>
   {{menuAssets}}
+  {{loaderHead}}
   <link rel="stylesheet" href="/support/chat.css">
-  <script type="module" src="/support/chat.js"></script>
+  <script type="module" src="/support/chat.js?v=mobile-followup"></script>
 </head>
-<body>
+<body class="handoff-dashboard">
+  {{loader}}
   <a class="skip" href="#main">Skip to dashboard</a>
   <div class="shell dashboard-brand-bar">{{brandBar}}</div>
   <header class="welcome">
@@ -63,7 +64,7 @@ export default `<!doctype html>
           </dl>
           <dl class="summary-grid">
             <div><dt>Market value <span class="info" title="Current market value">i</span></dt><dd id="summary-value">—</dd></div>
-            <div><dt>Adjusted principal <button type="button" class="info metric-info" data-modal="principal" aria-label="About adjusted principal">i</button></dt><dd id="metric-principal">—</dd></div>
+            <div><dt>Accrued dividends <button type="button" class="info metric-info" data-modal="accrued" aria-label="About accrued dividends">i</button></dt><dd id="metric-accrued">—</dd></div>
             <div><dt>Dividends reinvested <span class="info" title="Dividends reinvested">i</span></dt><dd id="metric-reinvested">—</dd></div>
             <div><dt>Dividends paid <span class="info" title="Cash distributions">i</span></dt><dd id="metric-paid">—</dd></div>
           </dl>

@@ -43,7 +43,7 @@ function projectCapacity(project) {
 let geometry;
 let priorFocus;
 
-const currentPortfolio = () => state.account === 'all' ? model : state.account === 'ira' ? model.iraPortfolio : null;
+const currentPortfolio = () => ({ all:model, individual:model.individualPortfolio, ira:model.iraPortfolio })[state.account];
 
 function samples() {
   const history = currentPortfolio()?.history ?? [];
@@ -174,7 +174,7 @@ function renderMoney() {
   message.textContent = 'Select All accounts for holdings and returns. Wallet balances are shown by account below.';
   for (const [id, amount] of [
     ['market-value', performance.value], ['summary-value', performance.value], ['metric-dividends', performance.dividends],
-    ['metric-principal', performance.principal], ['metric-reinvested', performance.reinvested], ['metric-paid', performance.paid],
+    ['metric-accrued', performance.accrued], ['metric-reinvested', performance.reinvested], ['metric-paid', performance.paid],
     ['gauge-value', performance.value]
   ]) $('#' + id).innerHTML = money(amount, true);
   $('#metric-irr').textContent = rate(performance.irr);
@@ -307,12 +307,20 @@ function openWallet(account) {
 
 function openWalletAction(account, action) {
   if (account === 'ira') {
-    openDialog('Traditional IRA funding', '<p class="dialog-note">IRA funding is unavailable for this account.</p>');
+    const message = features.iraNeedsSetup
+      ? 'The IRA ledger requires a site setup update before funding can begin.'
+      : 'IRA funding has not been enabled on this site.';
+    openDialog('Traditional IRA funding', `<p class="dialog-note">${message}</p><div class="doc"><a href="/support/live.html?open=1" data-gridacre-chat>Contact support</a></div>`);
     return;
   }
   if (action === 'invest') return openTransaction('Invest');
-  if (action === 'withdraw' && features.earnings) location.assign('/dashboard/earnings?view=withdraw');
+  if (action === 'withdraw' && features.earnings) navigateTo('/dashboard/earnings?view=withdraw');
   else openDialog('Withdraw funds', '<p class="dialog-note">Crypto withdrawals are currently unavailable.</p>');
+}
+
+function navigateTo(path) {
+  document.dispatchEvent(new Event('gridacre:navigating'));
+  location.assign(path);
 }
 
 function openTransaction(action, holdingIndex) {
@@ -328,14 +336,20 @@ function openTransaction(action, holdingIndex) {
   const params = new URLSearchParams();
   if (holding) params.set('portfolio', holding.id);
   if (state.account === 'ira') params.set('funding', 'ira');
-  location.assign('/dashboard/build' + (params.size ? '?' + params : ''));
+  navigateTo('/dashboard/build' + (params.size ? '?' + params : ''));
 }
 
 function openInformation(name) {
-  if (name === 'principal') {
-    openDialog('Adjusted principal', '<p class="dialog-note">Adjusted principal is the recorded cost basis of the shares you still hold, after accounting for changes such as sales or reinvestments. It can differ from how much you originally invested and from the current market value. A dash means that Gridacre has no complete adjusted principal record for these holdings.</p>');
+  if (name === 'accrued') {
+    openDialog('Accrued dividends', '<p class="dialog-note">Earnings your Individual holdings have built up, minus approved payouts. The All accounts view includes this amount. Accrued dividends are unavailable for Traditional IRA holdings.</p><div class="doc"><a href="/dashboard/earnings">View earnings and withdrawals</a></div>');
   } else if (name === 'irr') {
-    openDialog('Internal rate of return', '<p class="dialog-note">IRR is an annualized return based on when you invested, what you received from sales, cash dividends and credited earnings, and the current market value of your holdings. Unpaid accrued earnings are displayed separately.</p><p class="dialog-note">A dash means the available valuations and dated cash flows don’t produce a single return figure.</p>');
+    const performance = currentPortfolio()?.performance;
+    const missing = performance?.irr == null
+      ? performance?.value == null
+        ? '<p class="dialog-note">This view needs a current price for each holding before it can show IRR.</p>'
+        : '<p class="dialog-note">The available dated activity and market value don’t produce a single annualized return for this view.</p>'
+      : '';
+    openDialog('Internal rate of return', '<p class="dialog-note">IRR is an annualized return based on when you invested, what you received from sales, cash dividends and credited earnings, and the current market value of your holdings.</p>' + missing);
   } else if (name === 'cash' || name === 'cash-ira') {
     openWallet(name === 'cash-ira' ? 'ira' : 'individual');
   } else if (name === 'account') {

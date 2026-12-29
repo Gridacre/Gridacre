@@ -1,3 +1,4 @@
+import { adminCalculator, adminCalculatorPath, calculatorRate } from '../lib/calculator-settings.mjs';
 import { adminSolarProjects, adminSolarProjectsPath, publicSolarProjects, publicSolarProjectsPath, publicSolarProjectPath } from '../lib/solar-admin.mjs';
 import { adminIdentity, adminIdentityPath } from '../lib/investor-identity.mjs';
 import { dashboardRedirects } from '../lib/dashboard-paths.mjs';
@@ -125,10 +126,11 @@ export function createHandler(env = process.env) {
   const ordersEnabled = earningsEnabled && env.GRIDACRE_WALLET_ORDERS_ENABLED === 'true';
   const iraEnabled = ordersEnabled && env.GRIDACRE_IRA_LEDGER_ENABLED === 'true';
   const recurringEnabled = ordersEnabled && env.GRIDACRE_RECURRING_ENABLED === 'true';
-  const operationsPaths = new Set([adminIdentityPath, adminInvestorsPath, adminEarningsPath, adminOrdersPath, adminSolarProjectsPath, supportInboxPath, supportInboxDataPath]);
+  const operationsPaths = new Set([adminIdentityPath, adminInvestorsPath, adminEarningsPath, adminOrdersPath, adminSolarProjectsPath, adminCalculatorPath, supportInboxPath, supportInboxDataPath]);
   const investorRoute = createInvestorRoutes(supabaseUrl, publishableKey, {
     cryptoEnabled: env.GRIDACRE_CRYPTO_DEPOSITS_ENABLED === 'true', signupEnabled, earningsEnabled, ordersEnabled, recurringEnabled, iraEnabled,
-    passwordless: env.GRIDACRE_PASSWORDLESS_ENABLED === 'true', siteUrl: env.GRIDACRE_SITE_URL, secretKey, ownerEmail
+    passwordless: env.GRIDACRE_PASSWORDLESS_ENABLED === 'true', siteUrl: env.GRIDACRE_SITE_URL, secretKey, ownerEmail,
+    loadCalculatorRate: () => calculatorRate(createStores(createSessionClient(supabaseUrl, secretKey)).contentStore)
   });
   return async function handle(request, context) {
     const pathname = new URL(request.url).pathname.replace(/\/$/, '');
@@ -204,6 +206,8 @@ export function createHandler(env = process.env) {
         response = await adminIdentity(request, serviceClient);
       } else if (path === adminInvestorsPath) {
         response = await adminInvestors(request, serviceClient);
+      } else if (path === adminCalculatorPath) {
+        response = await adminCalculator(request, stores.contentStore);
       } else if (path === adminEarningsPath) {
         response = await adminEarnings(request, serviceClient, earningsEnabled);
       } else if (path === adminSolarProjectsPath) {

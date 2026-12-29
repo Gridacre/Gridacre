@@ -14,7 +14,7 @@ import { investorActivityCsv, investorLoginPage, investorSignupPage, investorVer
 
 const accessName = '__Host-gridacre-investor-access';
 const refreshName = '__Host-gridacre-investor-refresh';
-const routes = new Set([...Object.keys(lightInvestorRoutes), identityPath, earningsPath, '/dashboard/activity.csv', '/investor/login', '/investor/logout', '/investor/signup', '/investor/verify-email', magicConfirmPath, manageSessionsPath]);
+const routes = new Set([...Object.keys(lightInvestorRoutes), identityPath, earningsPath, '/api/investor-session', '/dashboard/activity.csv', '/investor/login', '/investor/logout', '/investor/signup', '/investor/verify-email', magicConfirmPath, manageSessionsPath]);
 const magicRoutes = new Set(['/investor/signup', '/investor/login', magicConfirmPath]);
 const magicPageHeaders = { 'referrer-policy': 'strict-origin' };
 const missingRpc = new Set(['PGRST202', '42883']);
@@ -82,7 +82,7 @@ function validEmail(email) {
   return email.length <= 254 && emailPattern.test(email);
 }
 
-export function createInvestorRoutes(url, key, { cryptoEnabled = false, earningsEnabled = false, ordersEnabled = false, recurringEnabled = false, iraEnabled = false, signupEnabled = false, passwordless = false, siteUrl, secretKey, ownerEmail } = {}) {
+export function createInvestorRoutes(url, key, { cryptoEnabled = false, earningsEnabled = false, ordersEnabled = false, recurringEnabled = false, iraEnabled = false, signupEnabled = false, passwordless = false, siteUrl, secretKey, ownerEmail, loadCalculatorRate } = {}) {
   const dashboardFeatures = { crypto: cryptoEnabled, earnings: earningsEnabled, orders: ordersEnabled, recurring: recurringEnabled, ira: iraEnabled };
 
   function isSelfSignup(user) {
@@ -109,6 +109,11 @@ export function createInvestorRoutes(url, key, { cryptoEnabled = false, earnings
   return async function handleInvestor(request, path) {
     const method = request.method;
     const read = method === 'GET' || method === 'HEAD';
+    if (path === '/api/investor-session') {
+      if (!read) return reply(request, 'Method not allowed.', 405, 'text/plain; charset=utf-8');
+      const session = hasInvestorCookie(request) ? await authenticate(request, createSessionClient(url, key).auth, magic) : null;
+      return reply(request, JSON.stringify({ signedIn: Boolean(session) }), 200, 'application/json; charset=utf-8', {}, session?.cookies);
+    }
     const isMagicPage = magic && magicRoutes.has(path);
     if (!read && request.headers.get('origin') !== new URL(request.url).origin) {
       if (isMagicPage) {
@@ -354,11 +359,18 @@ export function createInvestorRoutes(url, key, { cryptoEnabled = false, earnings
     }
     data.manual_earnings = earningsEnabled;
     const screen = lightInvestorRoutes[path];
+    if (screen === 'calculator' && loadCalculatorRate) {
+      try {
+        data.calculatorMonthlyRate = await loadCalculatorRate();
+      } catch (error) {
+        console.error('Gridacre calculator settings unavailable:', error?.code || error?.name);
+      }
+    }
     if (['home', 'wallet', 'portfolio', 'dividends', 'activity'].includes(screen) || path === '/dashboard/activity.csv') {
       const client = createSessionClient(url, key, session.access);
       const [{ data: wallet, error }, earnings, schedules] = await Promise.all([
         client.rpc(earningsEnabled ? 'gridacre_wallet_with_earnings' : 'gridacre_wallet_activity'),
-        screen === 'home' && earningsEnabled ? client.rpc('gridacre_earnings_dashboard') : null,
+        ['home', 'wallet'].includes(screen) && earningsEnabled ? client.rpc('gridacre_earnings_dashboard') : null,
         screen === 'home' && recurringEnabled ? client.rpc('gridacre_monthly_plans_for_investor') : null
       ]);
       if (earnings?.error && !missingRpc.has(earnings.error.code)) throw earnings.error;
@@ -367,6 +379,9 @@ export function createInvestorRoutes(url, key, { cryptoEnabled = false, earnings
       if (schedules?.data) data.upcoming_investments = schedules.data;
       if (schedules?.error) {
         data.upcoming_investments_unavailable = true;
+      }
+      if (iraEnabled && ['home','wallet'].includes(screen) && wallet?.ira === undefined) {
+        data.dashboardFeatures = { ...dashboardFeatures, ira:false, iraNeedsSetup:true };
       }
       if (!error && wallet) {
         data.cash_balances = { ...data.cash_balances, cash: wallet.cash };

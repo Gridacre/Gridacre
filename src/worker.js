@@ -19,12 +19,12 @@ function json(value, status = 200) {
 async function getContent(db) {
   const row = await db.read();
   const stored = row ? JSON.parse(row.payload) : {};
-  const { theme, portfolioDetails, presentation, ...content } = stored;
+  const { theme, portfolioDetails, presentation, calculatorMonthlyYield, ...content } = stored;
   if (content.footerNote === 'Gridacre is a portfolio demonstration. The projects and figures illustrate the design. The site does not accept investments or create accounts.') {
     content.footerNote = defaults.footerNote;
   }
   if (content.navAccount === 'Create Account') content.navAccount = defaults.navAccount;
-  return { content: { ...defaults, ...content }, theme: validateTheme(theme) || themeDefaults(), portfolioDetails: validatePortfolioDetails(portfolioDetails) || {}, presentation: validatePresentation(presentation) || emptyPresentation, revision: row?.revision ?? 0 };
+  return { content: { ...defaults, ...content }, theme: validateTheme(theme) || themeDefaults(), portfolioDetails: validatePortfolioDetails(portfolioDetails) || {}, presentation: validatePresentation(presentation) || emptyPresentation, calculatorMonthlyYield, revision: row?.revision ?? 0 };
 }
 
 function validate(content) {
@@ -199,7 +199,7 @@ export default {
           return json({ error: 'Check the figures, reports, job postings, and review fields.' }, 400);
         }
         if (!await validateMediaReferences(theme, stored.theme, env.BUCKET)) return json({ error: 'Upload a valid PDF before publishing the report.' }, 400);
-        if (!await env.contentStore.save(JSON.stringify({ ...content, theme, portfolioDetails, presentation }), data.revision)) {
+        if (!await env.contentStore.save(JSON.stringify({ ...content, theme, portfolioDetails, presentation, calculatorMonthlyYield: stored.calculatorMonthlyYield }), data.revision)) {
           return json({ error: 'Someone has published changes. Reload the editor before trying again.' }, 409);
         }
         return json({ portfolioDetails, figures, heroCopy: visualHero(content), presentation, reports: theme.pages['/annual-report']?.documents ?? [], revision: data.revision + 1 });
@@ -279,7 +279,7 @@ export default {
         if (!Number.isSafeInteger(revision) || revision < 0) {
           return json({ error: 'Check the copy fields and upload a PNG, JPEG, or WebP logo under 400 KB.' }, 400);
         }
-        const payload = JSON.stringify({ ...content, theme, portfolioDetails: stored.portfolioDetails, presentation: stored.presentation });
+        const payload = JSON.stringify({ ...content, theme, portfolioDetails: stored.portfolioDetails, presentation: stored.presentation, calculatorMonthlyYield: stored.calculatorMonthlyYield });
         if (!await env.contentStore.save(payload, revision)) return json({ error: 'This page changed in another tab. Reload the editor before saving again.' }, 409);
         return json({ content, theme, revision: revision + 1 });
       }

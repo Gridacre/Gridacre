@@ -224,3 +224,11 @@ Open **Website editor** in the admin navigation and select a page card. The actu
 **Portfolio returns.** In the Homepage preview, use **Edit portfolio returns** to change a published portfolio IRR. You can also click a highlighted IRR directly on an Open Portfolios card. Both edit the same portfolio detail record. Clear an override to restore the supplied figure.
 
 **Public climate impact.** The Impact page uses the measured-production reference snapshot bundled in the project when the supplied public data has no Impact metrics. It labels the snapshot and shows the reporting date. This is historical reference data.
+
+### Dashboard returns and investment availability
+
+In **Admin → Earnings → Returns Calculator settings**, enter the monthly percentage used in the calculator. Enter `0.55` to display **0.55% monthly**. This is an illustration setting. Use the existing **Annual earning rates** section to change how a portfolio accrues earnings.
+
+To save a portfolio annual earning rate over 100%, run `supabase/earning-rate-limit.sql` in the Supabase SQL Editor after `supabase/manual-earnings.sql`. This migration preserves existing rates and their effective dates.
+
+The Traditional IRA wallet uses the internal balance ledger where enabled. Check that `supabase/ira-wallet.sql` is installed after the wallet-order script and that `GRIDACRE_IRA_LEDGER_ENABLED`, `GRIDACRE_WALLET_ORDERS_ENABLED`, and `GRIDACRE_MANUAL_EARNINGS_ENABLED` are set to `true` for the deployed Netlify Functions. Auto-Invest has its own `GRIDACRE_RECURRING_ENABLED` flag and requires `supabase/recurring-investments.sql`.

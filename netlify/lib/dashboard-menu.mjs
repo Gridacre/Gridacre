@@ -2,9 +2,9 @@ import { dashboardHome } from './dashboard-paths.mjs';
 import { dashboardEmblem } from './investor-brand.mjs';
 import { icon } from './investor-navigation.mjs';
 
-export const dashboardMenuStyles = `<link rel="stylesheet" href="/dashboard-design/account-menu.css?v=2">`;
+export const dashboardMenuStyles = `<link rel="stylesheet" href="/dashboard-design/account-menu.css?v=3">`;
 export const dashboardMenuAssets = `${dashboardMenuStyles}
-<script src="/dashboard-design/account-menu.js?v=2" defer></script>`;
+<script src="/dashboard-design/account-menu.js?v=3" defer></script>`;
 
 function trigger(panel, label, symbol) {
   return `<button type="button" class="dashboard-overlay-trigger" data-dashboard-overlay="${panel}"
@@ -28,7 +28,7 @@ export function renderDashboardMenu({ features = {}, activityRows = '', current 
     ...(features.earnings ? [['/dashboard/earnings', 'Earnings and withdrawals', 'cash']] : []),
     ['/dashboard/dividends', 'Dividends', 'pie'],
     ['/dashboard/activity', 'Account activity', 'clock'],
-    ...(features.recurring ? [['/dashboard/recurring', 'Auto-invest', 'repeat']] : []),
+    ['/dashboard/recurring', 'Auto-Invest', 'repeat'],
     ['/investor/sessions', 'Manage signed-in devices', 'phone'],
     ['/dashboard/identity', 'Identity verification', 'document']
   ];

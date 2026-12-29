@@ -183,7 +183,7 @@ if (calculator) {
   const dividendLine = calculator.querySelector('[data-calculator-dividend-line]');
   const modes = [...calculator.querySelectorAll('[data-calculator-mode]')];
   const money = new Intl.NumberFormat('en-US', {style:'currency',currency:'USD'});
-  const monthlyRate = 1.1064 ** (1 / 12) - 1;
+  const monthlyRate = Number(calculator.dataset.monthlyRate);
   const chart = calculator.querySelector('.calculator-chart');
   const guide = calculator.querySelector('[data-calculator-guide]');
   const dot = calculator.querySelector('[data-calculator-dot]');
@@ -238,7 +238,7 @@ if (calculator) {
       const months = year * 12;
       const growth = (1 + monthlyRate) ** months;
       const principal = monthly ? investment * months : investment;
-      const future = monthly ? investment * (growth - 1) / monthlyRate : investment * growth;
+      const future = monthlyRate === 0 ? principal : monthly ? investment * (growth - 1) / monthlyRate : investment * growth;
       return [principal, future - principal, future * monthlyRate];
     });
     const [principal, dividends] = values.at(-1);

@@ -2,23 +2,20 @@ import shell from './handoff-shell.mjs';
 import { handoffSolarProjects, measureSolarImpact } from './solar-model.mjs';
 import { measureAccount } from './investor-metrics.mjs';
 import { accountTimeline } from './investor-timeline.mjs';
-import { escape, recentAccountActivity } from './investor-dashboard-view.mjs';
+import { escape, pageLoader, pageLoaderHead, recentAccountActivity } from './investor-dashboard-view.mjs';
 import { icon } from './investor-navigation.mjs';
 import { dashboardBrandBar, dashboardMenuAssets, renderDashboardMenu } from './dashboard-menu.mjs';
 
 const cents = value => value == null ? null : String(value);
 const percent = value => value == null ? null : value * 100;
 
-function portfolioModel(snapshot, measured) {
+function portfolioModel(snapshot, measured, accrued = null) {
   const { holdings } = measured;
-  const principal = holdings.every(holding => holding.adjusted_principal_cents != null)
-    ? holdings.reduce((sum, holding) => sum + BigInt(holding.adjusted_principal_cents), 0n)
-    : null;
   const firstInvestment = snapshot.activity.filter(event => event.kind === 'investment')
     .map(event => event.executed_on).sort()[0];
   return {
     performance: {
-      value: cents(measured.value), principal: cents(principal), dividends: cents(measured.dividends),
+      value: cents(measured.value), accrued: cents(accrued), dividends: cents(measured.dividends),
       reinvested: cents(measured.reinvested), paid: cents(measured.cashDividends), irr: percent(measured.irr)
     },
     holdings: holdings.map(holding => ({
@@ -37,9 +34,18 @@ export function renderHandoffDashboard(snapshot, { features, wallet, account } =
     portfolios: snapshot.portfolios.map(portfolio => ({ ...portfolio, adjusted_principal_cents:null })),
     activity: snapshot.activity.filter(event => event.funding_account === 'ira')
   } : null;
+  const iraHoldings = new Set(snapshot.activity.filter(event => event.funding_account === 'ira').map(event => event.portfolio_id));
+  const individual = {
+    ...snapshot,
+    activity: snapshot.activity.filter(event => event.funding_account !== 'ira'),
+    portfolios: snapshot.portfolios.map(portfolio => iraHoldings.has(portfolio.id)
+      ? { ...portfolio, adjusted_principal_cents:null } : portfolio)
+  };
+  const accrued = snapshot.earnings_summary?.accrued;
   const model = {
     features, wallet, account, schedulesUnavailable: Boolean(snapshot.upcoming_investments_unavailable),
-    ...portfolioModel(snapshot, measured),
+    ...portfolioModel(snapshot, measured, accrued),
+    individualPortfolio: portfolioModel(individual, measureAccount(individual), accrued),
     iraPortfolio: ira ? portfolioModel(ira, measureAccount(ira)) : null,
     cash: { individual: snapshot.cash_reconciliation_needed ? null : cents(snapshot.cash_balances?.cash), ira: cents(snapshot.cash_balances?.ira_cash) },
     impact: Object.fromEntries(['all', 'individual', 'ira'].map(accountType => [
@@ -56,7 +62,7 @@ export function renderHandoffDashboard(snapshot, { features, wallet, account } =
     greeting: name ? 'Welcome, ' + escape(name) : 'Welcome',
     accountData: JSON.stringify(model).replaceAll('<', '\\u003c'),
     brandBar: dashboardBrandBar(),
-    menuAssets: dashboardMenuAssets,
+    menuAssets: dashboardMenuAssets, loaderHead: pageLoaderHead, loader:pageLoader,
     accountMenu: renderDashboardMenu({ features, activityRows: activity }),
   };
   return shell.replace(/\{\{(\w+)\}\}/g, (placeholder, key) => slots[key] ?? placeholder);

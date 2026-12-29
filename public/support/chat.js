@@ -166,6 +166,7 @@ document.addEventListener('click', event => {
     event.button === 0 && !event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey && !control.hasAttribute('download')) {
     event.preventDefault();
     event.stopImmediatePropagation();
+    document.dispatchEvent(new Event('gridacre:navigating'));
     location.assign(url.pathname + url.search + url.hash);
   }
 }, true);

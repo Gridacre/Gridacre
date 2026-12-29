@@ -1326,3 +1326,29 @@ dialog.schedule-sheet[data-anchored] { position:fixed; inset:auto; top:0; left:0
 .dark-dashboard-subpage .cash-columns .cash-withdraw-entry { background:#1c1d19 }
 .account-activity-page #activity-title .dashboard-emblem { --emblem-size:30px }
 .account-activity-page #activity-title .dashboard-emblem svg { width:47%; height:auto }
+
+/* Keep figures on a shared baseline when labels wrap on a narrow screen. */
+.cash-portfolio-earnings .cash-metrics {
+  grid-template-rows:auto auto;
+  align-items:stretch;
+}
+.cash-portfolio-earnings .cash-metrics>div {
+  grid-row:span 2;
+  display:grid;
+  grid-template-rows:subgrid;
+  row-gap:4px;
+}
+.cash-portfolio-earnings .cash-metrics dd { margin:0 }
+@supports not (grid-template-rows:subgrid) {
+  .cash-portfolio-earnings .cash-metrics>div { grid-template-rows:minmax(2.8em,1fr) auto }
+}
+.account-activity-page .activity-list li[data-entry-number] {
+  grid-template-columns:17px 24px minmax(0,1fr) auto;
+}
+.account-activity-page .activity-list li[data-entry-number]::before {
+  content:attr(data-entry-number);
+  color:#c0c8ba;
+  font-variant-numeric:tabular-nums;
+  font-size:.68rem;
+}
+.account-activity-page .pagination a { display:inline-flex; min-height:44px; align-items:center; padding:0 8px }
