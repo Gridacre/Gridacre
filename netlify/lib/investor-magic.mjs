@@ -2,10 +2,10 @@ import { createHmac, timingSafeEqual } from 'node:crypto';
 import { cryptoDestinations } from './crypto-destinations.mjs';
 import { createSessionClient } from './session.mjs';
 import { escape, investorAccountFrame } from './investor-dashboard-view.mjs';
+export { manageSessionsPath, sessionsPage } from './investor-session-view.mjs';
 import { signInButton, signInEmail, signInFrame } from './sign-in-view.mjs';
 
 export const magicConfirmPath = '/investor/confirm';
-export const manageSessionsPath = '/investor/sessions';
 const challengeSeconds = 15 * 60;
 const uuid = /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i;
 const genericSent = 'If this email can access Gridacre, a sign-in code is on its way. Check your inbox and spam folder.';
@@ -95,17 +95,6 @@ export function confirmPage({ intent = '', email = '', signup = false, error = '
       </form>` : '',
     links: `<a href="${action}">${intent ? 'Change email' : 'Request a new code'}</a>`
   });
-}
-
-export function sessionsPage({ managed, signedOut, remembered, preview = false }) {
-  return investorAccountFrame('Your sessions', `<section class="login session-screen"><h1>Your sessions</h1>
-  <div class="session-card">
-  <h2>This device</h2>
-  <p>${managed ? (remembered ? 'This device stays signed in for up to seven days of inactivity.' : 'This session lasts up to 30 minutes.') : 'Sign in with an email code to manage trusted devices.'}</p>
-  ${signedOut ? '<p role="status">Other devices have been signed out.</p>' : ''}
-  ${managed ? `<form action="${manageSessionsPath}" method="post"><button class="action primary" type="submit"${preview ? ' disabled' : ''}>Sign out other devices</button></form>` : ''}
-  <form action="/investor/logout" method="post"><button class="text-link" type="submit"${preview ? ' disabled' : ''}>Sign out on this device</button></form>
-  </div><p><a href="${preview ? '/dashboard-preview.html' : '/dashboard'}">Back to dashboard</a></p></section>`, { preview, footer: true });
 }
 
 // Read session_id only after Supabase has verified the matching user and access token.

@@ -1,21 +1,22 @@
 import shell from './handoff-shell.mjs';
+import { handoffSolarProjects, measureSolarImpact } from './solar-model.mjs';
 import { measureAccount } from './investor-metrics.mjs';
 import { accountTimeline } from './investor-timeline.mjs';
+import { escape, recentAccountActivity } from './investor-dashboard-view.mjs';
+import { icon } from './investor-navigation.mjs';
+import { dashboardBrandBar, dashboardMenuAssets, renderDashboardMenu } from './dashboard-menu.mjs';
 
 const cents = value => value == null ? null : String(value);
 const percent = value => value == null ? null : value * 100;
-const escapeHtml = value => value.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;');
 
-export function renderHandoffDashboard(snapshot, { features, wallet, account } = {}) {
-  const measured = measureAccount(snapshot);
+function portfolioModel(snapshot, measured) {
   const { holdings } = measured;
   const principal = holdings.every(holding => holding.adjusted_principal_cents != null)
     ? holdings.reduce((sum, holding) => sum + BigInt(holding.adjusted_principal_cents), 0n)
     : null;
   const firstInvestment = snapshot.activity.filter(event => event.kind === 'investment')
     .map(event => event.executed_on).sort()[0];
-  const model = {
-    features, wallet, account,
+  return {
     performance: {
       value: cents(measured.value), principal: cents(principal), dividends: cents(measured.dividends),
       reinvested: cents(measured.reinvested), paid: cents(measured.cashDividends), irr: percent(measured.irr)
@@ -24,15 +25,39 @@ export function renderHandoffDashboard(snapshot, { features, wallet, account } =
       id: holding.id, name: holding.name, value: cents(holding.value), dividends: cents(holding.dividends),
       principal: cents(holding.adjusted_principal_cents), irr: percent(holding.irr)
     })),
-    cash: { individual: snapshot.cash_reconciliation_needed ? null : cents(snapshot.cash_balances?.cash), ira: cents(snapshot.cash_balances?.ira_cash) },
-    reconciliationNeeded: Boolean(snapshot.cash_reconciliation_needed),
     history: firstInvestment ? accountTimeline(snapshot).filter(point => point.date >= firstInvestment)
-      .map(point => ({ date: Date.parse(point.date), value: point.value == null ? null : Number(point.value) / 100, dividends: Number(point.dividends) / 100 })) : [],
+      .map(point => ({ date: Date.parse(point.date), value: point.value == null ? null : Number(point.value) / 100, dividends: Number(point.dividends) / 100 })) : []
+  };
+}
+
+export function renderHandoffDashboard(snapshot, { features, wallet, account } = {}) {
+  const measured = measureAccount(snapshot);
+  const ira = features?.ira ? {
+    ...snapshot, cash_activity: [],
+    portfolios: snapshot.portfolios.map(portfolio => ({ ...portfolio, adjusted_principal_cents:null })),
+    activity: snapshot.activity.filter(event => event.funding_account === 'ira')
+  } : null;
+  const model = {
+    features, wallet, account, schedulesUnavailable: Boolean(snapshot.upcoming_investments_unavailable),
+    ...portfolioModel(snapshot, measured),
+    iraPortfolio: ira ? portfolioModel(ira, measureAccount(ira)) : null,
+    cash: { individual: snapshot.cash_reconciliation_needed ? null : cents(snapshot.cash_balances?.cash), ira: cents(snapshot.cash_balances?.ira_cash) },
+    impact: Object.fromEntries(['all', 'individual', 'ira'].map(accountType => [
+      accountType, measureSolarImpact(snapshot, snapshot.solarCatalog, accountType)
+    ])),
+    solarProjects: handoffSolarProjects(snapshot.solarCatalog),
+    reconciliationNeeded: Boolean(snapshot.cash_reconciliation_needed),
     schedules: (snapshot.upcoming_investments ?? []).filter(plan => plan.status === 'active' && plan.next >= snapshot.as_of)
-      .slice(0, 6).map(plan => ({ date: plan.next, name: plan.name, amount: cents(plan.amount) }))
+      .slice(0, 3).map(plan => ({ date: plan.next, name: plan.name, amount: cents(plan.amount) }))
   };
   const name = snapshot.profile?.display_name?.trim().split(/\s+/, 1)[0];
-  return shell.replace(/\{\{(greeting|accountData)\}\}/g, (_, key) => key === 'greeting'
-    ? (name ? 'Welcome, ' + escapeHtml(name) : 'Welcome')
-    : JSON.stringify(model).replaceAll('<', '\\u003c'));
+  const activity = recentAccountActivity(snapshot, { limit: 3 }).rows;
+  const slots = {
+    greeting: name ? 'Welcome, ' + escape(name) : 'Welcome',
+    accountData: JSON.stringify(model).replaceAll('<', '\\u003c'),
+    brandBar: dashboardBrandBar(),
+    menuAssets: dashboardMenuAssets,
+    accountMenu: renderDashboardMenu({ features, activityRows: activity }),
+  };
+  return shell.replace(/\{\{(\w+)\}\}/g, (placeholder, key) => slots[key] ?? placeholder);
 }

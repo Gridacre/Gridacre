@@ -1,5 +1,40 @@
 import { allocateWeights, coreDollarAllocations, readPortfolioDraft } from './builder.js';
 
+function openScheduleSheet(sheet, trigger) {
+  if (sheet.open) return;
+  sheet.dataset.anchored = '';
+  sheet.showModal();
+
+  const viewport = window.visualViewport;
+  const leftEdge = viewport?.offsetLeft ?? 0;
+  const topEdge = viewport?.offsetTop ?? 0;
+  const width = viewport?.width ?? document.documentElement.clientWidth;
+  const height = viewport?.height ?? window.innerHeight;
+  const gutter = 10;
+  const field = trigger.getBoundingClientRect();
+  sheet.style.maxWidth = Math.max(0, width - 2 * gutter) + 'px';
+  sheet.style.maxHeight = Math.max(0, height - 2 * gutter) + 'px';
+
+  const panel = sheet.getBoundingClientRect();
+  const rightEdge = leftEdge + width;
+  const bottomEdge = topEdge + height;
+  const left = Math.max(leftEdge + gutter, Math.min(field.left, rightEdge - panel.width - gutter));
+  const below = field.bottom + gutter;
+  const above = field.top - panel.height - gutter;
+  const preferredTop = below + panel.height <= bottomEdge - gutter ? below : above;
+  const top = Math.max(topEdge + gutter, Math.min(preferredTop, bottomEdge - panel.height - gutter));
+  sheet.style.left = left + 'px';
+  sheet.style.top = top + 'px';
+  if (!matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    const originX = field.left + field.width / 2 - left;
+    const originY = field.top + field.height / 2 - top;
+    sheet.style.transformOrigin = originX + 'px ' + originY + 'px';
+    sheet.animate([{ opacity: 0, scale: .92 }, { opacity: 1, scale: 1 }], {
+      duration: 240, easing: 'cubic-bezier(.2,.65,.25,1)'
+    });
+  }
+}
+
 const app = document.querySelector('.light-dashboard');
 if (app) {
   function choose(buttonAttribute, panelAttribute, value) {
@@ -21,7 +56,9 @@ if (app) {
     const element = event.target.closest('[data-light-dialog], [data-impact-tab], [data-light-wallet], [data-project-tab]');
     if (!element) return;
     if (element.dataset.lightDialog) {
-      document.getElementById(element.dataset.lightDialog)?.showModal();
+      const dialog = document.getElementById(element.dataset.lightDialog);
+      if (dialog?.classList.contains('schedule-sheet')) openScheduleSheet(dialog, element);
+      else dialog?.showModal();
     } else if (element.dataset.impactTab) {
       const period = element.dataset.impactTab;
       choose('data-impact-tab', 'data-impact-panel', period);
@@ -230,15 +267,25 @@ if (calculator) {
     inspect();
   });
   calculator.addEventListener('input', draw);
-  amount.addEventListener('blur',()=>{
+  document.addEventListener('pointerdown', event => {
+    if (document.activeElement === amount && !event.target.closest('.calculator-amount')) amount.blur();
+  });
+  amount.addEventListener('blur', () => {
     const value = Number(amount.value.replaceAll(',', ''));
     amount.value = Math.max(0,Math.min(1000000,Number.isFinite(value)?value:0)).toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2});
+    amount.setSelectionRange(amount.value.length, amount.value.length);
     draw();
   });
   for (const option of modes) option.addEventListener('click', () => {
     monthly = option.dataset.calculatorMode === 'monthly';
     for (const mode of modes) mode.setAttribute('aria-pressed', String(mode === option));
     draw();
+    if (!matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      calculator.querySelector('.calculator-tiles').animate(
+        [{ opacity:.4, translate: monthly ? '12px 0' : '-12px 0' }, { opacity:1, translate:'0 0' }],
+        { duration:460, easing:'ease-out' }
+      );
+    }
   });
   draw();
 }
@@ -485,8 +532,8 @@ if (calendar) {
     month = new Date((input.validity.valid ? input.value : input.min) + 'T00:00:00Z');
     month.setUTCDate(1);
     renderMonth();
-    if (!calendar.open) calendar.showModal();
-    (days.querySelector('[aria-pressed="true"]:not(:disabled)') || days.querySelector('button:not(:disabled)'))?.focus();
+    openScheduleSheet(calendar, trigger);
+    (days.querySelector('[aria-pressed="true"]:not(:disabled)') || days.querySelector('button:not(:disabled)'))?.focus({ preventScroll: true });
   }
 
   function moveMonth(offset) {

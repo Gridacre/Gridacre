@@ -75,6 +75,8 @@ test('a missing identity migration shows setup instructions only to the admin', 
   assert.match(await admin.text(), /supabase\/investor-identity\.sql/);
   const investor = await investorIdentity(new Request(origin + '/dashboard/identity'), service, randomUUID());
   assert.equal(investor.status, 503);
-  assert.match(investor.html, /Back to dashboard/);
+  assert.match(investor.html, /id="dashboard-menu"/);
+  assert.match(investor.html, /data-dashboard-overlay="notifications"/);
+  assert.doesNotMatch(investor.html, />Back to dashboard<\/a>/);
   assert.doesNotMatch(investor.html, /PGRST205|investor-identity\.sql/);
 });

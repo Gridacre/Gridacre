@@ -1,17 +1,18 @@
+import { dashboardHeading } from './investor-brand.mjs';
 import { offeringListPath } from './wallet-orders.mjs';
 import { icon } from './investor-navigation.mjs';
 import { escape, day } from './investor-dashboard-view.mjs';
 import reference from './investor-catalog-data.mjs';
+import { solarPortfolios } from './solar-model.mjs';
 
 const count = new Intl.NumberFormat('en-US', { maximumFractionDigits:2 });
 const monthFormat = new Intl.DateTimeFormat('en-US',{month:'short',year:'numeric',timeZone:'UTC'});
 const monthLabel = iso => monthFormat.format(new Date(iso+'T00:00:00Z'));
-const projectPhoto = (asset,image) => asset.id === 'solarize-africa-93' ? '/assets/nhimbe.webp' : asset.photo
+export const projectPhoto = (asset,image) => asset.image_url || (asset.id === 'solarize-africa-93' ? '/assets/nhimbe.webp' : asset.photo
   ? 'https://res.cloudinary.com/energea/image/upload/c_fill,g_auto,w_680,h_430,q_auto,f_auto/v1/' + asset.photo
-  : '/assets/index-' + image + '.webp';
-const capacity = size => size == null || size === 0 ? 'Capacity undisclosed' : size < 1 ? count.format(size*1000)+' kW' : count.format(size)+' MW';
-const projects = reference.portfolios.flatMap(portfolio => portfolio.assets.map(asset => ({...asset, portfolio})));
-export const assetIds = projects.map(asset => asset.id);
+  : '/assets/index-' + image + '.webp');
+export const capacity = size => size == null || size === 0 ? 'Capacity undisclosed' : size < 1 ? count.format(size*1000)+' kW' : count.format(size)+' MW';
+export const assetIds = reference.portfolios.flatMap(portfolio => portfolio.assets.map(asset => asset.id));
 const legacyProjects = {lulekani:'solarize-africa-64',bosmansdam:'solarize-africa-406',nhimbe:'solarize-africa-93',brazil:'community-solar-brazil',usa:'solar-usa'};
 
 export function productionBars(months) {
@@ -51,22 +52,24 @@ function assetMap(paths, portfolio, preview, embedded, active) {
     <div><canvas data-project-globe data-lime-pins${embedded ? ' data-auto-rotate' : ''} data-center-longitude="${portfolio.assets[0]?.longitude ?? 0}" data-center-latitude="${portfolio.assets[0]?.latitude ?? 0}" aria-label="Globe of portfolio projects"></canvas></div>
     <div class="asset-list">${(embedded ? portfolio.assets.slice(0, 8) : portfolio.assets).map(asset => {
       const name = escape(asset.name);
+    const hasLocation = asset.latitude != null && asset.longitude != null;
       const photo = `<img loading="lazy" src="${projectPhoto(asset,portfolio.image)}" data-project-fallback="/assets/index-${portfolio.image}.webp" alt="">`;
       const label = `<span>${escape(portfolio.title)}</span>`;
       const projectUrl = preview ? '/dashboard-project-'+asset.id+'.html' : paths.project+'?asset='+asset.id;
       const locate = `data-longitude="${asset.longitude}" data-latitude="${asset.latitude}" data-project="${name}" data-project-name="${name}" aria-label="Locate ${name} on globe" aria-pressed="false"`;
       return `<article class="asset-card">
         ${embedded ? `<button class="desktop-project-select" type="button" ${locate}>${photo}${label}<span class="desktop-project-title">${name}</span></button>` :
-          `<button type="button" ${locate}>${photo}</button>${label}<a href="${projectUrl}">${name}</a>`}
+          `${hasLocation ? `<button type="button" ${locate}>${photo}</button>` : photo}${label}<a href="${projectUrl}">${name}</a>`}
         <b class="${asset.status === 'Construction' ? 'construction' : ''}">${escape(asset.status)}</b><strong>${capacity(asset.size)}</strong></article>`;
     }).join('')}</div>
     <p class="sr-only" data-map-selection role="status"></p></section>`;
 }
 
-export function renderAssets(paths, selected, preview, embedded = false) {
-  const filters = embedded ? reference.portfolios.filter(p => p.group === 'renewable') : reference.portfolios;
+export function renderAssets(paths, selected, preview, embedded = false, catalog) {
+  const portfolios = solarPortfolios(catalog);
+  const filters = embedded ? portfolios.filter(p => p.group === 'renewable') : portfolios;
   const portfolio = filters.find(p=>p.id===selected) || filters[0];
-  const heading = '<header class="asset-heading"><span>Investment variety</span><h1>Portfolio Assets</h1></header>';
+  const heading = `<header class="asset-heading"><span>Investment variety</span>${dashboardHeading('Portfolio Assets', icon('layers'))}</header>`;
   const filterHref = p => embedded
     ? paths.home + '?portfolio=' + p.id + '#desktop-projects'
     : preview ? '/dashboard-assets-' + p.id + '.html' : paths.assets + '?portfolio=' + p.id;
@@ -87,7 +90,8 @@ function generationExample() {
   </svg><p class="light-footnote">Illustrative weekly generation</p>`;
 }
 
-export function renderProject(paths, id, preview, controls = '') {
+export function renderProject(paths, id, preview, controls = '', catalog, { investment: destination, back: returnUrl } = {}) {
+  const projects = solarPortfolios(catalog).flatMap(portfolio => portfolio.assets.map(asset => ({ ...asset, portfolio })));
   const asset = projects.find(asset=>asset.id===id) ||
     projects.find(asset=>asset.id===legacyProjects[id] || asset.portfolio.id===legacyProjects[id]) ||
     projects.find(asset=>id==='bosmansdam' && asset.name.includes('Bosmansdam')) ||
@@ -97,8 +101,8 @@ export function renderProject(paths, id, preview, controls = '') {
   const stat = (label, value, symbol = 'chart') => `<div><dt>${label}</dt><dd><span class="project-stat-icon">${icon(symbol)}</span>${value}</dd></div>`;
   const title = nhimbe ? 'Nhimbe Fresh' : asset.name;
   const status = nhimbe && preview ? 'Cash flowing' : asset.status;
-  const investment = offeringListPath(asset.portfolio.group, preview) + '#offer-' + asset.portfolio.id;
-  const back = preview ? '/dashboard-assets-'+asset.portfolio.id+'.html' : paths.assets+'?portfolio='+asset.portfolio.id;
+  const investment = destination ?? offeringListPath(asset.portfolio.group, preview) + '#offer-' + asset.portfolio.id;
+  const back = returnUrl ?? (preview ? '/dashboard-assets-'+asset.portfolio.id+'.html' : paths.assets+'?portfolio='+asset.portfolio.id);
   return `<main class="project-screen" id="main" data-project-view="stats"><div class="project-photo"><img alt="" src="${projectPhoto(asset,asset.portfolio.image)}">
   <a href="${back}" aria-label="Back to portfolio assets">‹</a><div class="project-controls">${controls}</div><header><h1>${escape(title)}</h1><a class="project-invest-link" href="${investment}">View ${escape(asset.portfolio.title)} <span aria-hidden="true">›</span></a></header></div>
   <section class="project-sheet"><span class="sheet-handle" aria-hidden="true"></span>

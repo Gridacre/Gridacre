@@ -1,6 +1,6 @@
 import { icon } from './investor-navigation.mjs';
-import { accountEmblem } from './investor-brand.mjs';
-import { amountString, day, escape, money } from './investor-dashboard-view.mjs';
+import { accountEmblem, dashboardEmblem, dashboardHeading } from './investor-brand.mjs';
+import { amountString, balanceMarkup, day, escape, money } from './investor-dashboard-view.mjs';
 
 export const recurringPath = '/dashboard/recurring';
 export const recurringPreviewPath = '/dashboard-recurring.html';
@@ -31,13 +31,13 @@ function scheduleView(catalog,plans,{selected='',notice='',error=false,saved=fal
     return `<a href="${href}"${selected === item.id ? ' aria-current="page"' : ''}><span class="dashboard-panel-icon">${icon('chart')}</span><span>${escape(item.title)}<small>Minimum ${dollars(item.minimum)}</small></span><span>${icon('chevron')}</span></a>`;
   }).join('');
   return `<main class="recurring-screen" id="main"${preview?' data-recurring-preview':''}>
-    <header class="recurring-title"><span class="dashboard-panel-icon">${icon('repeat')}</span><h1>Schedule recurring<br>monthly investments</h1></header>
+    ${dashboardHeading('Schedule recurring monthly investments', icon('repeat'))}
     ${notice ? `<p class="cash-message" role="${error?'alert':'status'}">${escape(notice)}</p>` : saved ? '<p class="cash-message" role="status">Schedule updated.</p>':''}
     ${!enabled ? '<p class="recurring-note">Monthly investing is currently unavailable.</p>' : available.length ? `<button class="schedule-trigger recurring-portfolio-picker" type="button" data-light-dialog="schedule-portfolios" aria-haspopup="dialog" aria-controls="schedule-portfolios" hidden>
       <span class="dashboard-panel-icon">${icon('layers')}</span><span><small>Portfolio</small>${offer ? escape(offer.title) : 'Choose a portfolio'}</span><span>${icon('chevron')}</span>
     </button>
     <dialog id="schedule-portfolios" class="light-sheet schedule-sheet" aria-labelledby="schedule-portfolios-title">
-      <div class="light-sheet-head"><h2 id="schedule-portfolios-title">Choose a portfolio</h2><button class="light-icon" type="button" data-investor-close aria-label="Close portfolio picker" autofocus>${icon('close')}</button></div>
+      <div class="light-sheet-head">${dashboardEmblem(icon('layers'))}<h2 id="schedule-portfolios-title">Choose a portfolio</h2><button class="light-icon" type="button" data-investor-close aria-label="Close portfolio picker" autofocus>${icon('close')}</button></div>
       <nav class="schedule-options" aria-label="Portfolios for monthly investing">${options}</nav>
     </dialog><noscript><nav class="schedule-options" aria-label="Portfolios for monthly investing">${options}</nav></noscript>` : '<p class="recurring-note">No portfolios currently accept new monthly investments.</p>'}
     ${offer ? `<form method="post" action="${url}" class="recurring-form transaction-card" ${preview?'data-preview-schedule':''}>
@@ -51,21 +51,20 @@ function scheduleView(catalog,plans,{selected='',notice='',error=false,saved=fal
         <span class="dashboard-panel-icon">${icon('calendar')}</span><span><small>First investment date (UTC)</small><span data-date-label>Choose a date</span></span><span>${icon('chevron')}</span>
       </button>
       <dialog id="schedule-calendar" class="light-sheet schedule-sheet schedule-calendar" aria-labelledby="schedule-calendar-title">
-        <div class="light-sheet-head"><h2 id="schedule-calendar-title">Choose a date</h2><button class="light-icon" type="button" data-investor-close aria-label="Close calendar" autofocus>${icon('close')}</button></div>
+        <div class="light-sheet-head">${dashboardEmblem(icon('calendar'))}<h2 id="schedule-calendar-title">Choose a date</h2><button class="light-icon" type="button" data-investor-close aria-label="Close calendar" autofocus>${icon('close')}</button></div>
         <div class="schedule-month"><button type="button" class="light-icon" data-month-back aria-label="Previous month">${icon('chevron')}</button><strong data-calendar-month aria-live="polite"></strong><button type="button" class="light-icon" data-month-forward aria-label="Next month">${icon('chevron')}</button></div>
         <div class="schedule-week" aria-hidden="true">${['Sun','Mon','Tue','Wed','Thu','Fri','Sat'].map(name => `<span>${name}</span>`).join('')}</div>
         <div class="schedule-days" data-calendar-days role="group" aria-label="Available dates"></div>
       </dialog>
       <div class="recurring-funding">${accountEmblem()}<span>Wallet <small>Available balance ${dollars(catalog.wallet?.cash)}</small></span><b>Monthly</b></div>
       <p class="recurring-note">Minimum ${dollars(offer.minimum)} · Share price $${plain(offer.price,6).replace(/(\.\d\d)0+$/,'$1')}</p>
-      ${offer.terms ? `<a class="recurring-terms" href="${escape(offer.terms)}" target="_blank" rel="noopener noreferrer">Offering terms</a>`:''}
-      <label class="recurring-consent"><input type="checkbox" name="consent" value="yes" required> <span>I authorize this monthly purchase from my wallet${offer.terms ? ' and accept the offering terms' : ''}.</span></label>
+      <label class="recurring-consent"><input type="checkbox" name="consent" value="yes" required> <span>I authorize this monthly purchase from my wallet.</span></label>
       <p class="recurring-note">The last day is used in shorter months. A month is skipped if your wallet balance is too low.</p>
       <button name="operation" value="save" class="light-cta" type="submit">Save monthly schedule</button></form>` : ''}
     <section class="recurring-list"><h2>Your schedules</h2>
       <p data-preview-schedule-status hidden role="status"></p>
-      ${plans.length ? plans.map(row=>`<article class="recurring-plan"><h3>${escape(row.name)}</h3>
-      <strong>${dollars(row.amount)} <small>/ month</small></strong>
+      ${plans.length ? plans.map(row=>`<article class="recurring-plan"><div class="recurring-plan-title">${dashboardEmblem(icon('repeat'))}<h3>${escape(row.name)}</h3></div>
+      <strong class="recurring-plan-amount">${balanceMarkup(BigInt(row.amount))} <small>/ month</small></strong>
       <p>${row.status==='active' ? 'Next investment ' + day(row.next) : 'Paused'}</p>
       ${row.last_result ? `<p>${escape(row.last_result)}${row.last_order ? ` · <a href="/dashboard/build?receipt=${row.last_order}">View purchase</a>`:''}</p>`:''}
       <div class="recurring-plan-actions">

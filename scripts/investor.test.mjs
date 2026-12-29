@@ -82,14 +82,23 @@ test('dashboard subpages retain responsive investor navigation in production and
   ]) {
     for (const screen of ['historical', 'calculator', 'portfolio', 'assets', 'project', 'wallet', 'build', 'recurring', 'deposits', 'dividends', 'impact']) {
       const html = investorLightPage(data, { preview, screen });
-      assert.match(html, /class="desktop-subpage-header"/, screen);
+      if (preview) {
+        assert.match(html, /class="desktop-subpage-header"/, screen);
+        assert.ok(html.includes(`href="${historical}"`), screen);
+      } else {
+        assert.match(html, /class="dashboard-topbar"/, screen);
+        assert.match(html, /id="dashboard-menu"/, screen);
+        assert.doesNotMatch(html, /id="investor-menu"/, screen);
+        assert.match(html, /href="\/dashboard" aria-label="Back to dashboard"/, screen);
+      }
       assert.equal((html.match(/<footer class="investor-footer">/g) || []).length, 1, screen);
       assert.ok(html.includes(`href="${home}">Dashboard home</a>`), screen);
-      assert.ok(html.includes(`href="${historical}"`), screen);
       assert.doesNotMatch(html, /phone-light-preview|dashboard-phone\.html/, screen);
     }
-    const html = investorLightPage(data, { preview, screen: 'historical' });
-    assert.ok(html.includes(`href="${historical}" aria-current="page"`));
+    if (preview) {
+      const html = investorLightPage(data, { preview, screen: 'historical' });
+      assert.ok(html.includes(`href="${historical}" aria-current="page"`));
+    }
   }
 });
 

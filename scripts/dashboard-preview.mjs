@@ -138,6 +138,7 @@ await Promise.all([
     writeFile(resolve(output, 'dashboard-project-' + asset + '.html'), investorLightPage(sample, { preview: true, screen:'project', asset }))),
   writeFile(resolve(output, 'sample-account-activity.csv'), investorActivityCsv(sample)),
   cp(new URL('../src/investor-dashboard.css', import.meta.url), resolve(output, 'dashboard-preview.css')),
+  cp(new URL('../public/dashboard-design/', import.meta.url), resolve(output, 'dashboard-design'), { recursive: true }),
   cp(new URL('../src/investor-dashboard.css', import.meta.url), resolve(output, 'investor-dashboard.css')),
   cp(new URL('../public/assets/gridacre-wordmark-light.webp', import.meta.url), resolve(output, 'dashboard-wordmark.webp')),
   cp(new URL('../public/assets/gridacre-wordmark-dark.webp', import.meta.url), resolve(output, 'dashboard-wordmark-dark.webp')),

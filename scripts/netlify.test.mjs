@@ -4,6 +4,95 @@ import { readFile } from 'node:fs/promises';
 import { randomUUID } from 'node:crypto';
 import { createHandler } from '../netlify/functions/gridacre.mjs';
 
+test('the signed-in dashboard combines holdings, approved earnings, and wallet activity', async t => {
+  const id = randomUUID();
+  const origin = 'https://gridacre.example';
+  const portfolio = 'community-solar-brazil';
+  const investment = { portfolio_id: portfolio, kind: 'investment', executed_on: '2025-01-01', usd_cents: '100000', shares_micros: '1000000000' };
+  const dividend = { portfolio_id: portfolio, kind: 'dividend', executed_on: '2026-01-01', usd_cents: '10000', shares_micros: '0' };
+  const payout = { kind: 'earnings_payout', executed_on: '2026-01-01', usd_cents: '5000' };
+  const data = {
+    profile: { display_name: 'Sample Investor' }, as_of: '2026-01-01', cash_balances: { ira_cash: '1000' },
+    portfolios: [{ id: portfolio, name: 'Community Solar in Brazil', usd_micros: '1000000', adjusted_principal_cents: '100000' }],
+    activity: [investment, dividend], share_prices: [{ portfolio_id: portfolio, priced_on: '2025-01-01', usd_micros: '1000000' }]
+  };
+  const summary = {
+    accrued: '2500', eligible: '2000', pending: '0', rows: [], requests: [],
+    wallet: { cash: '2800000', reconciled: true }
+  };
+  let earningsCalls = 0;
+  t.mock.method(globalThis, 'fetch', async input => {
+    const url = new URL(typeof input === 'string' || input instanceof URL ? input : input.url);
+    assert.equal(url.origin, 'https://supabase.example');
+    switch (url.pathname) {
+      case '/auth/v1/user': return Response.json({ id, email_confirmed_at: '2025-01-01' });
+      case '/rest/v1/rpc/gridacre_solar_catalog': return Response.json({ projects: [], rules: [] });
+      case '/rest/v1/rpc/gridacre_investor_snapshot': return Response.json(data);
+      case '/rest/v1/rpc/gridacre_wallet_with_earnings': return Response.json({ cash: '2800000', deposits: [payout], reconciled: true });
+      case '/rest/v1/rpc/gridacre_earnings_dashboard':
+        earningsCalls++;
+        return Response.json(summary);
+      case '/rest/v1/rpc/gridacre_monthly_plans_for_investor':
+        return Response.json([{ name: 'Community Solar in Brazil', amount: '10000', next: '2026-01-15', status: 'active' }]);
+      default: throw new Error('Unexpected Supabase request: ' + url.pathname);
+    }
+  });
+  const handler = createHandler({
+    SUPABASE_URL: 'https://supabase.example', SUPABASE_PUBLISHABLE_KEY: 'test-key',
+    SUPABASE_SECRET_KEY: 'test-secret', GRIDACRE_EDITOR_EMAIL: 'admin@example.com',
+    GRIDACRE_MANUAL_EARNINGS_ENABLED: 'true', GRIDACRE_WALLET_ORDERS_ENABLED: 'true', GRIDACRE_RECURRING_ENABLED: 'true'
+  });
+  const get = path => handler(new Request(origin + path, { headers: { cookie: '__Host-gridacre-investor-access=sample' } }));
+  const home = await get('/dashboard');
+  assert.equal(home.status, 200);
+  const html = await home.text();
+  const model = JSON.parse(html.match(/id="gridacre-account-data">([^<]+)</)[1]);
+  assert.equal(model.performance.value, '100000');
+  assert.equal(model.performance.dividends, '10000');
+  assert.ok(Math.abs(model.performance.irr - 15) < 1e-8);
+  assert.equal(model.cash.individual, '2800000');
+  assert.equal(model.cash.ira, '1000');
+  assert.equal(model.schedules[0].amount, '10000');
+  assert.equal(earningsCalls, 1);
+  assert.match(html, /<a href="\/dashboard\/activity">/);
+  assert.doesNotMatch(html, /Value including accrued earnings|Earnings credited to wallet/);
+  assert.doesNotMatch(html, /<h3[^>]*>Recent activity/);
+  assert.match(html, /id="dashboard-notifications"/);
+  assert.match(html, /id="dashboard-menu"/);
+  assert.doesNotMatch(html, /<a href="\/dashboard\/performance">/);
+  const legacy = await get('/dashboard/performance');
+  assert.equal(legacy.status, 303);
+  assert.equal(legacy.headers.get('location'), '/dashboard');
+  for (const [entry, destination] of [
+    ['/dashboard-live-design.html?account=ira', '/dashboard?account=ira'],
+    ['/dashboard-dark', '/dashboard'],
+    ['/dashboard-phone.html', '/dashboard'],
+    ['/dashboard-sessions.html', '/investor/sessions']
+  ]) {
+    const old = await get(entry);
+    assert.equal(old.headers.get('location'), destination);
+  }
+  const sessions = await (await get('/investor/sessions')).text();
+  assert.match(sessions, /<header class="account-shared-header">/);
+  assert.match(sessions, /data-dashboard-overlay="notifications"/);
+  assert.match(sessions, /id="dashboard-menu"/);
+  assert.doesNotMatch(sessions, />Back to dashboard<\/a>/);
+  const activity = await get('/dashboard/activity');
+  assert.equal(activity.status, 200);
+  const activityHtml = await activity.text();
+  assert.match(activityHtml, /<h1 id="activity-title">.*Account activity/);
+  assert.equal(activityHtml.match(/id="dashboard-menu"/g)?.length, 1);
+  assert.doesNotMatch(activityHtml, /id="investor-menu"/);
+  assert.match(activityHtml, /dark-dashboard-subpage/);
+  const csv = await get('/dashboard/activity.csv');
+  assert.equal(csv.status, 200);
+  assert.match(csv.headers.get('content-type'), /text\/csv/);
+  assert.match(await csv.text(), /Earnings payout/);
+  const earnings = await get('/dashboard/earnings');
+  assert.equal(earnings.status, 200);
+  assert.match(await earnings.text(), /class="cash-overview"/);
+});
+
 test('the Netlify function fails closed without site configuration', async () => {
   const response = await createHandler({})(new Request('https://gridacre.example/admin'));
   assert.equal(response.status, 503);
@@ -143,6 +232,7 @@ test('signup requires age confirmation, accepts an email code, and opens the cry
         return Response.json({ user, access_token: jwt, refresh_token: 'test-refresh', expires_in: 3600, token_type: 'bearer' });
       case '/auth/v1/user':
         return Response.json(user);
+      case '/rest/v1/rpc/gridacre_solar_catalog': return Response.json({ projects: [], rules: [] });
       case '/rest/v1/rpc/gridacre_investor_snapshot':
         return Response.json(enrolled ? { as_of: '2026-12-03', portfolios: [], activity: [] } : null);
       case '/rest/v1/gridacre_investors':

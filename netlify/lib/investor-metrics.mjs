@@ -81,7 +81,12 @@ export function measureAccount(snapshot) {
     }
   }
 
+  const payouts = (snapshot.cash_activity ?? []).filter(event => event.kind === 'earnings_payout');
+  const earningsPaid = payouts.reduce((total, event) => total + BigInt(event.usd_cents), 0n);
   const flows = [...portfolios.values()].flatMap(holding => holding.flows);
+  for (const event of payouts) {
+    flows.push({ date: event.executed_on, cents: Number(event.usd_cents) });
+  }
   const holdings = [...portfolios.values()].filter(holding => holding.shares !== 0n).map(({ flows: positionFlows, ...holding }) => {
     const value = holding.usd_micros == null || holding.shares < 0n
       ? null
@@ -95,8 +100,8 @@ export function measureAccount(snapshot) {
   const value = holdings.some(holding => holding.value === null)
     ? null
     : holdings.reduce((total, holding) => total + holding.value, 0n);
-  const gain = value === null ? null : value + cashDividends + saleProceeds - invested;
-  const irr = value === null || !flows.length ? null
+  const gain = value === null ? null : value + cashDividends + earningsPaid + saleProceeds - invested;
+  const irr = value === null || !flows.length || snapshot.manual_earnings && snapshot.cash_activity_unavailable ? null
     : annualizedReturn([...flows, { date: snapshot.as_of, cents: Number(value) }]);
-  return { holdings, value, irr, gain, invested, cashDividends, reinvested, dividends: cashDividends + reinvested };
+  return { holdings, value, irr, gain, invested, cashDividends, reinvested, earningsPaid, dividends: cashDividends + reinvested };
 }

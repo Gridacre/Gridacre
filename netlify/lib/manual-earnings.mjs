@@ -1,4 +1,4 @@
-import { accountEmblem, pairedEmblem, checkIcon } from './investor-brand.mjs';
+import { accountEmblem, dashboardEmblem, dashboardHeading, pairedEmblem, checkIcon } from './investor-brand.mjs';
 import { randomUUID } from 'node:crypto';
 import { adminCard, adminModal, adminWorkspaceHead } from './admin-workspace.mjs';
 import { renderAdminNavigation } from '../../src/admin-shell.js';
@@ -84,13 +84,13 @@ export function withdrawalBody(data, { notice, requestId, preview = false } = {}
       request?.status === 'rejected' ? 'This withdrawal was declined.' : 'Your withdrawal is queued for manual review.'}</p>
     <button class="light-cta" data-investor-close type="button">Done</button></dialog>` : '';
   const max = data.wallet.cash;
-  return `<main class="transfer-page" id="main"><h1>Withdraw crypto</h1>
+  return `<main class="transfer-page" id="main">${dashboardHeading('Withdraw crypto', icon('arrowOut'))}
     ${notice ? `<p class="cash-message" role="alert">${escape(notice)}</p>` : ''}
     <section class="transaction-card">
     ${data.wallet.reconciled && max != null && BigInt(max) > 0n ? `<form method="post" action="${earningsPath}?view=withdraw" ${preview ? 'data-preview-transfer' : ''}>
       <input type="hidden" name="key" value="${randomUUID()}"><input type="hidden" name="kind" value="withdrawal">
       <label class="transaction-amount reference-field">Enter an amount (USD)<span><b aria-hidden="true">$</b><input name="amount" type="number" inputmode="decimal" min="0.01" max="${amountString(BigInt(max),2)}" step="0.01" placeholder="0.00" required></span></label>
-      <span class="account-balance-pill">${accountEmblem()} Balance ${dollars(max)}</span>
+      <span class="account-balance-pill">${accountEmblem()} Balance <strong>${balanceMarkup(max == null ? null : BigInt(max))}</strong></span>
       <label class="transfer-field">Asset and network<select name="asset" required><option value="">Choose a network</option>${cryptoDestinations.map(asset => `<option value="${asset.id}">${assetLabel(asset.id)}</option>`).join('')}</select></label>
       <label class="transfer-field">Receiving wallet address<input name="destination" maxlength="90" autocomplete="off" autocapitalize="off" spellcheck="false" required></label>
       <button class="light-cta" type="submit">Request withdrawal</button>
@@ -103,33 +103,32 @@ export function withdrawalBody(data, { notice, requestId, preview = false } = {}
 export function earningsBody(data, notice, error, { preview = false } = {}) {
   const metricAmount = value => balanceMarkup(value == null ? null : BigInt(value));
   return `<main class="cash-workspace" id="main">
+  <header class="cash-overview">
   <a class="cash-wallet-link" href="${preview ? '/dashboard-wallet.html' : '/dashboard/wallet'}">${accountEmblem()} Gridacre Wallet</a>
-  <h1>Earnings and withdrawals</h1>
-  ${notice ? `<p class="cash-message" role="${error ? 'alert' : 'status'}">${escape(notice)}</p>` : ''}
+  ${dashboardHeading('Earnings and withdrawals', icon('cash'))}
   <dl class="cash-metrics cash-summary">
   <div><dt>Accrued earnings</dt><dd>${metricAmount(data.accrued)}</dd></div>
   <div><dt>Available for payout</dt><dd>${metricAmount(data.eligible)}</dd></div>
   <div><dt>Payouts under review</dt><dd>${metricAmount(data.pending)}</dd></div>
   </dl>
+  </header>
+  ${notice ? `<p class="cash-message" role="${error ? 'alert' : 'status'}">${escape(notice)}</p>` : ''}
   <div class="cash-columns">
-    <section class="cash-card cash-action"><h2><span class="dashboard-panel-icon">${icon('arrowIn')}</span> Request a payout</h2>
+    <section class="cash-card cash-action"><h2>${dashboardEmblem(icon('arrowIn'))} Request a payout</h2>
       <p>Earnings post weekly. Each purchase reaches its first payout checkpoint after 30 days. Approved payouts go to your wallet.</p>
       ${payoutForm(data.eligible, preview)}</section>
-    <section class="cash-card cash-action cash-withdraw-entry"><h2><span class="dashboard-panel-icon">${icon('arrowOut')}</span> Withdraw crypto</h2>
+    <section class="cash-card cash-action cash-withdraw-entry"><h2>${dashboardEmblem(icon('arrowOut'))} Withdraw crypto</h2>
       <div class="cash-withdraw-balance">${accountEmblem()}<div><span>Wallet balance</span><strong>${metricAmount(data.wallet.cash)}</strong></div></div>
       <a class="light-cta" href="${preview ? '/dashboard-withdraw.html' : earningsPath+'?view=withdraw'}">Withdraw</a>
     </section>
   </div>
-  <section class="cash-card"><h2>Portfolio earnings</h2>
+  <section class="cash-card cash-portfolio-earnings"><h2>${dashboardEmblem(icon('chart'))}Portfolio earnings</h2>
   ${!data.rows.length ? '<p>Earnings appear here after a confirmed investment starts earning.</p>' : data.rows.map(row => `<div class="cash-row">
   <h3>${escape(row.name)}</h3><dl class="cash-metrics">
   <div><dt>Annual rate</dt><dd>${row.annual_bps == null ? '—' : amountString(BigInt(row.annual_bps), 2) + '%'}</dd></div>
-  <div><dt>Principal held</dt><dd>${dollars(row.held_cents)}</dd></div><div><dt>Earnings to date</dt><dd>${dollars(row.earned_cents)}</dd></div>
+  <div><dt>Principal held</dt><dd>${metricAmount(row.held_cents)}</dd></div><div><dt>Earnings to date</dt><dd>${metricAmount(row.earned_cents)}</dd></div>
   </dl></div>`).join('')}</section>
-  <section class="cash-card"><h2>Recent requests</h2>${!data.requests.length ? '<p>No requests yet.</p>' : data.requests.map(row => `<article class="cash-row"><h3>${label(row.kind)} · ${dollars(row.usd_cents)}</h3>
-  <p>${state(row.status)} · ${dateOf(row.created_at)}${row.asset ? ' · ' + assetLabel(row.asset) : ''}</p>
-  ${row.destination ? `<p class="cash-address">${escape(row.destination)}</p>` : ''}
-  ${row.txid ? `<p class="cash-address">Sent ${escape(row.sent_amount)} ${row.asset.toUpperCase()} · Transaction ${escape(row.txid)}</p>` : ''}</article>`).join('')}</section></main>`;
+</main>`;
 }
 
 const adminHeaders = {

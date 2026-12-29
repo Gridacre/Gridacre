@@ -35,6 +35,64 @@
 .light-chart-legend span { display:flex; gap:5px; align-items:center; font-size:.76rem }
 .light-chart-legend span::before { content:""; width:18px; height:3px; border-radius:9px; background:var(--forest) }
 .light-chart-legend span+span::before { background:#aeb6ae }
+.portfolio-overview {
+  width:min(100% - 32px,440px);
+  margin:0 auto 32px;
+  padding-top:11px;
+  color:#f6f7f4;
+  font:400 .875rem/1.4 Geist,Arial,sans-serif;
+}
+.light-page.light-page-portfolio { background:#10110e }
+.portfolio-overview h1 {
+  margin:0 0 17px;
+  font:600 1.375rem/1.16 Geist,Arial,sans-serif;
+  letter-spacing:-.035em;
+}
+.portfolio-overview-figures {
+  display:grid;
+  gap:0;
+  padding:8px;
+  border-radius:17px;
+  background:#1c1d19;
+}
+.portfolio-overview-figures>div {
+  display:flex;
+  justify-content:space-between;
+  align-items:baseline;
+  gap:12px;
+  padding:9px 10px;
+}
+.portfolio-overview-figures>div:nth-child(2) { border-top:1px solid #ffffff13 }
+.portfolio-overview-figures dt { color:#c3c7bf; font-size:.81rem }
+.portfolio-overview-figures dd { color:#e5f1de; font-variant-numeric:tabular-nums; font-weight:600; text-align:right; overflow-wrap:anywhere }
+.portfolio-overview-figures>div:last-child {
+  margin-top:4px;
+  border-radius:11px;
+  background:#e9f5df;
+  color:#07392b;
+}
+.portfolio-overview-figures>div:last-child :is(dt,dd) { color:inherit }
+.portfolio-overview .position-cards { grid-template-columns:minmax(0,1fr); gap:8px; margin-top:17px }
+.light-page-portfolio .portfolio-overview .position-card {
+  width:100%;
+  grid-template-columns:32px minmax(0,1fr) auto;
+  justify-items:start;
+  align-items:center;
+  gap:9px;
+  padding:9px 11px;
+  min-height:52px;
+  border-radius:14px;
+  background:#1c1d19;
+  color:#f6f7f4;
+  text-align:left;
+}
+.portfolio-overview .position-card .holding-art { width:32px; height:32px }
+.portfolio-overview .position-card strong { margin:0; color:#c4ed98; font:600 .875rem/1.2 Geist,Arial,sans-serif; text-align:right; white-space:nowrap }
+.light-page-portfolio .portfolio-overview .position-card:is(:hover,:focus-visible) { background:#2b3428 }
+.portfolio-overview-empty { margin-top:17px; color:#c3c7bf }
+.light-page-portfolio .holding-sheet-content { color:#f6f7f4 }
+.light-page-portfolio .performance-sheets .dashboard-dialog { background:#1c1d19; color:#f6f7f4 }
+.light-page-portfolio .holding-sheet-content .breakdown-items { background:#252722 }
 .light-performance-plots .performance-plot svg { height:clamp(235px,60cqi,350px) }
 .light-performance-plots .performance-plot text { fill:#666f67 }
 .light-performance-plots .plot-grid { stroke:#dfe2df }
@@ -319,6 +377,60 @@
 .cash-row { padding:12px 0; border-top:1px solid #dce1de }
 .cash-address { overflow-wrap:anywhere }
 .cash-entry { margin:0 auto 10px; width:min(100%,860px) }
+.ira-transfer-heading { display:flex; align-items:center; gap:10px; margin-bottom:14px }
+.ira-transfer-heading h1 { margin:0; font-size:clamp(1.25rem,5.8vw,1.7rem); text-align:start }
+.ira-transfer ul { list-style:none; padding:0 }
+.ira-transfer-balances { display:grid; gap:8px; text-align:start; margin:0 0 16px }
+.ira-transfer-balances>div { display:flex; align-items:center; justify-content:space-between; gap:8px; background:#fbfcfa; border-radius:12px; padding:10px 12px }
+.ira-transfer-balances dt { color:#476154; font-size:.78rem; min-width:0 }
+.ira-transfer-balances dt strong { display:block; color:#193b2d }
+.ira-transfer-balances dd { margin:0; color:#17372b; font-weight:650; overflow-wrap:anywhere }
+.ira-transfer-receipt { display:grid; place-items:center; gap:8px; margin-bottom:14px }
+.ira-transfer-back { display:inline-flex; align-items:center; justify-content:center; min-height:44px; gap:7px; margin-top:6px; color:#17372b; font-size:.86rem }
+.ira-transfer .light-cta { width:100%; margin-top:8px }
+.cash-portfolio-earnings { background:#191c18; color:#f0f3ed }
+.cash-portfolio-earnings .cash-row { border-color:#ffffff20 }
+.cash-portfolio-earnings .cash-metrics>div { background:#242822; padding:8px }
+.cash-portfolio-earnings .cash-metrics dt { color:#c9d0c5 }
+.shared-dashboard-menu .light-page>.light-logo-bar,
+.shared-dashboard-menu :is(.calculator-title .light-logo-actions,.calculator-title .light-back,.project-controls) { display:none }
+.shared-dashboard-menu .calculator-screen .calculator-title { padding-top:12px }
+.shared-dashboard-menu .light-page>.dashboard-topbar { margin-bottom:14px }
+.dark-dashboard-subpage {
+  --paper:#20231e; --pale:#232721; --gray:#c0c8ba; --line:#3b4338; --forest:#c0ed9f;
+  background:#10110e; color:#f4f6f2; font-family:Geist,Arial,sans-serif;
+}
+.dark-dashboard-subpage .light-page { background:#10110e }
+.dark-dashboard-subpage :is(h1,h2,.light-value,.light-metric-row strong,.calculator-chart text) { font-family:Geist,Arial,sans-serif }
+.dark-dashboard-subpage :is(.light-breakdown dl>div,.light-performance-plots .period-tabs) {
+  background:#292f27; color:#f4f6f2;
+}
+.dark-dashboard-subpage .return-calculator .light-segmented { background:#292f27 }
+.dark-dashboard-subpage :is(.light-segmented,.period-tabs) button,
+.dark-dashboard-subpage :is(.calculator-title p,.light-footnote,.calculator-tiles article>span) { color:#c0c8ba }
+.dark-dashboard-subpage :is(.light-segmented,.period-tabs) button[aria-pressed=true] { background:#a2e373; color:#152611 }
+.dark-dashboard-subpage .calculator-amount-display,.dark-dashboard-subpage .calculator-amount-field input { color:#f4f6f2 }
+.dark-dashboard-subpage :is(.light-performance-plots,.calculator-chart) text { fill:#bfc7b9 }
+.dark-dashboard-subpage :is(.plot-grid,.calculator-grid) { stroke:#3b4338 }
+.dark-dashboard-subpage .light-performance .activity-card { background:#191d18; color:#f4f6f2 }
+.dark-dashboard-subpage .light-performance .activity-list li { background:#262c24 }
+.dark-dashboard-subpage .light-performance .activity-list small,
+.dark-dashboard-subpage .light-performance .activity-card>p { color:#c0c8ba }
+.dark-dashboard-subpage .light-performance .activity-list strong { color:#c0ed9f }
+.dark-dashboard-subpage .light-performance .activity-more summary { background:#30392b; color:#f4f6f2 }
+.cash-overview { padding:clamp(16px,4vw,26px); border-radius:22px; background:#172b25; color:#f3f7ee; margin-bottom:12px }
+.cash-overview .cash-wallet-link { background:#32493f; color:inherit }
+.cash-overview .cash-summary { margin-bottom:0 }
+.cash-overview .cash-summary>div { background:#ffffff14; color:#f5f9f0 }
+.cash-overview .cash-summary>div:nth-child(2) { background:#e4f4d5; color:#133c26 }
+.cash-overview .cash-summary dt { color:inherit }
+.account-activity-page #activity-title { display:flex; align-items:center; gap:8px; font-size:1.3rem }
+.account-activity-page #activity-title svg { width:20px; height:20px; flex:none }
+.account-activity-page .activity-download { min-height:44px }
+@media(max-width:390px) {
+  .cash-overview .cash-summary { grid-template-columns:minmax(0,1fr) }
+  .cash-overview .cash-summary>div { grid-template-columns:minmax(0,1fr) auto; align-items:center }
+}
 
 .order-screen,.asset-catalog,.production-card { width:min(100% - 28px,620px); margin:0 auto 18px }
 .order-heading h1,.asset-catalog h1 { margin:8px 0 15px; font-size:1.85rem }
@@ -415,8 +527,7 @@
 .transfer-history b { font-size:.73rem; text-align:right; color:var(--forest) }
 
 .calculator-title { text-align:center; margin:12px 0 29px }
-.calculator-title span,.asset-heading span { color:#636a63; font-size:.65rem; text-transform:uppercase; letter-spacing:.035em }
-.calculator-title b { display:inline-grid; place-items:center; width:16px; height:16px; background:var(--paper); border-radius:50%; font-weight:500 }
+.calculator-title p,.asset-heading span { color:#636a63; font-size:.65rem; text-transform:uppercase; letter-spacing:.035em }
 .calculator-title h1 { margin:9px 0 0; font-size:1.9rem }
 .return-calculator { padding:23px var(--phone-gutter) 16px; border-radius:23px }
 .return-calculator .light-segmented { min-height:41px; padding:4px }
@@ -511,7 +622,7 @@
 .recurring-consent { display:flex; align-items:flex-start; gap:7px; font-size:.79rem }
 .recurring-consent input { margin:3px 0 0; accent-color:var(--forest) }
 .recurring-note { font-size:.78rem; color:#59645e; line-height:1.38 }
-.recurring-funding { display:flex; align-items:center; gap:7px; background:#fff; color:var(--forest); border-radius:14px; padding:9px 10px; font-size:.84rem }
+.recurring-funding { display:flex; align-items:center; gap:7px; background:#fff; color:#07392b; border-radius:14px; padding:9px 10px; font-size:.84rem }
 .recurring-funding small { display:block; color:#59645e }
 .recurring-funding b { margin-left:auto; font-size:.71rem; font-weight:500 }
 .recurring-list { margin-top:23px }
@@ -690,9 +801,6 @@
 .funding-source[open] :is(small,p) { color:var(--investor-surface-muted) }
 .funding-source svg { width:15px; height:15px }
 
-.recurring-title { display:flex; align-items:center; gap:11px; padding:13px; border-radius:19px; margin-bottom:10px; background:#e7f0e6; color:#153630 }
-.recurring-title .dashboard-panel-icon { width:39px; height:39px; background:#a0df62 }
-.recurring-title h1 { font-size:clamp(1.28rem,5.7cqi,1.72rem); margin:0 }
 .recurring-form { display:grid; gap:10px; padding:13px; border-radius:21px }
 .schedule-trigger {
   display:grid; grid-template-columns:32px minmax(0,1fr) 22px; gap:9px; align-items:center; text-align:left;
@@ -728,7 +836,7 @@
   :is(.offering-information,.production-data)[open]>:not(summary),.impact-card [data-impact-panel]:not([hidden]) { animation:light-sheet-in .22s ease-out }
   :is(.offering-information,.production-data,.funding-source) .dashboard-panel-chevron svg { transition:rotate .2s ease }
   .production-bars svg { transition:fill .2s ease }
-  .schedule-sheet[open] { animation:investor-panel-enter .28s cubic-bezier(.2,.65,.25,1) both }
+  .schedule-sheet[open]:not([data-anchored]) { animation:investor-panel-enter .28s cubic-bezier(.2,.65,.25,1) both }
 }
 
 .performance-intro {
@@ -1131,3 +1239,90 @@
     flex:none;
   }
 }
+
+.portfolio-overview .position-card strong .wallet-dollar,
+.portfolio-overview-figures .wallet-dollar,
+.cash-portfolio-earnings .wallet-dollar { font-size:.63em }
+.portfolio-overview .position-card strong .wallet-decimals,
+.portfolio-overview-figures .wallet-decimals,
+.cash-portfolio-earnings .wallet-decimals { font-size:.54em }
+.portfolio-overview .holding-art.placeholder { background:#315344 }
+.cash-card.cash-portfolio-earnings { background:#1c1d19; color:#f6f7f4 }
+.cash-portfolio-earnings .cash-metrics>div { background:#292f27 }
+.cash-portfolio-earnings .cash-metrics dd { color:#e5f1de }
+.dark-dashboard-subpage .return-calculator { background:#1c1d19; color:#f6f7f4 }
+.dark-dashboard-subpage .calculator-amount-field input { color:transparent }
+.dark-dashboard-subpage .calculator-amount-field:focus-within input { color:#f4f6f2 }
+.return-calculator .light-segmented { position:relative; display:grid; grid-template-columns:1fr 1fr; isolation:isolate }
+.return-calculator .light-segmented::before { content:''; position:absolute; z-index:-1; inset:4px auto 4px 4px; width:calc(50% - 4px); border-radius:999px; background:#a2e373; transition:transform .48s cubic-bezier(.22,.61,.36,1) }
+.return-calculator .light-segmented:has([data-calculator-mode="monthly"][aria-pressed="true"])::before { transform:translateX(100%) }
+.return-calculator .light-segmented button[aria-pressed="true"] { background:transparent; box-shadow:none; color:#152611 }
+@media(prefers-reduced-motion:reduce) {
+  .return-calculator .light-segmented::before { transition:none }
+}
+
+/* Shared account spacing and the mint surfaces used for dividend figures. */
+.shared-dashboard-menu .light-page>.dashboard-topbar { margin-bottom:8px }
+.light-page :is(.portfolio-overview,.order-heading,.cash-overview,.transfer-page,.recurring-screen,.core-screen,.returns-screen,.crypto-deposit-screen,.impact-main) .dashboard-heading { margin:0 0 14px }
+.light-page .dashboard-heading h1 { font:600 clamp(20px,5vw,25px)/1.15 Geist,Arial,sans-serif; margin:0 }
+.dark-dashboard-subpage .dashboard-emblem { --emblem-border:#10110e }
+
+.light-page .calculator-title { padding-top:10px; margin-bottom:14px; text-align:left }
+.light-page .calculator-title .dashboard-heading { margin-bottom:6px }
+.calculator-title p { margin-left:10px }
+.return-calculator>p:first-child { margin-bottom:10px }
+.return-calculator .light-segmented button { min-height:44px }
+.light-page .calculator-amount { margin-block:16px; color:inherit }
+.light-page .calculator-amount-field { background:transparent; color:inherit; font-size:clamp(25px,8vw,35px) }
+.calculator-amount-field .calculator-amount-display { color:inherit; align-self:center }
+.calculator-amount-display :is(.money-fraction,.money-symbol) { font-size:.58em; color:inherit }
+.calculator-amount-field > input { display:block; width:min(14ch,74vw); min-height:44px; outline-offset:0; border-radius:8px }
+.calculator-amount-field > input::selection { background:#a2e373; color:#152611 }
+.return-calculator .calculator-chart { margin-top:14px; min-height:0; max-height:280px }
+.dark-dashboard-subpage .calculator-tiles article { background:#e9f5df; color:#07392b }
+.dark-dashboard-subpage .calculator-tiles article+article { background:#e8efec }
+.dark-dashboard-subpage .calculator-tiles article>span { color:#305246 }
+.calculator-tiles .dashboard-emblem { --emblem-size:23px; --emblem-border:#e9f5df }
+.calculator-tiles .dashboard-emblem>span:last-child { margin-left:-5px }
+.calculator-tiles .money-fraction,.calculator-tiles .money-symbol { font-size:.59em }
+.dark-dashboard-subpage .calculator-legend span+span::before { background:#b9daa8 }
+.dark-dashboard-subpage .calculator-chart path[data-calculator-dividend-line] { stroke:#b9daa8 }
+.dark-dashboard-subpage .calculator-chart [data-calculator-dot] { fill:#b9daa8; stroke:#10110e }
+.dark-dashboard-subpage .calculator-chart path[data-calculator-dividend-fill] { fill:#88c87b25 }
+
+.dark-dashboard-subpage :is(.cash-overview,.cash-card,.transaction-card,.schedule-trigger,.transfer-history) {
+  background:#1c1d19; color:#f6f7f4
+}
+.dark-dashboard-subpage .cash-summary>div { background:#282c25; color:#f6f7f4 }
+.dark-dashboard-subpage .cash-summary>div:nth-child(2) { background:#e9f5df; color:#07392b }
+.cash-workspace :is(.cash-action,.cash-portfolio-earnings)>h2 { display:flex; align-items:center; gap:9px; font-size:1.14rem }
+.cash-workspace .cash-card .dashboard-emblem { --emblem-border:#1c1d19; --emblem-size:31px }
+.dark-dashboard-subpage .cash-action p,.dark-dashboard-subpage .cash-portfolio-earnings p { color:#c0c8ba }
+.dark-dashboard-subpage .cash-withdraw-balance { background:#e8efec; color:#07392b }
+.cash-workspace :is(.wallet-dollar,.wallet-decimals) { font-size:.58em }
+.dark-dashboard-subpage .cash-wallet-link { margin-bottom:12px }
+
+.dark-dashboard-subpage .recurring-list>h2 { margin:18px 0 10px }
+.dark-dashboard-subpage .recurring-plan { background:#e8efec; color:#07392b; border:0 }
+.recurring-plan-title { display:flex; align-items:center; gap:8px; min-width:0 }
+.recurring-plan-title .dashboard-emblem { --emblem-size:27px; --emblem-border:#e8efec }
+.recurring-plan .recurring-plan-amount { display:block; margin-top:7px; font-size:1.25rem; color:#07392b }
+.recurring-plan-amount :is(.wallet-dollar,.wallet-decimals) { font-size:.58em }
+.dark-dashboard-subpage .recurring-screen > .recurring-note,
+.dark-dashboard-subpage .recurring-form .recurring-note { color:#c0c8ba }
+.dark-dashboard-subpage .recurring-list .recurring-note { color:#c0c8ba }
+.dark-dashboard-subpage :is(.transfer-field,.cash-amount) :is(input,select) { background:#f6f8f5; color:#132119 }
+.schedule-sheet { background:#10110e; color:#f6f7f4 }
+.schedule-sheet .light-sheet-head h2 { margin-right:auto; font-size:1.1rem }
+.schedule-sheet .dashboard-emblem { --emblem-size:30px }
+.schedule-sheet .light-icon { width:44px; height:44px }
+.schedule-sheet .schedule-month { grid-template-columns:44px 1fr 44px }
+.schedule-days button { min-height:44px }
+dialog.schedule-sheet[data-anchored] { position:fixed; inset:auto; top:0; left:0; margin:0; animation:none }
+
+.dark-dashboard-subpage :is(.cash-withdraw-balance strong,.cash-withdraw-balance>div>span) { color:#07392b }
+.dark-dashboard-subpage :is(.transaction-amount,.transfer-field,.recurring-consent) { color:#ced7c9 }
+.dark-dashboard-subpage .transaction-amount input { background:transparent; min-height:44px; color:#f6f7f4 }
+.dark-dashboard-subpage .cash-columns .cash-withdraw-entry { background:#1c1d19 }
+.account-activity-page #activity-title .dashboard-emblem { --emblem-size:30px }
+.account-activity-page #activity-title .dashboard-emblem svg { width:47%; height:auto }

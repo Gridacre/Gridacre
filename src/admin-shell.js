@@ -4,6 +4,7 @@ const adminNavigation = [
   ['identity', '/admin/identity', 'Identity reviews', '<rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="8" cy="10" r="2"/><path d="M5 16c1-3 5-3 6 0m3-6h4m-4 4h4"/>'],
   ['earnings', '/admin/earnings', 'Earnings', '<path d="M3 19h18M5 15l5-5 4 3 5-7m-5 0h5v5"/>'],
   ['offerings', '/admin/offerings', 'Offerings', '<path d="M4 8h16v12H4zM8 8V5h8v3M4 12h16m-10 0v3h4v-3"/>'],
+  ['solar', '/admin/solar-projects', 'Solar projects', '<path d="M7 4h10l4 11H3L7 4Zm-2 7h14M10 4l-1 11m5-11 1 11m-3 0v5m-4 0h8"/>'],
   ['visual', '/admin/visual', 'Website editor', '<rect x="3" y="5" width="18" height="14" rx="2"/><path d="m8 14 2.5-2.5 2 2L16 10"/>']
 ];
 

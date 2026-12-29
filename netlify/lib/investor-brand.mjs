@@ -7,4 +7,10 @@ export const accountEmblem = (className = 'light-account-mark') =>
 export const pairedEmblem = glyph =>
   `<div class="paired-emblem" aria-hidden="true">${accountEmblem()}<span>${glyph}</span></div>`;
 
+export const dashboardEmblem = glyph =>
+  `<div class="dashboard-emblem" aria-hidden="true">${accountEmblem()}<span>${glyph}</span></div>`;
+
+export const dashboardHeading = (title, glyph, id = '') =>
+  `<div class="dashboard-heading">${dashboardEmblem(glyph)}<h1${id ? ` id="${id}"` : ''}>${title}</h1></div>`;
+
 export const checkIcon = '<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 12 4 4 8-8"/></svg>';

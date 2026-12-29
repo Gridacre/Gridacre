@@ -1,4 +1,6 @@
+import { adminSolarProjects, adminSolarProjectsPath, publicSolarProjects, publicSolarProjectsPath, publicSolarProjectPath } from '../lib/solar-admin.mjs';
 import { adminIdentity, adminIdentityPath } from '../lib/investor-identity.mjs';
+import { dashboardRedirects } from '../lib/dashboard-paths.mjs';
 import { maintenanceMode, notFoundPage, unavailablePage } from '../../dist/server/status-pages.js';
 import { adminOrders, adminOrdersPath } from '../lib/wallet-orders.mjs';
 import { adminEarnings, adminEarningsPath } from '../lib/manual-earnings.mjs';
@@ -16,7 +18,7 @@ export const config = { path: '/*', preferStatic: true };
 const handoffAuthRoutes = new Map([
   ['/get-started', '/investor/signup'], ['/get-started/index.html', '/investor/signup'],
   ['/login', '/investor/login'], ['/login/index.html', '/investor/login'],
-  ['/dashboard/index.html', '/dashboard'], ['/dashboard-preview.html', '/dashboard'], ['/users/data-room', '/investor/login'],
+  ...dashboardRedirects, ['/users/data-room', '/investor/login'],
   ['/users/data-room/index.html', '/investor/login']
 ]);
 
@@ -108,7 +110,7 @@ function signedMediaPolicy(response, supabaseOrigin, path) {
   const policy = response.headers.get('content-security-policy');
   if (!policy) return;
   const scoped = policy.replace("img-src 'self'", "img-src 'self' " + supabaseOrigin);
-  response.headers.set('content-security-policy', (path === '/admin' || path === '/admin/visual')
+  response.headers.set('content-security-policy', (path === '/admin' || path === '/admin/visual' || path === adminSolarProjectsPath)
     ? scoped + "; connect-src 'self' " + supabaseOrigin
     : scoped);
 }
@@ -121,10 +123,11 @@ export function createHandler(env = process.env) {
   const signupEnabled = env.GRIDACRE_SELF_SIGNUP_ENABLED === 'true';
   const earningsEnabled = env.GRIDACRE_MANUAL_EARNINGS_ENABLED === 'true';
   const ordersEnabled = earningsEnabled && env.GRIDACRE_WALLET_ORDERS_ENABLED === 'true';
+  const iraEnabled = ordersEnabled && env.GRIDACRE_IRA_LEDGER_ENABLED === 'true';
   const recurringEnabled = ordersEnabled && env.GRIDACRE_RECURRING_ENABLED === 'true';
-  const operationsPaths = new Set([adminIdentityPath, adminInvestorsPath, adminEarningsPath, adminOrdersPath, supportInboxPath, supportInboxDataPath]);
+  const operationsPaths = new Set([adminIdentityPath, adminInvestorsPath, adminEarningsPath, adminOrdersPath, adminSolarProjectsPath, supportInboxPath, supportInboxDataPath]);
   const investorRoute = createInvestorRoutes(supabaseUrl, publishableKey, {
-    cryptoEnabled: env.GRIDACRE_CRYPTO_DEPOSITS_ENABLED === 'true', signupEnabled, earningsEnabled, ordersEnabled, recurringEnabled,
+    cryptoEnabled: env.GRIDACRE_CRYPTO_DEPOSITS_ENABLED === 'true', signupEnabled, earningsEnabled, ordersEnabled, recurringEnabled, iraEnabled,
     passwordless: env.GRIDACRE_PASSWORDLESS_ENABLED === 'true', siteUrl: env.GRIDACRE_SITE_URL, secretKey, ownerEmail
   });
   return async function handle(request, context) {
@@ -153,10 +156,13 @@ export function createHandler(env = process.env) {
         const destination = handoffAuthRoutes.get(path);
         return destination === '/investor/signup' && !signupEnabled
           ? redirect('/dashboard', 302)
-          : redirect(destination);
+          : redirect(destination + (dashboardRedirects.has(path) ? url.search : ''));
       }
       if (isInvestorRoute(path)) return formatPageError(request, await investorRoute(request, path));
       const serviceClient = createSessionClient(supabaseUrl, secretKey);
+      if (path === publicSolarProjectsPath || path === publicSolarProjectPath) {
+        return formatPageError(request, await publicSolarProjects(request, serviceClient, new URL(supabaseUrl).origin));
+      }
       if (path === supportVisitorPath) return await visitorSupport(request, serviceClient, context?.ip, secretKey);
       const stores = createStores(serviceClient);
       let editor = { authorized: false, cookies: [] };
@@ -200,6 +206,8 @@ export function createHandler(env = process.env) {
         response = await adminInvestors(request, serviceClient);
       } else if (path === adminEarningsPath) {
         response = await adminEarnings(request, serviceClient, earningsEnabled);
+      } else if (path === adminSolarProjectsPath) {
+        response = await adminSolarProjects(request, serviceClient, { mediaOrigin: new URL(supabaseUrl).origin });
       } else if (path === adminOrdersPath) {
         response = await adminOrders(request, serviceClient, ordersEnabled);
       } else if (path === '/api/theme/upload' || path === '/api/theme/upload/finish') {

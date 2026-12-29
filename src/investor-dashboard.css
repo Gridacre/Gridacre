@@ -257,6 +257,54 @@ body:has(.dashboard-dialog[open],.light-sheet[open]) { overflow:hidden }
 .session-card .text-link { color:#f3f6f1 }
 .session-card :disabled { opacity:.58; cursor:default }
 
+.account-security { --security-gutter:clamp(16px,5vw,24px); margin-block:12px 24px }
+.account-security .session-card {
+  padding:var(--security-gutter);
+  border:1px solid #dce6dd;
+  border-radius:22px;
+  background:#e8efec;
+  color:#17231c;
+  overflow-wrap:anywhere;
+}
+.account-security .session-card h2 { font-size:1.15rem }
+.account-security .session-card p { color:#42574b; font-size:.875rem }
+.account-security .session-card [role="alert"] { color:#8a3528 }
+.account-security form { grid-template-columns:minmax(0,1fr); margin-top:14px }
+.account-security label { font-size:.875rem; font-weight:600 }
+.account-security input[type="file"] {
+  display:block;
+  width:100%;
+  min-width:0;
+  max-width:100%;
+  min-height:48px;
+  padding:1px 4px;
+  overflow:hidden;
+  border-color:#9bad9f;
+  border-radius:12px;
+  background:#fbfcfa;
+  color:#17231c;
+  font-size:.8rem;
+}
+.account-security input::file-selector-button {
+  min-height:44px;
+  margin-inline-end:8px;
+  padding:0 10px;
+  border:0;
+  border-radius:9px;
+  background:#e3eddf;
+  color:#153630;
+  font:inherit;
+  font-weight:600;
+  cursor:pointer;
+}
+.account-security .session-card .account-security-hint { margin:0; font-size:.78rem }
+.account-security .action { width:100%; min-height:46px }
+.account-security .account-security-sign-out { background:transparent; border:1px solid #9bad9f }
+.investor-security-page { background:#10110e; color:#f6f7f4; font-family:Geist,Arial,sans-serif }
+.account-shared-header { width:min(100%,1040px); margin:0 auto }
+.account-security .dashboard-heading { margin-bottom:14px }
+.account-security .dashboard-emblem { --emblem-border:#10110e }
+
 .light-wallet-card,.wallet-card { --wallet-field:#91f15a; --wallet-step:#a1ff6d; --wallet-turn:22px }
 .light-wallet-card.ira,.wallet-card.ira_cash { --wallet-field:#083529; --wallet-step:#0d533e }
 .wallet-card { isolation:isolate; overflow:hidden; min-height:169px }

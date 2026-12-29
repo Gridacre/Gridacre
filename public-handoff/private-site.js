@@ -39,6 +39,108 @@
   const fixtureRequests = new Map();
   let publicSettingsRequest;
   let referenceProductionRequest;
+  let solarProjectsRequest;
+
+  function publishedSolarProjects() {
+    solarProjectsRequest ??= localFetch('/api/solar-projects', { signal: AbortSignal.timeout(5000) })
+      .then(response => response.ok ? response.json() : [])
+      .then(projects => Array.isArray(projects) ? projects : [])
+      .catch(() => []);
+    return solarProjectsRequest;
+  }
+
+  const solarPortfolioPage = /^\/investment\/(5|7|9|48)\/?$/.exec(location.pathname);
+  if (solarPortfolioPage) {
+    publishedSolarProjects().then(projects => {
+      const rows = projects.filter(project => String(project.portfolio) === solarPortfolioPage[1]);
+      if (!rows.length) return;
+
+      const css = document.createElement('link');
+      css.rel = 'stylesheet';
+      css.href = '/support/solar-projects.css';
+      document.head.append(css);
+
+      const section = document.createElement('section');
+      section.className = 'solar-public-projects';
+      section.setAttribute('aria-labelledby', 'solar-public-projects-title');
+      const heading = document.createElement('h2');
+      heading.id = 'solar-public-projects-title';
+      heading.textContent = 'Solar projects';
+      const cards = document.createElement('div');
+      cards.className = 'solar-project-grid';
+      for (const project of rows) {
+        const card = document.createElement('a');
+        card.className = 'solar-record';
+        card.href = '/solar-project?project=' + encodeURIComponent(project.id);
+        const photo = document.createElement('img');
+        photo.loading = 'lazy';
+        photo.alt = '';
+        photo.src = project.photo;
+        const details = document.createElement('div');
+        const status = document.createElement('small');
+        status.textContent = project.status;
+        const name = document.createElement('strong');
+        name.textContent = project.name;
+        const capacity = document.createElement('span');
+        const size = Number(project.capacity);
+        capacity.textContent = size > 0 ? new Intl.NumberFormat(document.documentElement.lang || 'en', {
+          maximumFractionDigits: 2
+        }).format(size < 1 ? size * 1000 : size) + (size < 1 ? ' kW' : ' MW') : 'Capacity undisclosed';
+        details.append(status, name, capacity);
+        card.append(photo, details);
+        cards.append(card);
+      }
+      section.append(heading, cards);
+      const mount = () => {
+        if (section.isConnected) return;
+        const footer = document.querySelector('footer, [role="contentinfo"]');
+        if (footer) footer.before(section);
+      };
+      mount();
+      const keepMounted = new MutationObserver(mount);
+      keepMounted.observe(document.body, { childList:true, subtree:true });
+    });
+  }
+
+  function mergeSolarProjects(portfolio, projects) {
+    if (!Array.isArray(portfolio?.activeProjects)) return portfolio;
+    const additions = projects.filter(project => String(project.portfolio) === String(portfolio.id));
+    if (!additions.length) return portfolio;
+    const activeProjects = [...portfolio.activeProjects];
+    for (const project of additions) {
+      const knownId = /^\w[\w-]*-(\d{1,6})$/.exec(project.id)?.[1];
+      const index = knownId ? activeProjects.findIndex(item => String(item.id) === knownId) : -1;
+      const previous = activeProjects[index];
+      const key = Array.from(project.id).reduce((hash, character) => (Math.imul(hash, 31) + character.charCodeAt(0)) >>> 0, 0);
+      const item = {
+        ...previous, id:previous?.id ?? (knownId ? Number(knownId) : 100000 + key),
+        __typename:'Project', name:project.name, shortSummary:project.summary, countryName:project.country,
+        systemSizeDC:project.capacity, latitude:project.latitude, longitude:project.longitude,
+        primaryImage:{ ...previous?.primaryImage, __typename:'ProjectImage', url:project.photo },
+        projectInvestmentStatus:{ ...previous?.projectInvestmentStatus, __typename:'ProjectInvestmentStatus', name:project.status },
+        portfolio:{ id:portfolio.id, __typename:'Portfolio' }
+      };
+      if (index >= 0) activeProjects[index] = item;
+      else activeProjects.unshift(item);
+    }
+    return { ...portfolio, activeProjects };
+  }
+
+  function mergeSolarProduction(metrics, projects) {
+    if (!metrics?.projectProduction) return metrics;
+    const records = new Map(metrics.projectProduction.map(project => [project.id, project]));
+    for (const project of projects) {
+      if (!project.monthly.length || project.latitude === null || project.longitude === null) continue;
+      const existing = records.get(project.id);
+      const monthlyProduction = project.monthly.map(([month,mwh]) => ({ month, mwh }));
+      records.set(project.id, {
+        ...existing, id:project.id, name:project.name, country:project.country, portfolioId:project.portfolio,
+        latitude:project.latitude, longitude:project.longitude, systemSizeDC:project.capacity, imageUrl:project.photo,
+        generatedMWh:existing?.generatedMWh ?? monthlyProduction.reduce((sum, row) => sum + row.mwh, 0), monthlyProduction
+      });
+    }
+    return { ...metrics, projectProduction:[...records.values()] };
+  }
 
   function readPublicSettings() {
     publicSettingsRequest ??= localFetch('/api/public-settings', { cache: 'no-store', signal: AbortSignal.timeout(5000) }).then(response =>
@@ -160,9 +262,22 @@
       if (/^\s*query\s+ImpactPageMetrics\b/.test(query.query || '') && !snapshot?.data?.impactPageMetrics?.monthlyProduction?.length) {
         referenceProductionRequest ??= localFetch('/reference-production.json', { signal: AbortSignal.timeout(8000) }).then(response =>
           response.ok ? response.json() : null).catch(() => null);
-        return { data: { impactPageMetrics: await referenceProductionRequest } };
+        return { data: { impactPageMetrics: mergeSolarProduction(await referenceProductionRequest, await publishedSolarProjects()) } };
       }
-      return withPublishedFigures(snapshot, settings) ?? { data: null };
+      const response = withPublishedFigures(snapshot, settings) ?? { data: null };
+      const data = response.data ? { ...response.data } : null;
+      if (data?.portfolio?.activeProjects || data?.impactPageMetrics ||
+          /^\s*query\s+PublicProjectsQuery\b/.test(query.query || '')) {
+        const projects = await publishedSolarProjects();
+        if (!projects.length) return response;
+        if (data.portfolio) data.portfolio = mergeSolarProjects(data.portfolio, projects);
+        if (data.impactPageMetrics) data.impactPageMetrics = mergeSolarProduction(data.impactPageMetrics, projects);
+        if (/^\s*query\s+PublicProjectsQuery\b/.test(query.query || '') && data.allPublicPortfoliosAcceptingInvestments) {
+          data.allPublicPortfoliosAcceptingInvestments = data.allPublicPortfoliosAcceptingInvestments.map(portfolio => mergeSolarProjects(portfolio, projects));
+        }
+        return { ...response, data };
+      }
+      return response;
     }
     return Response.json(Array.isArray(payload) ? await Promise.all(payload.map(reply)) : await reply(payload));
   };

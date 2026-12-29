@@ -2,6 +2,7 @@ import { corePortfolios, investmentAllocationPaths, investmentBlendedTarget } fr
 import { renderSiteIcons } from '../src/site-icons.js';
 import { productionBars } from '../netlify/lib/investor-catalog.mjs';
 import referenceCatalog from '../netlify/lib/investor-catalog-data.mjs';
+import { dashboardRedirects } from '../netlify/lib/dashboard-paths.mjs';
 import { cp, mkdir, readFile, readdir, rename, rm, writeFile } from 'node:fs/promises';
 import { createHash } from 'node:crypto';
 import { gzipSync } from 'node:zlib';
@@ -92,6 +93,10 @@ await writeFile(file('dist/public/_headers'), `/${versionedHandoffEntry}
 `);
 await cp(file('public/support/'), file('dist/public/support/'), { recursive: true });
 await cp(file('public/dashboard-design/'), file('dist/public/dashboard-design/'), { recursive: true });
+if (netlify) {
+  await writeFile(file('dist/public/_redirects'), [...dashboardRedirects]
+    .map(([from, to]) => `${from} ${to} 302!`).join('\n') + '\n');
+}
 const media = { webp: 'image/webp', png: 'image/png', svg: 'image/svg+xml', ttf: 'font/ttf', json: 'application/json; charset=utf-8' };
 const assets = {};
 const externalReferenceAssets = await read('src/reference-assets.json');

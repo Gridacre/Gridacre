@@ -2,6 +2,8 @@ import { randomUUID } from 'node:crypto';
 import { adminCard, adminModal, adminWorkspaceHead } from './admin-workspace.mjs';
 import { renderAdminNavigation } from '../../src/admin-shell.js';
 import { escape, investorAccountFrame } from './investor-dashboard-view.mjs';
+import { dashboardHeading } from './investor-brand.mjs';
+import { icon } from './investor-navigation.mjs';
 
 export const identityPath = '/dashboard/identity';
 export const adminIdentityPath = '/admin/identity';
@@ -54,47 +56,52 @@ async function formWithin(request, maximum) {
   }
 }
 
-function investorPage(review, notice = '') {
+function investorPage(review, navigation, notice = '') {
   const upload = !review || review.status === 'resubmit';
-  return investorAccountFrame('Identity verification', `<section class="login session-screen">
-    <h1>Identity verification</h1>
-    <div class="session-card"><h2>${review ? label[review.status] : 'Upload your ID'}</h2>
+  return identityFrame(`<h2>${review ? label[review.status] : 'Upload your ID'}</h2>
     ${notice ? `<p role="alert">${escape(notice)}</p>` : ''}
     ${review?.review_note ? `<p>${escape(review.review_note)}</p>` : ''}
     ${upload ? `<p>Upload a clear photo of your government-issued ID. A Gridacre reviewer will check it.</p>
       <form method="post" action="${identityPath}" enctype="multipart/form-data">
-      <label>ID photo <input type="file" name="document" accept="image/jpeg,image/png" required></label>
-      <p>JPEG or PNG, up to 3 MB.</p><button class="action primary">Submit for review</button></form>` : ''}
-    </div><p><a href="/dashboard">Back to dashboard</a></p></section>`, { footer: true });
+      <label for="identity-photo">ID photo</label>
+      <input id="identity-photo" type="file" name="document" accept="image/jpeg,image/png" aria-describedby="identity-photo-formats" required>
+      <p id="identity-photo-formats" class="account-security-hint">JPEG or PNG, up to 3 MB.</p>
+      <button class="action primary" type="submit">Submit for review</button></form>` : ''}`, navigation);
 }
 
-export async function investorIdentity(request, service, userId) {
+function identityFrame(content, navigation) {
+  return investorAccountFrame('Identity verification', `<section class="login session-screen account-security">
+    ${dashboardHeading('Identity verification', icon('document'))}
+    <div class="session-card">${content}</div></section>`, {
+      footer: true, dashboardNavigation: { current: identityPath, ...navigation }
+    });
+}
+
+export async function investorIdentity(request, service, userId, navigation = {}) {
   try {
-    return await handleInvestorIdentity(request, service, userId);
+    return await handleInvestorIdentity(request, service, userId, navigation);
   } catch (error) {
     if (!needsIdentitySetup(error)) throw error;
-    const html = investorAccountFrame('Identity verification', `<section class="login session-screen">
-      <h1>Identity verification</h1><div class="session-card"><h2>ID uploads are unavailable</h2>
-      <p role="status">Gridacre needs to finish setting up identity verification. You can return to your dashboard in the meantime.</p></div>
-      <p><a href="/dashboard">Back to dashboard</a></p></section>`, { footer: true });
+    const html = identityFrame(`<h2>ID uploads are unavailable</h2>
+      <p role="status">Gridacre needs to finish setting up identity verification. You can return to your dashboard in the meantime.</p>`, navigation);
     return { html, status: 503 };
   }
 }
 
-async function handleInvestorIdentity(request, service, userId) {
+async function handleInvestorIdentity(request, service, userId, navigation) {
   const review = await run(service.from(table).select('status,review_note').eq('user_id', userId)
     .order('created_at', { ascending: false }).limit(1).maybeSingle());
-  if (request.method !== 'POST') return { html: investorPage(review), status: 200 };
-  if (review && review.status !== 'resubmit') return { html: investorPage(review), status: 409 };
+  if (request.method !== 'POST') return { html: investorPage(review, navigation), status: 200 };
+  if (review && review.status !== 'resubmit') return { html: investorPage(review, navigation), status: 409 };
   const form = await formWithin(request, maxFile + 16 * 1024);
   const file = form?.get('document');
   if (!(file instanceof File) || !file.size || file.size > maxFile) {
-    return { html: investorPage(review, 'Choose a JPEG or PNG up to 3 MB.'), status: 400 };
+    return { html: investorPage(review, navigation, 'Choose a JPEG or PNG up to 3 MB.'), status: 400 };
   }
   const bytes = Buffer.from(await file.arrayBuffer());
   const mime = bytes.subarray(0, 8).equals(Buffer.from([137,80,78,71,13,10,26,10])) ? 'image/png'
     : bytes[0] === 255 && bytes[1] === 216 && bytes[2] === 255 ? 'image/jpeg' : null;
-  if (!mime || mime !== file.type) return { html: investorPage(review, 'Choose a valid JPEG or PNG photo.'), status: 400 };
+  if (!mime || mime !== file.type) return { html: investorPage(review, navigation, 'Choose a valid JPEG or PNG photo.'), status: 400 };
   const id = randomUUID();
   const path = userId + '/' + id;
   const storage = service.storage.from(bucket);

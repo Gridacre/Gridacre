@@ -6,7 +6,7 @@ Gridacre is a responsive website theme with a private editor at `/admin`. Netlif
 
 Commit the extracted package to the root of the GitHub repository connected to your existing Netlify project. Keep the current Netlify environment variables, Supabase project, SMTP configuration, and custom domain. GitHub triggers the Netlify build. Supabase schema changes are applied separately in Supabase. This dashboard merge adds no migrations. If an existing feature was set up only partially, apply its missing migrations in the order documented below.
 
-After Netlify finishes, sign in at `/dashboard` and check the wallet, portfolio holdings, and account activity against a known test account. The dashboard uses combined holdings and performance across accounts. Individual and Traditional IRA cash are shown separately. Personal impact values are unavailable until there is a source for account-level figures. IRA funding remains with the custodian, and the app has no sell-order workflow.
+After Netlify finishes, sign in at `/dashboard` and check the wallet, portfolio holdings, and account activity against a known test account. The dashboard starts with combined holdings and performance across accounts. Individual and Traditional IRA cash are shown separately. Personal impact values are unavailable until there is a source for account-level figures.
 
 ## Deploy your copy
 
@@ -85,6 +85,16 @@ The white dashboard opens at `/dashboard`. Its **More information** menu opens P
 
 For a fictional sample dashboard, run `node scripts/dashboard-preview.mjs` and serve `dist/dashboard-preview` locally. The sample does not seed your Supabase project.
 
+### Solar projects and My Impact
+
+Run [supabase/solar-projects.sql](supabase/solar-projects.sql) in the SQL Editor of the Supabase project used by Netlify. It seeds the existing project catalog and monthly generation readings. Reapplying it preserves published edits and corrected readings.
+
+In **Admin → Solar projects → Add project**, choose the portfolio and add the name, location, status, capacity, description, and photo. Enter latitude and longitude if the project should have a map pin. Use **Save draft** to preview the project page before you publish. Existing generation readings appear under **Generation and impact**, where you can also enter or correct a completed month.
+
+Under **Solar projects → Impact settings**, enter each portfolio’s actual outstanding shares and the date they took effect. Add a common ownership percentage only when it applies to the portfolio’s projects. Use a project’s **Generation and impact** section to record a project-specific ownership percentage where needed. Use the date the share count or stake actually took effect. These records give Gridacre the basis to allocate existing meter readings without re-entering them.
+
+Actual impact weights the investor’s holdings and the applicable portfolio stake across each measured period. Dates with no recorded measurement or ownership basis contribute no attributed amount and appear as coverage gaps. U.S. household-years use 10.791 MWh per household-year (U.S. EIA, 2022). The CO₂ figure requires project-specific grid emissions factors. Lifetime shows the remaining forecast at current ownership when one is available.
+
 ### Enable passwordless sign-in and signup
 
 1. In the project's Supabase **SQL Editor**, run `supabase/investor-sessions.sql` once after `supabase/investor-dashboard.sql`. This adds per-device sessions for the existing investor accounts.
@@ -138,6 +148,16 @@ Run `supabase/wallet-activity.sql` after the investor dashboard and crypto depos
 The regular wallet adds approved crypto credits to the most recent reported regular cash amount. A reported cash amount is assumed to exclude those credits. If you import a balance that already reflects some or all Gridacre crypto credits, add a row to `gridacre_cash_reconciliation` with the same investor ID and date and enter the amount already accounted for in `included_crypto_cents`. For example, if an imported $3,000 balance already accounts for a $2,000 approved deposit, store `usd_cents=300000` and `included_crypto_cents=200000`. Deposit totals and activity are calculated from the approved claims, without altering the imported records.
 
 IRA contributions and distributions require the IRA custodian. The 60-day IRA rollover rule applies to eligible distributions that are redeposited, and does not set a holding period. External investment execution and automated transfers require provider integration.
+
+### Dashboard account tools update
+
+Use `/dashboard` as the investor landing page. Older dashboard bookmarks forward to the current home or its matching account page. Verify Netlify’s published production deploy shows the expected GitHub commit. An owner-only design preview runs independently of the Netlify deployment.
+
+Extract the GitHub update over the checkout and commit the files on a branch from current `main`. Netlify builds the update from that commit. The dashboard reuses the existing wallet, earnings and recurring investment functions in Supabase. If Identity verification reports that ID uploads are unavailable, apply `supabase/investor-identity.sql` in Supabase SQL Editor. The GitHub commit deploys website code through Netlify. Supabase SQL is run separately.
+
+The dashboard shows share market value, posted dividends, and earnings payouts credited to the wallet. It also shows unpaid accrued earnings and the sum of share market value plus those accruals. Unpaid earnings are outside dividends received, wallet cash and IRR. Approved Gridacre earnings payouts enter account-level IRR on the credit date. Imported cash dividends remain separate, and the same distribution should be recorded only once. A scheduled wallet investment appears in What’s next. A payout request remains subject to review, so it has no promised payment date.
+
+For internal-balance environments, apply `supabase/ira-wallet.sql` after `supabase/wallet-orders.sql` and set `GRIDACRE_IRA_LEDGER_ENABLED=true` in Netlify Functions alongside the wallet orders and manual earnings flags. The transfer debits the regular wallet and credits the IRA ledger atomically. IRA purchases debit that ledger and appear under the Traditional IRA account filter. Balance snapshots are opening balances and exclude transfers and purchases recorded by these ledgers. If applying the earlier wallet, earnings, or investor snapshot SQL again, reapply `ira-wallet.sql` last. This feature moves internal balances and does not initiate external payments.
 
 
 ## Enable manual earnings, payouts, and crypto withdrawals

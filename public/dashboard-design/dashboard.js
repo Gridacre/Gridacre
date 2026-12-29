@@ -19,10 +19,10 @@ function money(value, split = false) {
 const rate = value => value == null ? '—' : value.toFixed(2) + '%';
 const icon = name => `<span class="icon" aria-hidden="true">${name}</span>`;
 const model = JSON.parse($('#gridacre-account-data').textContent);
-const { performance, holdings, cash, features, history, schedules } = model;
+const { cash, features, schedules } = model;
 const day = 864e5;
 const periods = { '1D': 1, '7D': 7, '1M': 30, '1Y': 365, All: Infinity };
-const state = { account: 'all', range: '7D', point: null, impact: 'lifetime', region: 'us' };
+const state = { account: model.account === 'ira' && model.iraPortfolio && !model.wallet ? 'ira' : 'all', range: '7D', point: null, impact: 'actual', region: 'us' };
 
 const canvas = $('#performance');
 const gauge = $('#allocation');
@@ -43,9 +43,10 @@ function projectCapacity(project) {
 let geometry;
 let priorFocus;
 
+const currentPortfolio = () => state.account === 'all' ? model : state.account === 'ira' ? model.iraPortfolio : null;
 
 function samples() {
-  if (state.account !== 'all') return [];
+  const history = currentPortfolio()?.history ?? [];
   const cutoff = history.at(-1)?.date - periods[state.range] * day;
   const points = (state.range === 'All' ? history : history.filter(point => point.date >= cutoff));
   return points.slice(points.findLastIndex(point => point.value === null) + 1);
@@ -71,7 +72,7 @@ function chart() {
   if (!empty.hidden) {
     geometry = null;
     $('#chart-tip').hidden = true;
-    empty.textContent = state.account === 'all' ? 'No market value history for this period.' : 'Performance history is available for all accounts combined.';
+    empty.textContent = currentPortfolio() ? 'No market value history for this period.' : 'Select All accounts to see combined performance history.';
     return;
   }
   const unit = width > 800 ? 1.85 : width > 500 ? 1.45 : 1.15;
@@ -148,10 +149,11 @@ function drawAllocation() {
   const cy = height * .79;
   const angle = Math.PI;
   const colors = ['#c9edaf', '#c8ebd4', '#89bd9e', '#045046'];
-  const priced = state.account === 'all' && performance.value !== null
-    ? holdings.filter(holding => Number(holding.value) > 0) : [];
+  const portfolio = currentPortfolio();
+  const priced = portfolio?.performance.value != null
+    ? portfolio.holdings.filter(holding => Number(holding.value) > 0) : [];
   const segments = priced.length
-    ? priced.map((holding, index) => ({ portion: Number(holding.value) / Number(performance.value), color: colors[index % colors.length] }))
+    ? priced.map((holding, index) => ({ portion: Number(holding.value) / Number(portfolio.performance.value), color: colors[index % colors.length] }))
     : [{ portion: 1, color: '#d3e0d4' }];
   let cursor = angle;
   ctx.lineCap = 'round'; ctx.lineWidth = radius * .22;
@@ -166,24 +168,25 @@ function drawAllocation() {
 
 
 function renderMoney() {
-  const selectable = state.account === 'all';
+  const { performance = {} } = currentPortfolio() ?? {};
   const message = $('#account-message');
-  message.hidden = selectable;
+  message.hidden = Boolean(currentPortfolio());
   message.textContent = 'Select All accounts for holdings and returns. Wallet balances are shown by account below.';
   for (const [id, amount] of [
     ['market-value', performance.value], ['summary-value', performance.value], ['metric-dividends', performance.dividends],
     ['metric-principal', performance.principal], ['metric-reinvested', performance.reinvested], ['metric-paid', performance.paid],
     ['gauge-value', performance.value]
-  ]) $('#' + id).innerHTML = money(selectable ? amount : null, true);
-  $('#metric-irr').textContent = rate(selectable ? performance.irr : null);
+  ]) $('#' + id).innerHTML = money(amount, true);
+  $('#metric-irr').textContent = rate(performance.irr);
   $('#cash-value').innerHTML = money(cash.individual, true);
   $('#ira-cash-value').innerHTML = money(cash.ira, true);
 }
 
 function renderHoldings() {
   const list = $('#holding-list');
-  if (state.account !== 'all' || holdings.length === 0) {
-    list.innerHTML = `<li class="holding-empty">${state.account === 'all' ? 'You don’t have any holdings yet.' : 'Holdings are available under All accounts.'}</li>`;
+  const holdings = currentPortfolio()?.holdings ?? [];
+  if (holdings.length === 0) {
+    list.innerHTML = `<li class="holding-empty">${currentPortfolio() ? 'You don’t have any holdings in this view yet.' : 'Holdings are available under All accounts.'}</li>`;
     return;
   }
   list.innerHTML = holdings.map((holding, index) => `<li class="holding-row swatch-${index % 4}">
@@ -198,17 +201,29 @@ function renderHoldings() {
 
 function renderImpact() {
   const group = portfolios[state.region];
-  const labels = ['U.S. homes powered for 1 year', 'Smartphones charged', 'Tons of carbon emissions avoided', 'Trees planted'];
-  const icons = ['account_balance_wallet', 'bolt', 'eco', 'solar_power'];
-  $('#impact-note').textContent = state.impact === 'lifetime'
-    ? 'Lifetime impact projections are unavailable for this account.'
-    : 'Measured impact is unavailable for this account.';
-  $('#impact-metrics').innerHTML = labels.map((label, index) =>
-    `<div><dt>${label}</dt><dd>—</dd>${icon(icons[index])}</div>`).join('');
+  const projects = model.solarProjects?.[state.region] ?? group.projects;
+  const period = state.impact;
+  const result = model.impact?.[state.account]?.[period];
+  const ready = result?.energy != null;
+  const format = value => value == null ? '—' : capacityNumber.format(value);
+  const coverage = result?.gaps ? ` · ${result.gaps} projects with coverage gaps` : '';
+  $('#impact-note').textContent = ready
+    ? (period === 'actual' ? `Measured through ${dateLabel.format(new Date(result.through))}` : 'Remaining lifetime estimate at current ownership')
+      + ` · ${result.projects} contributing ${result.projects === 1 ? 'project' : 'projects'}${coverage}.`
+    : period === 'actual' ? 'Attributed generation is unavailable until project readings and ownership records are available.'
+      : 'Lifetime projections are unavailable until project forecasts and ownership records are available.';
+  const metrics = [
+    [period === 'actual' ? 'Measured clean energy' : 'Projected clean energy', ready ? format(result.energy) + ' MWh' : '—', 'solar_power'],
+    ['U.S. household-years of electricity', format(result?.homes), 'home'],
+    ['Estimated metric tons of CO₂ avoided', format(result?.carbon), 'eco']
+  ];
+  const homeIcon = '<span class="icon" aria-hidden="true"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"><path d="m3 10 9-7 9 7v10h-6v-6H9v6H3Z"/></svg></span>';
+  $('#impact-metrics').innerHTML = metrics.map(([label,value,symbol]) =>
+    `<div><dt>${label}</dt><dd>${value}</dd>${symbol === 'home' ? homeIcon : icon(symbol)}</div>`).join('');
   if (projectCards.dataset.region === state.region) return;
   const initial = !projectCards.dataset.region;
   projectCards.dataset.region = state.region;
-  projectCards.innerHTML = group.projects.map((project, index) => {
+  projectCards.innerHTML = projects.map((project, index) => {
     const capacity = projectCapacity(project);
     return `<li><button type="button" data-project-card="${index}">
       <span class="project-icon icon" aria-hidden="true">solar_power</span><small>${escapeHtml(group.label)}</small>
@@ -217,8 +232,8 @@ function renderImpact() {
     </button></li>`;
   }).join('');
   projectCards.scrollTo({ left: 0, behavior: 'instant' });
-  globe.setProjects(group.projects);
-  if (!initial) globe.focus(group.projects[0]);
+  globe.setProjects(projects);
+  if (!initial) globe.focus(projects[0]);
 }
 
 function openProjectDetails(project) {
@@ -228,13 +243,13 @@ function openProjectDetails(project) {
   openDialog(project.name, `<p class="dialog-note">${escapeHtml(group.label)}${project.country ? ` · ${escapeHtml(project.country)}` : ''}</p>
     ${capacity ? `<div class="doc"><strong>Capacity</strong><span>${capacity}</span></div>` : ''}
     ${project.status ? `<div class="doc"><strong>Project status</strong><span>${escapeHtml(project.status)}</span></div>` : ''}
-    <div class="doc"><a href="${group.path}">View portfolio</a></div>`);
+    <div class="doc"><a href="${project.id ? '/dashboard/project?asset=' + encodeURIComponent(project.id) : group.path}">${project.id ? 'View project' : 'View portfolio'}</a></div>`);
 }
 
 function timelineMarkup(list) {
   return list.map(event => `<li>
-    <div class="timeline-copy"><time datetime="${escapeHtml(event.date)}">${timelineDate.format(new Date(event.date))}</time><p>${money(event.amount)} scheduled for ${escapeHtml(event.name)}.</p></div>
-    <span class="timeline-marks" aria-hidden="true"><span class="timeline-portfolio timeline-us">${icon('bolt')}</span><span class="timeline-type">${icon('trending_up')}</span></span>
+    <div class="timeline-copy"><time datetime="${escapeHtml(event.date)}">${timelineDate.format(new Date(event.date))}</time><p>${money(event.amount)} monthly investment in ${escapeHtml(event.name)}</p><small>Individual wallet</small></div>
+    <span class="timeline-marks" aria-hidden="true"><span class="timeline-type"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 10V8a3 3 0 0 1 3-3h11m-3-3 3 3-3 3m5 6v2a3 3 0 0 1-3 3H6m3-3-3 3 3 3"/></svg></span></span>
   </li>`).join('');
 }
 
@@ -258,7 +273,10 @@ function openWallet(account) {
   const balance = money(cash[account], true);
   const otherAccount = ira ? 'individual' : 'ira';
   const actions = ira
-    ? `<button type="button" class="button primary" data-wallet-action="deposit">Add Funds ${icon('add')}</button>`
+    ? features.ira
+      ? `<a class="button light" href="/dashboard/ira-transfer">Add funds</a>
+         <a class="button primary" href="/dashboard/build?funding=ira">Invest balance</a>`
+      : `<button type="button" class="button primary" data-wallet-action="deposit">IRA funding</button>`
     : `<button type="button" class="button light" data-wallet-action="withdraw">Withdraw funds ${icon('account_balance_wallet')}</button>
        <button type="button" class="button primary" data-wallet-action="invest">Invest balance ${icon('trending_up')}</button>`;
   openDialog(ira ? 'Traditional IRA Wallet' : 'Gridacre Wallet', `
@@ -282,13 +300,14 @@ function openWallet(account) {
       </div>
       <div class="wallet-actions">${actions}</div>
       ${!ira && features.crypto ? '<p class="wallet-caption"><a class="dashboard-deposit" href="/dashboard/deposits">Deposit crypto</a></p>' : ''}
-      <p class="wallet-caption">${ira ? 'IRA contributions and distributions are handled by the custodian.' : model.reconciliationNeeded ? 'Your balance is being reconciled.' : 'Cash available to invest or withdraw.'}</p>
+      ${!ira && features.ira ? '<p class="wallet-caption"><a href="/dashboard/ira-transfer">Move funds to your IRA</a></p>' : ''}
+      <p class="wallet-caption">${ira ? features.ira ? 'Cash available to invest from your Traditional IRA.' : 'Cash balance reported for your Traditional IRA.' : model.reconciliationNeeded ? 'Your balance is being reconciled.' : 'Cash available to invest or withdraw.'}</p>
     </div>`, 'wallet');
 }
 
 function openWalletAction(account, action) {
   if (account === 'ira') {
-    openDialog('Traditional IRA', '<p class="dialog-note">Contact your IRA custodian for contributions and distributions.</p>');
+    openDialog('Traditional IRA funding', '<p class="dialog-note">IRA funding is unavailable for this account.</p>');
     return;
   }
   if (action === 'invest') return openTransaction('Invest');
@@ -305,25 +324,18 @@ function openTransaction(action, holdingIndex) {
     openDialog(action, '<p class="dialog-note">Purchases are currently unavailable.</p>');
     return;
   }
-  const holding = holdings[holdingIndex];
-  const portfolio = holding ? new URLSearchParams({ portfolio: holding.id }) : null;
-  location.assign('/dashboard/build' + (portfolio ? '?' + portfolio : ''));
+  const holding = currentPortfolio()?.holdings[holdingIndex];
+  const params = new URLSearchParams();
+  if (holding) params.set('portfolio', holding.id);
+  if (state.account === 'ira') params.set('funding', 'ira');
+  location.assign('/dashboard/build' + (params.size ? '?' + params : ''));
 }
 
 function openInformation(name) {
-  if (name === 'settings') {
-    const links = [
-      ['Home', '/'], ['Wallet', '/dashboard/wallet'], ['Portfolio performance', '/dashboard/portfolio'],
-      ['Build portfolio', '/dashboard/build'],
-      ...(features.recurring ? [['Auto-invest', '/dashboard/recurring']] : []),
-      ...(features.crypto ? [['Crypto deposits', '/dashboard/deposits']] : []),
-      ...(features.earnings ? [['Earnings and withdrawals', '/dashboard/earnings']] : []),
-      ['Portfolio assets', '/dashboard/assets'], ['Historical performance', '/dashboard/historical'],
-      ['Returns calculator', '/dashboard/calculator'], ['Dividends', '/dashboard/dividends'], ['My impact', '/dashboard/impact'],
-      ['Account activity', '/dashboard/activity.csv'], ['Manage signed-in devices', '/investor/sessions'], ['Identity verification', '/dashboard/identity']
-    ];
-    openDialog('Account settings', links.map(([label, path]) => `<div class="doc"><a href="${path}">${label}</a></div>`).join('')
-      + '<form action="/investor/logout" method="post"><button class="button light" type="submit">Sign out</button></form>');
+  if (name === 'principal') {
+    openDialog('Adjusted principal', '<p class="dialog-note">Adjusted principal is the recorded cost basis of the shares you still hold, after accounting for changes such as sales or reinvestments. It can differ from how much you originally invested and from the current market value. A dash means that Gridacre has no complete adjusted principal record for these holdings.</p>');
+  } else if (name === 'irr') {
+    openDialog('Internal rate of return', '<p class="dialog-note">IRR is an annualized return based on when you invested, what you received from sales, cash dividends and credited earnings, and the current market value of your holdings. Unpaid accrued earnings are displayed separately.</p><p class="dialog-note">A dash means the available valuations and dated cash flows don’t produce a single return figure.</p>');
   } else if (name === 'cash' || name === 'cash-ira') {
     openWallet(name === 'cash-ira' ? 'ira' : 'individual');
   } else if (name === 'account') {
@@ -348,7 +360,7 @@ document.addEventListener('click', event => {
     markSelected('[data-project]', button);
     renderImpact();
   } else if (projectCard !== undefined) {
-    openProjectDetails(portfolios[state.region].projects[Number(projectCard)]);
+    openProjectDetails((model.solarProjects?.[state.region] ?? portfolios[state.region].projects)[Number(projectCard)]);
   } else if (action) {
     openTransaction(action, holding);
   } else if (modal) {
@@ -379,7 +391,7 @@ dialog.addEventListener('change', event => {
 
 $('#account-filter').addEventListener('change', event => {
   state.account = event.target.value; state.point = null;
-  renderMoney(); renderHoldings(); chart(); drawAllocation();
+  renderMoney(); renderHoldings(); renderImpact(); chart(); drawAllocation();
 });
 
 
@@ -446,6 +458,8 @@ const resize = new ResizeObserver(entries => {
 });
 resize.observe(canvas); resize.observe(gauge);
 renderMoney(); renderHoldings(); renderImpact();
-$('#timeline').innerHTML = schedules.length ? timelineMarkup(schedules) : '<li>No upcoming investments scheduled.</li>';
+$('#account-filter').value = state.account;
+$('#timeline').innerHTML = schedules.length ? timelineMarkup(schedules) :
+  `<li>${model.schedulesUnavailable ? 'Investment schedules are temporarily unavailable.' : 'No upcoming investments scheduled.'}</li>`;
 if (model.wallet) openWallet(model.account === 'ira' ? 'ira' : 'individual');
 revealDashboardOnScroll();

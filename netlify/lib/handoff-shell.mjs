@@ -7,14 +7,15 @@ export default `<!doctype html>
   <meta name="theme-color" content="#0f100e">
   <title>Investor Dashboard | Gridacre</title>
   <link rel="icon" href="/assets/gridacre-mark.png">
-  <link rel="stylesheet" href="/dashboard-design/dashboard.css?v=impact-layout">
-  <script type="module" src="/dashboard-design/dashboard.js?v=unslop-polish"></script>
+  <link rel="stylesheet" href="/dashboard-design/dashboard.css?v=solar-projects">
+  <script type="module" src="/dashboard-design/dashboard.js?v=solar-projects"></script>
+  {{menuAssets}}
   <link rel="stylesheet" href="/support/chat.css">
   <script type="module" src="/support/chat.js"></script>
 </head>
 <body>
   <a class="skip" href="#main">Skip to dashboard</a>
-  <div class="shell dashboard-brand-bar"><a href="/" aria-label="Gridacre homepage"><img src="/assets/gridacre-wordmark-light.webp" alt="" width="112" height="30"></a></div>
+  <div class="shell dashboard-brand-bar">{{brandBar}}</div>
   <header class="welcome">
     <div class="shell welcome-inner" data-dashboard-reveal>
       <div class="identity">
@@ -24,7 +25,6 @@ export default `<!doctype html>
       <div class="actions">
         <button type="button" class="button primary" data-action="Invest"><span class="icon" aria-hidden="true">trending_up</span> Invest</button>
         <button type="button" class="button light" data-modal="cash"><span class="icon" aria-hidden="true">account_balance_wallet</span> Wallet</button>
-        <button type="button" class="icon-button settings" data-modal="settings" aria-label="Account settings"><span class="icon" aria-hidden="true">tune</span></button>
       </div>
     </div>
   </header>
@@ -59,11 +59,11 @@ export default `<!doctype html>
           <dl class="summary-totals">
             <div><dt>Market value <span class="info" title="Total value of your holdings">i</span></dt><dd><strong id="market-value">—</strong><span class="gain" id="gain" hidden></span></dd></div>
             <div><dt>Total dividends <span class="info" title="Dividends paid and reinvested">i</span></dt><dd><strong id="metric-dividends">—</strong><span class="gain" id="dividend-gain" hidden></span></dd></div>
-            <div><dt>Internal rate of return <span class="info" title="Estimated annualized internal rate of return">i</span></dt><dd><strong id="metric-irr">—</strong></dd></div>
+            <div><dt>Internal rate of return <button type="button" class="info metric-info" data-modal="irr" aria-label="About internal rate of return">i</button></dt><dd><strong id="metric-irr">—</strong></dd></div>
           </dl>
           <dl class="summary-grid">
             <div><dt>Market value <span class="info" title="Current market value">i</span></dt><dd id="summary-value">—</dd></div>
-            <div><dt>Adjusted principal <span class="info" title="Adjusted cost basis">i</span></dt><dd id="metric-principal">—</dd></div>
+            <div><dt>Adjusted principal <button type="button" class="info metric-info" data-modal="principal" aria-label="About adjusted principal">i</button></dt><dd id="metric-principal">—</dd></div>
             <div><dt>Dividends reinvested <span class="info" title="Dividends reinvested">i</span></dt><dd id="metric-reinvested">—</dd></div>
             <div><dt>Dividends paid <span class="info" title="Cash distributions">i</span></dt><dd id="metric-paid">—</dd></div>
           </dl>
@@ -82,7 +82,6 @@ export default `<!doctype html>
             </div>
             <div class="allocation-actions">
               <button type="button" class="button light" data-export><span class="icon" aria-hidden="true">download</span> Download account activity</button>
-              <button type="button" class="icon-button" data-modal="settings" aria-label="Portfolio settings"><span class="icon" aria-hidden="true">tune</span></button>
             </div>
           </div>
           <div class="portfolio-detail" data-dashboard-reveal>
@@ -99,13 +98,13 @@ export default `<!doctype html>
             <div class="impact-head">
               <div class="section-label"><span class="section-icon"><svg aria-hidden="true" focusable="false" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><path d="M20 4c0 9-2 14-10 14a5 5 0 0 1-5-5c0-7 7-9 15-9ZM4 20l11-11"/></svg></span><div><h2 id="impact-title">My Impact</h2></div></div>
               <div class="impact-selector" role="group" aria-label="Impact period">
-                <button type="button" data-impact="actual" aria-pressed="false">Actual</button>
-                <button type="button" data-impact="lifetime" aria-pressed="true">Lifetime</button>
+                <button type="button" data-impact="actual" aria-pressed="true">Actual</button>
+                <button type="button" data-impact="lifetime" aria-pressed="false">Lifetime</button>
               </div>
             </div>
             <p class="impact-note" id="impact-note">Personal impact figures are unavailable.</p>
             <dl class="impact-metrics" id="impact-metrics" data-dashboard-reveal></dl>
-            <div class="methodology"><div><small>Source for environmental equivalencies</small><a href="https://www.epa.gov/energy/greenhouse-gas-equivalencies-calculator">United States Environmental Protection Agency</a></div><span class="info" title="Environmental equivalency methodology">i</span></div>
+            <div class="methodology"><div><small>Household energy benchmark</small><a href="https://www.eia.gov/tools/faqs/faq.php?id=97&amp;t=3">U.S. Energy Information Administration</a></div><span class="info" title="Monthly production is allocated using recorded shares and project ownership. CO₂ is estimated using project grid emissions factors.">i</span></div>
           </div>
           <div class="world" role="group" aria-label="Portfolio projects map" data-dashboard-reveal>
             <div class="map-tabs" role="group" aria-label="Filter projects">
@@ -127,13 +126,14 @@ export default `<!doctype html>
 
         <section id="activity" class="activity" aria-labelledby="activity-title">
           <div class="section-label"><span class="section-icon"><svg aria-hidden="true" focusable="false" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M7 3v4m10-4v4M3 10h18"/></svg></span><div><h2 id="activity-title">What’s next</h2></div></div>
-          <p class="activity-intro">Upcoming scheduled investments.</p>
+          <h3 class="activity-group-title">Upcoming investments</h3>
           <ol class="timeline" id="timeline" data-dashboard-reveal></ol>
         </section>
       </div>
     </div>
   </main>
 
+  {{accountMenu}}
   <dialog id="dialog" aria-labelledby="dialog-title">
     <div class="dialog-head">
       <h2 id="dialog-title"></h2>

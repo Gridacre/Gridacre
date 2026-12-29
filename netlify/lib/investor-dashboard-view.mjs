@@ -1,4 +1,5 @@
-import { accountEmblem, wordmark, pairedEmblem } from './investor-brand.mjs';
+import { dashboardBrandBar, dashboardMenuAssets, renderDashboardMenu } from './dashboard-menu.mjs';
+import { accountEmblem, dashboardEmblem, wordmark, pairedEmblem } from './investor-brand.mjs';
 import { accountTimeline } from './investor-timeline.mjs';
 import { measureAccount } from './investor-metrics.mjs';
 import { icon, investorOverlays } from './investor-navigation.mjs';
@@ -16,6 +17,13 @@ export function amountString(units, precision) {
   const divisor = 10n ** BigInt(precision);
   const absolute = units < 0n ? -units : units;
   return (units < 0n ? '-' : '') + String(absolute / divisor) + '.' + String(absolute % divisor).padStart(precision, '0');
+}
+
+export function formatShares(units) {
+  const [whole, fraction] = amountString(units, 6).split('.');
+  const remainder = fraction.replace(/0+$/, '');
+  const grouped = whole.replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+  return remainder ? grouped + '.' + remainder : grouped;
 }
 
 export function money(cents) {
@@ -46,7 +54,7 @@ export const walletStep = '<div class="wallet-card-step" aria-hidden="true"><spa
 export const rate = new Intl.NumberFormat('en-US', { style: 'percent', maximumFractionDigits: 1, minimumFractionDigits: 1 });
 export const periods = [['1D', 1], ['7D', 7], ['1M', 30], ['1Y', 365]];
 const portfolioArt = {
-  'community-solar-brazil': 'brazil', 'solar-usa': 'us', 'solarize-africa': 'africa'
+  'community-solar-brazil': 'brazil', 'solar-usa': 'us', 'solarize-africa': 'africa', 'latam-energy': 'latam'
 };
 const compact = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD', notation: 'compact', maximumFractionDigits: 1 });
 const rangeDay = new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' });
@@ -65,14 +73,15 @@ export function investorFooter({ preview = false, home = preview ? '/dashboard-p
   </footer>`;
 }
 
-export function investorAccountFrame(title, body, { preview = false, signedIn = false, lightLink = '', activityRows, desktopNav = '', footer = signedIn } = {}) {
+export function investorAccountFrame(title, body, { preview = false, signedIn = false, lightLink = '', activityRows, desktopNav = '', footer = signedIn, dashboardNavigation } = {}) {
   const css = preview ? '/dashboard-preview.css' : '/investor-dashboard.css';
-  const header = signedIn ? '' : '<header class="login-header"><a href="/"><img src="/assets/gridacre-wordmark-dark.webp" width="112" alt="Gridacre"></a></header>';
+  const header = dashboardNavigation ? `<header class="account-shared-header">${dashboardBrandBar({ brandReturnsToDashboard: true })}</header>`
+    : signedIn ? '' : '<header class="login-header"><a href="/"><img src="/assets/gridacre-wordmark-dark.webp" width="112" alt="Gridacre"></a></header>';
   return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex,nofollow"><title>${escape(title)} | Gridacre</title>
-<link rel="stylesheet" href="${css}">${desktopNav ? '<link rel="stylesheet" href="/investor-light-dashboard.css">' : ''}<link rel="stylesheet" href="/investor-navigation.css"><script src="/investor-navigation.js" defer></script>${signedIn ? '<script src="/investor-dashboard.js" defer></script>' : ''}${moneyDisplayHead}${pageLoaderHead}</head>
-<body${signedIn ? ' class="dashboard-page"' : footer ? ' class="investor-settings-page"' : ''}>${pageLoader}<a class="skip" href="#main">Skip to content</a>${header}${desktopNav ? `<div class="desktop-subpage-header">${desktopNav}</div>` : ''}
-<main id="main" ${signedIn ? 'class="dashboard-shell"' : ''}>${body}</main>${footer ? investorFooter({ preview, home: lightLink || undefined }) : ''}${signedIn ? investorOverlays({ preview, dashboard: lightLink || undefined, activityRows, dashboardLinks: [
+<link rel="stylesheet" href="${css}">${desktopNav ? '<link rel="stylesheet" href="/investor-light-dashboard.css">' : ''}<link rel="stylesheet" href="/investor-navigation.css"><script src="/investor-navigation.js" defer></script>${signedIn ? '<script src="/investor-dashboard.js" defer></script>' : ''}${moneyDisplayHead}${pageLoaderHead}${dashboardNavigation ? dashboardMenuAssets : ''}</head>
+<body${signedIn ? ' class="dashboard-page"' : dashboardNavigation ? ' class="investor-settings-page investor-security-page"' : footer ? ' class="investor-settings-page"' : ''}>${pageLoader}<a class="skip" href="#main">Skip to content</a>${header}${desktopNav ? `<div class="desktop-subpage-header">${desktopNav}</div>` : ''}
+<main id="main" ${signedIn ? 'class="dashboard-shell"' : ''}>${body}</main>${footer ? investorFooter({ preview, home: lightLink || undefined }) : ''}${dashboardNavigation ? renderDashboardMenu(dashboardNavigation) : ''}${signedIn ? investorOverlays({ preview, dashboard: lightLink || undefined, activityRows, dashboardLinks: [
   ['Portfolio Performance', preview ? '/dashboard-portfolio.html' : '/dashboard/portfolio'],
   ['Build Portfolio', preview ? '/dashboard-build.html' : '/dashboard/build'],
   ['Portfolio Assets', preview ? '/dashboard-assets.html' : '/dashboard/assets'],
@@ -185,20 +194,20 @@ function walletSheet(balances, preview) {
     </div>`).join('')}`,'light-sheet');
 }
 
-function holdingDetail(holding, id) {
+function holdingDetail(holding, id, summaryOnly) {
   const image = portfolioArt[holding.id];
   const name = escape(holding.name);
   return dialog(id, name, `<div class="holding-sheet-content">
      ${image ? `<img class="holding-art" src="/assets/index-${image}.webp" alt="">` : '<span class="holding-art placeholder"></span>'}
      <p class="holding-value">${balanceMarkup(holding.value)}</p>
      <dl class="breakdown-items">
-      ${datum('Shares owned', amountString(holding.shares, 6))}
+      ${datum('Shares owned', formatShares(holding.shares))}
       ${datum('Current share price', holding.usd_micros == null ? '—' : '$' + amountString(BigInt(holding.usd_micros), 6))}
-      ${datum('Dividends', balanceMarkup(holding.dividends))}
+      ${summaryOnly ? '' : `${datum('Dividends', balanceMarkup(holding.dividends))}
       ${datum('Adjusted principal', balanceMarkup(holding.adjusted_principal_cents == null ? null : BigInt(holding.adjusted_principal_cents)))}
-      ${datum('Personal return (IRR)', holding.irr === null ? '—' : rate.format(holding.irr))}
+      ${datum('Personal return (IRR)', holding.irr === null ? '—' : rate.format(holding.irr))}`}
      </dl>
-     <div class="holding-actions"><button class="action primary" type="button" data-investor-panel="add" data-portfolio="${name}">Add funds</button><button class="action" type="button" data-investor-panel="sell" data-portfolio="${name}">Sell</button></div>
+     ${summaryOnly ? '' : `<div class="holding-actions"><button class="action primary" type="button" data-investor-panel="add" data-portfolio="${name}">Add funds</button><button class="action" type="button" data-investor-panel="sell" data-portfolio="${name}">Sell</button></div>`}
     </div>`,'light-sheet');
 }
 
@@ -244,7 +253,7 @@ ${error ? '<p class="notice" role="alert">' + escape(error) + '</p>' : ''}
 function cashLabel(event) {
   const suffix = event.asset ? ' · ' + event.asset.toUpperCase() : '';
   return { crypto_deposit: 'Crypto deposit' + suffix, crypto_withdrawal: 'Crypto withdrawal' + suffix,
-    earnings_payout: 'Earnings payout' }[event.kind];
+    earnings_payout: 'Earnings payout', ira_transfer: 'Gridacre Wallet to Traditional IRA' }[event.kind];
 }
 
 function accountActivity(snapshot) {
@@ -260,9 +269,11 @@ export function recentAccountActivity(snapshot, { page = 1, limit = 25 } = {}) {
   const entries = events.slice().reverse().slice((current - 1) * limit, current * limit).map(event => {
     const cash = cashLabel(event);
     const label = cash || index.get(event.portfolio_id);
-    const detail = cash ? (event.kind === 'crypto_withdrawal' ? 'Sent' : 'Credited') : types[event.kind];
+    const detail = cash ? ({crypto_withdrawal:'Sent', ira_transfer:'Transferred'}[event.kind] || 'Credited') :
+      types[event.kind] + (event.funding_account === 'ira' ? ' · Traditional IRA' : '');
     const outgoing = event.kind === 'investment' || event.kind === 'crypto_withdrawal';
-    const symbol = event.kind === 'dividend' ? 'cash' : event.kind === 'reinvestment' ? 'repeat' : outgoing ? 'arrowOut' : 'arrowIn';
+    const symbol = event.kind === 'dividend' || event.kind === 'earnings_payout' ? 'cash' :
+      event.kind === 'reinvestment' || event.kind === 'ira_transfer' ? 'repeat' : outgoing ? 'arrowOut' : 'arrowIn';
     return `<li${outgoing ? ' data-activity-outgoing' : ''}><span class="activity-event-icon">${icon(symbol)}</span>
       <div><span>${escape(label || detail || 'Account activity')}</span><small>${detail} · ${day(event.executed_on)}</small></div>
       <strong>${balanceMarkup(BigInt(event.usd_cents))}</strong></li>`;
@@ -270,7 +281,7 @@ export function recentAccountActivity(snapshot, { page = 1, limit = 25 } = {}) {
   return { rows:entries.join(''), entries, pages, current };
 }
 
-export function renderAccountActivity(snapshot, { preview = false, page = 1, historyHref } = {}) {
+export function renderAccountActivity(snapshot, { preview = false, page = 1, historyHref, expanded = false } = {}) {
   const limit = historyHref ? 3 : preview ? Number.MAX_SAFE_INTEGER : 12;
   const { entries, pages, current } = recentAccountActivity(snapshot, { page, limit });
   const exportUrl = preview ? '/sample-account-activity.csv' : '/dashboard/activity.csv';
@@ -278,19 +289,19 @@ export function renderAccountActivity(snapshot, { preview = false, page = 1, his
     ${current > 1 ? `<a href="?page=${current - 1}#activity">Newer</a>` : ''}
     <span>Page ${current} of ${pages}</span>
     ${current < pages ? `<a href="?page=${current + 1}#activity">Older</a>` : ''}</nav>`;
-  const visible = entries.slice(0,3);
-  const additional = entries.slice(3);
+  const visible = expanded ? entries : entries.slice(0,3);
+  const additional = expanded ? [] : entries.slice(3);
   const more = historyHref ? (pages > 1 ? `<a class="activity-history-link" href="${historyHref}">See more activity ${icon('chevron')}</a>` : '') :
     additional.length ? `<details class="activity-more" id="activity-history">
     <summary><span class="activity-see-more">See more activity</span><span class="activity-see-less">See less activity</span>${icon('chevron')}</summary>
     <ul class="activity-list">${additional.join('')}</ul>${pager}</details>` : pager;
   return `<section class="activity-card" id="activity" aria-labelledby="activity-title">
-    <header><h2 id="activity-title">${icon('document')} Account activity</h2><a class="activity-download" href="${exportUrl}" aria-label="Download account activity" download>${icon('download')} <span>CSV</span></a></header>
+    <header><${expanded ? 'h1' : 'h2'} id="activity-title">${expanded ? dashboardEmblem(icon('document')) : icon('document')} Account activity</${expanded ? 'h1' : 'h2'}><a class="activity-download" href="${exportUrl}" aria-label="Download account activity" download>${icon('download')} <span>CSV</span></a></header>
     ${visible.length ? `<ul class="activity-list">${visible.join('')}</ul>${more}` : '<p>Recorded deposits, investments, sales and dividends will appear here.</p>'}
   </section>`;
 }
 
-export function renderHoldingCards(holdings) {
+export function renderHoldingCards(holdings, { summaryOnly = false } = {}) {
   const positions = holdings.map((holding, index) => {
     const image = portfolioArt[holding.id];
     return `<button class="position-card" type="button" data-dashboard-dialog="holding-${index}">
@@ -299,7 +310,7 @@ export function renderHoldingCards(holdings) {
   }).join('');
   return {
     positions,
-    dialogs:holdings.map((holding, index) => holdingDetail(holding, 'holding-' + index)).join('')
+    dialogs:holdings.map((holding, index) => holdingDetail(holding, 'holding-' + index, summaryOnly)).join('')
   };
 }
 
@@ -388,7 +399,7 @@ export function investorActivityCsv(snapshot) {
     const cash = cashLabel(event);
     return [
       event.executed_on, cash ? '' : index.get(event.portfolio_id),
-      cash || types[event.kind],
+      cash || (types[event.kind] + (event.funding_account === 'ira' ? ' · Traditional IRA' : '')),
       amountString(BigInt(event.usd_cents), 2), cash ? '' : amountString(BigInt(event.shares_micros), 6)
     ];
   });

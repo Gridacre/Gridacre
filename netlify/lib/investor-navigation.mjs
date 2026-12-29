@@ -71,7 +71,7 @@ function menuGroup(label, entries) {
   return `<div class="investor-menu-group" role="group" aria-label="${label}"><p>${label}</p>${entries.join('')}</div>`;
 }
 
-export function investorOverlays({ preview = false, logo, dashboard = preview ? '/dashboard-preview.html' : '/dashboard', site = preview ? publicPreviewSite : '', home = '/', walletPage = preview ? '/dashboard-wallet.html' : '/dashboard/wallet', dashboardLinks = [], current, activityRows } = {}) {
+export function investorOverlays({ preview = false, logo, dashboard = preview ? '/dashboard-preview.html' : '/dashboard', site = preview ? publicPreviewSite : '', home = '/', walletPage = preview ? '/dashboard-wallet.html' : '/dashboard/wallet', dashboardLinks = [], current, activityRows, includeMenu = true } = {}) {
   const logoSrc = logo || '/assets/gridacre-wordmark-light.webp';
   const cashActivity = (preview ? '/dashboard-portfolio.html' : '/dashboard/portfolio') + '#activity';
   const deposit = preview ? '/dashboard-deposits.html' : '/dashboard/deposits';
@@ -105,7 +105,7 @@ export function investorOverlays({ preview = false, logo, dashboard = preview ? 
   ];
   const linksByScreen = dashboardLinks.map(([label, href]) =>
     menuItem(label, /Asset/.test(label) ? 'globe' : 'chart', href, null, current === href ? 'investor-current' : ''));
-  return `<dialog class="investor-menu" id="investor-menu" aria-label="Investor navigation"><div class="investor-menu-head">
+  return `${includeMenu ? `<dialog class="investor-menu" id="investor-menu" aria-label="Investor navigation"><div class="investor-menu-head">
     <a href="${home}"><img src="${logoSrc}" alt="Gridacre"></a>
     <button type="button" class="investor-icon" data-investor-close aria-label="Close menu" autofocus>${icon('close')}</button></div>
     <nav class="investor-menu-scroll" aria-label="Investor links">
@@ -114,7 +114,7 @@ export function investorOverlays({ preview = false, logo, dashboard = preview ? 
     ${menuGroup('Explore', publicLinks.map(([label, href, symbol]) => menuItem(label, symbol, site + href)))}
     ${menuGroup('Support', [panel('contact'), panel('feedback'),
       preview ? menuItem('Log Out','exit','/').replace('href="/"', 'href="/" data-preview-logout') : `<form action="/investor/logout" method="post">${menuItem('Log Out','exit')}</form>`])}
-    </nav></dialog>
+    </nav></dialog>` : ''}
     <dialog id="investor-panel" class="investor-panel" aria-labelledby="investor-panel-title">
     <button type="button" class="investor-icon investor-panel-close" data-investor-close aria-label="Close panel" autofocus>${icon('close')}</button>
     <div data-investor-panel-body></div></dialog>${panels}`;
