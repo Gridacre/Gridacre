@@ -23,7 +23,8 @@ const assetLabel = id => {
   return item ? item.asset + ' · ' + item.network : '';
 };
 const label = kind => kind === 'payout' ? 'Earnings payout' : 'Crypto withdrawal';
-const state = status => ({ pending: 'Pending review', sending: 'Awaiting manual send confirmation', sent: 'Sent', approved: 'Credited to wallet', rejected: 'Declined' })[status];
+const state = status => ({ pending: 'Pending review', sending: 'Processing', sent: 'Sent', approved: 'Credited to wallet', rejected: 'Declined' })[status];
+const withdrawalState = status => ({ pending: 'Processing', sending: 'Processing', sent: 'Sent', rejected: 'Declined' })[status];
 const dateOf = timestamp => day(timestamp.slice(0, 10));
 const value = (form, key) => String(form.get(key) ?? '').trim();
 
@@ -79,10 +80,9 @@ export function withdrawalBody(data, { notice, requestId, preview = false } = {}
   const request = data.requests.find(row => row.id === requestId && row.kind === 'withdrawal');
   const completed = request?.status === 'sent';
   const confirmation = (request || preview) ? `<dialog class="light-sheet transfer-confirm" aria-labelledby="transfer-confirm-title" ${request ? 'data-open-on-load' : 'data-preview-transfer-confirm'}>
-    ${pairedEmblem(completed || preview ? checkIcon : '<span aria-hidden="true">…</span>')}
-    <h2 id="transfer-confirm-title">${completed ? 'Transfer completed!' : request?.status === 'rejected' ? 'Withdrawal declined' : 'Withdrawal requested'}</h2>
-    <p>${request && completed ? `Transfer of <strong>${dollars(request.usd_cents)}</strong> has been sent to your ${escape(assetLabel(request.asset))} address.` :
-      request?.status === 'rejected' ? 'This withdrawal was declined.' : 'Your withdrawal is queued for manual review.'}</p>
+    ${pairedEmblem(completed ? checkIcon : icon(request?.status === 'rejected' ? 'close' : 'clock'))}
+    <h2 id="transfer-confirm-title">${completed ? 'Your withdrawal was sent' : request?.status === 'rejected' ? 'Withdrawal declined' : 'Your withdrawal is processing'}</h2>
+    ${request ? `<strong class="withdrawal-receipt-amount">${balanceMarkup(BigInt(request.usd_cents))}</strong><p>Requested amount<br>${escape(assetLabel(request.asset))}</p>` : '<p data-withdrawal-preview-amount></p>'}
     <button class="light-cta" data-investor-close type="button">Done</button></dialog>` : '';
   const max = data.wallet.cash;
   return `<main class="transfer-page" id="main">${dashboardHeading('Withdraw crypto', icon('arrowOut'))}
@@ -90,14 +90,14 @@ export function withdrawalBody(data, { notice, requestId, preview = false } = {}
     <section class="transaction-card">
     ${data.wallet.reconciled && max != null && BigInt(max) > 0n ? `<form method="post" action="${earningsPath}?view=withdraw" ${preview ? 'data-preview-transfer' : ''}>
       <input type="hidden" name="key" value="${randomUUID()}"><input type="hidden" name="kind" value="withdrawal">
-      <label class="transaction-amount reference-field">Enter an amount (USD)<span><b aria-hidden="true">$</b><input name="amount" type="number" inputmode="decimal" min="0.01" max="${amountString(BigInt(max),2)}" step="0.01" placeholder="0.00" required></span></label>
+      <label class="transaction-amount checkout-amount">Enter an amount (USD)<span><b aria-hidden="true">$</b><input name="amount" type="number" inputmode="decimal" min="0.01" max="${amountString(BigInt(max),2)}" step="0.01" placeholder="0.00" required></span></label>
       <span class="account-balance-pill">${accountEmblem()} Balance <strong>${balanceMarkup(max == null ? null : BigInt(max))}</strong></span>
       <label class="transfer-field">Asset and network<select name="asset" required><option value="">Choose a network</option>${cryptoDestinations.map(asset => `<option value="${asset.id}">${assetLabel(asset.id)}</option>`).join('')}</select></label>
       <label class="transfer-field">Receiving wallet address<input name="destination" maxlength="90" autocomplete="off" autocapitalize="off" spellcheck="false" required></label>
       <button class="light-cta" type="submit">Request withdrawal</button>
     </form>` : `<p>${data.wallet.reconciled ? 'No cash is available to withdraw.' : 'Your wallet balance is being reconciled.'}</p>`}
     </section>
-    ${data.requests.some(row=>row.kind==='withdrawal') ? `<section class="transfer-history"><h2>Withdrawal activity</h2><ul>${data.requests.filter(row=>row.kind==='withdrawal').map(row=>`<li><a href="${preview ? '/dashboard-transfer.html' : earningsPath+'?view=withdraw&amp;request='+encodeURIComponent(row.id)}"><span><strong>${dollars(row.usd_cents)}</strong><small>${escape(assetLabel(row.asset))} · ${dateOf(row.created_at)}</small></span><b>${state(row.status)}</b></a></li>`).join('')}</ul></section>` : ''}
+    ${data.requests.some(row=>row.kind==='withdrawal') ? `<section class="transfer-history"><h2>Withdrawal activity</h2><ul>${data.requests.filter(row=>row.kind==='withdrawal').map(row=>`<li><a href="${preview ? '/dashboard-transfer.html' : earningsPath+'?view=withdraw&amp;request='+encodeURIComponent(row.id)}"><span><strong>${balanceMarkup(BigInt(row.usd_cents))}</strong><small>${escape(assetLabel(row.asset))} · ${dateOf(row.created_at)}</small></span><b>${withdrawalState(row.status) === 'Processing' ? icon('clock') : ''}${withdrawalState(row.status)}</b></a></li>`).join('')}</ul></section>` : ''}
     ${confirmation}</main>`;
 }
 
@@ -150,7 +150,7 @@ function adminPage(request, content, status = 200) {
   <main class="operations cash-operations">${content}</main></div></body></html>`, { status, headers: adminHeaders });
 }
 
-async function adminChange(form, client) {
+async function adminChange(form, client, editorEmail) {
   if (value(form, 'action') === 'rate') {
     const rate = hundredths(value(form, 'rate'));
     const effective = value(form, 'effective');
@@ -165,8 +165,17 @@ async function adminChange(form, client) {
     return '';
   }
   const id = value(form, 'id');
-  const status = value(form, 'status');
   const note = value(form, 'note');
+  if (value(form, 'action') === 'mark-sent') {
+    if (!uuid.test(id) || !editorEmail || note.length > 1000) return 'Select a withdrawal and enter a review note of up to 1,000 characters.';
+    const { error } = await client.rpc('gridacre_mark_withdrawal_sent', { p_id:id, p_admin:editorEmail, p_note:note || null });
+    if (error?.code === 'PGRST202' || error?.code === '42883') return 'Apply the withdrawal receipts migration in Supabase before marking a withdrawal as sent.';
+    if (error?.code === '22023') return error.message;
+    if (error?.code === 'P0002') return 'Withdrawal unavailable.';
+    if (error) throw error;
+    return '';
+  }
+  const status = value(form, 'status');
   const hash = value(form, 'transaction').replace(/^0x/i, '').toLowerCase();
   const amount = value(form, 'sent');
   if (value(form, 'action') !== 'review' || !uuid.test(id) || !note || note.length > 1000) return 'Enter a review note.';
@@ -193,15 +202,19 @@ function decision(row, next, caption, confirmation, action) {
   <button class="cta green" type="submit">${caption}</button></form>`;
 }
 
-export async function adminEarnings(request, client, enabled) {
+export async function adminEarnings(request, client, enabled, editorEmail) {
   if (!enabled) return adminPage(request, '<h1>Earnings operations</h1><p>Apply the manual earnings migration and enable the Netlify setting to use this section.</p><a href="/admin/calculator-settings">Returns Calculator settings</a>', 503);
   if (!['GET','HEAD','POST'].includes(request.method)) return adminPage(request, 'Method not allowed.', 405);
   let notice = '';
   let previousForm;
   if (request.method === 'POST') {
     previousForm = await readForm(request);
-    notice = await adminChange(previousForm, client);
-    if (!notice) return new Response(null, { status: 303, headers: { ...adminHeaders, location: adminEarningsPath + '?saved=1' } });
+    notice = await adminChange(previousForm, client, editorEmail);
+    if (!notice) {
+      const destination = value(previousForm, 'action') === 'mark-sent'
+        ? '?view=history&saved=1&request=' + encodeURIComponent(value(previousForm, 'id')) : '?saved=1';
+      return new Response(null, { status: 303, headers: { ...adminHeaders, location: adminEarningsPath + destination } });
+    }
   }
   const params = new URL(request.url).searchParams;
   const submitted = request.method === 'POST' && notice ? previousForm : null;
@@ -230,7 +243,13 @@ export async function adminEarnings(request, client, enabled) {
     return adminEarningsPath + '?' + query;
   };
   const selectedPortfolio = portfolios.find(item => item.id === (submitted?.get('portfolio') || params.get('portfolio')));
-  const selectedRequest = requests.slice(0,25).find(item => item.id === (submitted?.get('id') || params.get('request')));
+  const requestId = submitted?.get('id') || params.get('request');
+  let selectedRequest = requests.slice(0,25).find(item => item.id === requestId);
+  if (!selectedRequest && uuid.test(requestId || '')) {
+    const { data, error } = await client.from('gridacre_cash_requests').select('*').eq('id',requestId).maybeSingle();
+    if (error) throw error;
+    selectedRequest = data;
+  }
   let modal = '';
   if (selectedPortfolio) {
     const current = latest.get(selectedPortfolio.id);
@@ -251,17 +270,28 @@ export async function adminEarnings(request, client, enabled) {
     const row = selectedRequest;
     const choices = [];
     if (row.status === 'pending' && row.kind === 'payout') choices.push(['approved', 'Approve and credit wallet', 'I verified that this payout is funded.']);
-    if (row.status === 'pending' && row.kind === 'withdrawal') choices.push(['sending', 'Mark ready for manual send', 'I verified the network, destination and requested amount.']);
-    if (row.status === 'sending') choices.push(['sent', 'Record completed transfer', 'I sent this transfer and verified the transaction.']);
+    const canMarkSent = row.kind === 'withdrawal' && ['pending','sending'].includes(row.status);
     if (['pending','sending'].includes(row.status)) choices.push(['rejected', 'Decline request', 'I confirm no transfer or credit was made for this request.']);
     const selected = choices.find(option => option[0] === (submitted?.get('status') || params.get('decision')));
+    let emailStatus;
+    if (row.sent_manually_by) {
+      const { data, error } = await client.from('gridacre_withdrawal_receipt_outbox').select('state').eq('request_id',row.id).maybeSingle();
+      if (error) console.error('Gridacre withdrawal email status unavailable:',error.code);
+      emailStatus = { queued:'Email queued', sending:'Email in progress', sent:'Email sent', needs_attention:'Email needs attention' }[data?.state];
+    }
     modal = adminModal({ title: label(row.kind), back: listUrl(page), content: `
       ${notice ? `<p role="alert">${escape(notice)}</p>` : ''}
       <section class="operations-card"><h2>${dollars(row.usd_cents)}</h2>
-      <p>${state(row.status)} · ${dateOf(row.created_at)} · <a href="/admin/investors?view=accounts&amp;investor=${row.user_id}">View investor</a></p>
+      <p>${withdrawalState(row.status) && row.kind === 'withdrawal' ? withdrawalState(row.status) : state(row.status)} · ${dateOf(row.created_at)} · <a href="/admin/investors?view=accounts&amp;investor=${row.user_id}">View investor</a></p>
       ${row.asset ? `<p>${escape(assetLabel(row.asset))} <strong class="cash-address">${escape(row.destination)}</strong></p>` : ''}
       ${row.txid ? `<p class="cash-address">Sent ${escape(row.sent_amount)} · Transaction ${escape(row.txid)}</p>` : ''}
-      ${row.review_note ? `<p>${escape(row.review_note)}</p>` : ''}</section>
+      ${row.sent_manually_by ? `<p>Marked as sent by ${escape(row.sent_manually_by)} · ${dateOf(row.reviewed_at)}${emailStatus ? ' · '+emailStatus : ''}</p>` : ''}
+      ${row.review_note ? `<p>Private review note · ${escape(row.review_note)}</p>` : ''}</section>
+      ${canMarkSent && !selected ? `<form class="operations-form" method="post" action="${escape(listUrl(page,{ request:row.id }))}">
+      <input type="hidden" name="action" value="mark-sent"><input type="hidden" name="id" value="${row.id}">
+      <p>Mark as sent after your team has sent the transfer from its wallet.</p>
+      <label>Private review note (optional)<textarea name="note" maxlength="1000"></textarea></label>
+      <button class="cta green" type="submit">Mark as sent</button></form>` : ''}
       ${selected ? `<p><a href="${escape(listUrl(page, { request: row.id }))}" data-admin-open>Back to request</a></p>${decision(row, ...selected, listUrl(page, { request: row.id, decision: selected[0] }))}` : `<div class="operations-actions">${choices.map(([next, caption], index) => `<a class="cta ${index ? 'pale' : 'green'}" href="${escape(listUrl(page,{ request: row.id, decision: next }))}" data-admin-open>${caption}</a>`).join('')}</div>`}`
     });
   }
@@ -275,7 +305,7 @@ export async function adminEarnings(request, client, enabled) {
   const requestCards = requests.slice(0,25).map(row => adminCard({
     href: listUrl(page,{ request: row.id }),
     icon: 'wallet', title: label(row.kind), detail: dateOf(row.created_at), value: dollars(row.usd_cents),
-    status: state(row.status), tone: ['pending','sending'].includes(row.status) ? 'pending' : row.status === 'rejected' ? 'closed' : 'good'
+    status: row.kind === 'withdrawal' ? withdrawalState(row.status) : state(row.status), tone: ['pending','sending'].includes(row.status) ? 'pending' : row.status === 'rejected' ? 'closed' : 'good'
   })).join('');
   return adminPage(request, `<h1>Earnings</h1>
   <p><a href="/admin/calculator-settings">Returns Calculator settings</a></p>

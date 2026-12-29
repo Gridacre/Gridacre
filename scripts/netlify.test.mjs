@@ -304,7 +304,7 @@ test('signup requires age confirmation, accepts an email code, and opens the cry
   assert.equal(dashboard.headers.get('cache-control'), 'private, no-store');
   const deposits = await get('/dashboard/deposits', { cookie: cookies });
   assert.equal(deposits.status, 200);
-  assert.match(await deposits.text(), /<h1>Crypto Deposit<\/h1>/);
+  assert.match(await deposits.text(), /<h1>Deposit crypto<\/h1>/);
 });
 
 const origin = process.env.GRIDACRE_TEST_URL;

@@ -114,3 +114,83 @@
   .admin-record:active, .admin-record:hover { transform: none; }
   .admin-dialog:modal { animation: none; }
 }
+
+/* Match the investor withdrawal surfaces while keeping review dialogs light. */
+.admin-workspace {
+  --admin-surface: #10110e;
+  --admin-paper: #1c1d19;
+  --admin-ink: #f4f6f1;
+  --admin-muted: #c1cbbd;
+  --admin-rule: #343830;
+  --admin-tint: #18352c;
+  --admin-accent: #a4df65;
+  --admin-rail: 220px;
+  --ink: var(--admin-ink);
+  --muted: var(--admin-muted);
+  --paper: var(--admin-paper);
+  --soft: #262a23;
+  font-family: Geist, system-ui, sans-serif;
+}
+@font-face { font-family: Geist; src:url('/dashboard-design/geist.woff2') format('woff2'); font-style:normal; font-weight:100 900; font-display:swap }
+.admin-workspace .crm-rail {
+  background: #10110e; color: var(--admin-ink); gap: 12px;
+}
+.admin-workspace .admin-nav-desktop { display: grid; gap: 16px; width: 100%; }
+.admin-workspace .crm-rail nav { flex-direction: column; align-items: stretch; width: 100%; gap: 4px; }
+.admin-workspace .crm-rail nav a { color: var(--admin-ink); min-height: 44px; padding: 9px 11px; border-radius: 12px; justify-content: flex-start; white-space: normal; }
+.admin-workspace .crm-rail nav a[aria-current] { color: #e9f5df; background: var(--admin-tint); }
+.admin-workspace .crm-rail nav a:is(:hover,:focus-visible) { background: #262c25; }
+.admin-workspace .crm-rail .text-link { color: var(--admin-muted); padding-inline: 11px; }
+.admin-workspace .admin-nav-mobile { display: none; }
+.admin-workspace .crm-topbar input[type="search"], .admin-workspace .theme-editor-nav a { background: var(--admin-paper); color: var(--admin-ink); }
+.admin-workspace .theme-editor-nav a[aria-current] { border-color: #49755e; color: #eaffdb; }
+.admin-workspace :is(.crm-account,.crm-records li,.crm-facts>div,.operations > .operations-card,.operations-list li,.solar-edit-preview) { background: var(--admin-paper); color: var(--admin-ink); border-color: var(--admin-rule); }
+.admin-workspace :is(.crm-records,.crm-topbar,.crm-profile) :is(small,p) { color: var(--admin-muted); }
+.admin-workspace .crm-records a:not(.cta), .admin-workspace .operations-pages a,
+.admin-workspace .operations > p a:not(.cta), .admin-workspace .crm-profile .text-link { color: #d1eca9; }
+.admin-workspace .admin-record-icon, .admin-workspace .admin-record-end, .admin-workspace .admin-record .crm-avatar { color: #d1eca9; }
+.admin-workspace h1 { font-size: clamp(1.55rem,3vw,2.35rem); font-weight: 600; letter-spacing: -.035em; }
+.admin-workspace :is(.cta.green,.inbox button[type="submit"]) { color: #172411; background: var(--admin-accent); border-color: transparent; border-radius: 999px; min-height: 44px; }
+.admin-workspace :is(button,a,summary,input,textarea,select):focus-visible { outline: 2px solid #83b94e; outline-offset: 3px; }
+.admin-workspace .admin-dialog {
+  --admin-paper: #fbfcfa; --admin-ink: #18241c; --admin-muted: #536157; --admin-rule: #dfe4dd;
+  --ink: var(--admin-ink); --muted: var(--admin-muted); --paper: var(--admin-paper);
+}
+.admin-workspace .admin-dialog-header { background: var(--admin-paper); }
+.admin-workspace .admin-dialog::backdrop { background: #10140ed6; backdrop-filter: blur(5px); }
+.admin-workspace .admin-dialog .operations-card { color: #18241c; }
+.admin-workspace .admin-dialog :is(input,textarea,select) { color: #18241c; background: #fff; }
+.admin-workspace .admin-dialog .crm-profile .text-link { color: #28523c; }
+.admin-workspace .operations > .operations-form { background: var(--admin-paper); color: var(--admin-ink); border-color: var(--admin-rule); }
+.admin-workspace .operations > .operations-form :is(input,select,textarea) { color: #17241c; background: #f6f8f5; }
+.admin-workspace .studio { color: #18241c; background: #f9fbf7; border-radius: 18px; }
+.admin-workspace .inbox { width: min(100%, 1280px); padding-inline: clamp(14px,3vw,38px); }
+.admin-workspace .inbox :is(.inbox-list,.inbox-thread,.inbox-messages) { background: var(--admin-paper); border-color: var(--admin-rule); color: var(--admin-ink); }
+.admin-workspace .inbox :is(button,textarea) { border-radius: 14px; }
+.admin-workspace .inbox [data-threads] button { background: var(--admin-tint); color: var(--admin-ink); }
+@media (hover:hover) {
+  .admin-workspace .admin-record:hover { background: #262c25; border-color: #5a7353; }
+}
+@media (min-width: 961px) {
+  .crm-shell.admin-workspace { display: grid; grid-template-columns: var(--admin-rail) minmax(0, 1fr); align-items: start; }
+  .admin-workspace > .crm-rail { position: sticky; top: 0; height: 100dvh; flex-direction: column; flex-wrap: nowrap; align-items: flex-start; justify-content: flex-start; padding: 22px 13px; border: 0; border-right: 1px solid var(--admin-rule); overflow: auto; }
+  .admin-workspace > .crm-rail .crm-wordmark { padding-inline: 10px; margin-bottom: 12px; }
+}
+@media (max-width: 960px) {
+  .admin-workspace > .crm-rail { position: relative; z-index: 3; justify-content: space-between; padding: 10px 16px; }
+  .admin-workspace .admin-nav-desktop { display: none; }
+  .admin-workspace .admin-nav-mobile { display: block; }
+  .admin-workspace .admin-nav-mobile summary { list-style: none; display: grid; place-items: center; width: 44px; min-height: 44px; padding: 0; color: var(--admin-ink); background: #232621; border: 1px solid var(--admin-rule); border-radius: 50%; cursor: pointer; }
+  .admin-workspace .admin-nav-mobile summary::-webkit-details-marker { display: none; }
+  .admin-workspace .admin-nav-panel { position: absolute; inset: calc(100% + 4px) 12px auto auto; width: min(320px, calc(100% - 24px)); max-height: 75dvh; overflow: auto; padding: 9px; background: #1c1d19; border: 1px solid var(--admin-rule); border-radius: 18px; box-shadow: 0 18px 32px #0005; }
+  .admin-workspace .admin-nav-panel nav { display: flex; }
+}
+.admin-workspace .inbox :is(.support-message,textarea) { color: #13251a; }
+.admin-workspace .inbox small { color: var(--admin-muted); }
+.admin-workspace .inbox button:not([type="submit"],[data-threads] button) { background: #2a362a; color: var(--admin-ink); }
+.admin-workspace .inbox [data-threads] button[aria-current] { background: #2d513d; }
+.admin-workspace .inbox .inbox-status { color: #ffc1b2; }
+.admin-workspace .solar-admin .solar-record { background: var(--admin-paper); border-color: var(--admin-rule); color: var(--admin-ink); }
+.admin-workspace .solar-admin .solar-record small { color: var(--admin-muted); }
+.admin-workspace .solar-admin .solar-record:is(:hover,:focus-visible) { border-color: #83b94e; }
+.admin-workspace .solar-admin .solar-readings li { border-color: var(--admin-rule); }

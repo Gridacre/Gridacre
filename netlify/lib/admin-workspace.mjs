@@ -1,6 +1,6 @@
 import { escape } from './investor-dashboard-view.mjs';
 
-export const adminWorkspaceHead = '<link rel="stylesheet" href="/support/admin-workspace.css"><script src="/support/admin-workspace.js" defer></script>';
+export const adminWorkspaceHead = '<link rel="stylesheet" href="/support/admin-workspace.css?v=withdrawal-theme"><script src="/support/admin-workspace.js" defer></script>';
 
 export function adminIcon(symbol) {
   return `<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" focusable="false"><use href="/assets/site-icons.svg#${symbol}"/></svg>`;

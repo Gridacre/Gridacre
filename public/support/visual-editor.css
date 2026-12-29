@@ -149,3 +149,46 @@
   .visual-canvas-dialog[open] { animation: none; }
   .admin-workspace .visual-page-grid button[data-page]:hover { transform: none; transition: none; }
 }
+
+.admin-workspace .visual-editor {
+  --workbench-paper: #f8faf6;
+  --workbench-line: #dce2d8;
+  --workbench-muted: #5a655c;
+  --workbench-accent: #e9f5df;
+  color: var(--admin-ink);
+}
+.admin-workspace .visual-header p, .admin-workspace .visual-admin-back { color: var(--admin-muted); }
+.admin-workspace .visual-page-grid button[data-page] {
+  background: var(--admin-paper); color: var(--admin-ink); border-color: var(--admin-rule);
+  grid-template-rows: auto auto 1fr;
+}
+.admin-workspace .visual-page-grid button[data-page] img, .visual-card-symbol { height: clamp(76px,12vw,155px); }
+.admin-workspace .visual-card-caption { font-weight: 500; }
+.visual-card-action { justify-self: start; margin: 0 12px 12px; min-height: 36px; padding: 7px 12px; border-radius: 999px; background: var(--admin-accent); color: #162314; font-size: .84rem; }
+.admin-workspace .visual-canvas-dialog { background: #10110e; color: var(--admin-ink); border-color: var(--admin-rule); }
+.admin-workspace .visual-canvas-dialog :is(.visual-inline-help,.visual-canvas-toolbar a) { color: var(--admin-muted); }
+.admin-workspace .visual-canvas-dialog :is(.visual-secondary,.visual-devices) { border-color: var(--admin-rule); }
+.admin-workspace .visual-canvas-dialog :is(.visual-secondary,.visual-devices button):hover { background: #29342a; color: #fff; }
+.admin-workspace .visual-task-dialog { width: min(510px,calc(100% - 24px)); border: 0; border-radius: 24px; background: #fbfcfa; color: #18241c; }
+.admin-workspace .visual-task-dialog > header { background: #fbfcfa; padding: 8px 16px 0; }
+.admin-workspace .visual-task-dialog > header button { border: 0; border-radius: 50%; width: 44px; flex: none; font-size: 1.4rem; }
+.admin-workspace .visual-task-dialog .visual-inspector { padding: 12px clamp(16px,4vw,27px) 22px; background: #fbfcfa; color: #18241c; }
+.admin-workspace .visual-task-dialog :is(input, textarea, select) { color: #18241c; background: #fff; caret-color: #18241c; }
+.admin-workspace .visual-task-dialog :is(input, textarea)::placeholder { color: #5a655c; }
+.admin-workspace .visual-task-dialog .visual-inspector h2 { font-size: 1.35rem; font-weight: 600; }
+.admin-workspace .visual-task-dialog .visual-actions { background: #fbfcfa; }
+.admin-workspace .visual-task-dialog::backdrop { background: #10140eaa; backdrop-filter: blur(5px); }
+.visual-range-fields { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 12px; }
+.visual-range-fields input { min-height: 44px; }
+.visual-range-preview { display: flex; justify-content: space-between; align-items: center; gap: 8px; background: #eef0eb; border-radius: 14px; padding: 12px 14px; margin-top: 13px; }
+.visual-range-preview output { font-size: 1.35rem; font-weight: 600; font-variant-numeric: tabular-nums; }
+@media (min-width: 1100px) {
+  .admin-workspace .visual-pages > .visual-page-grid { grid-template-columns: repeat(3,minmax(0,1fr)); }
+  .admin-workspace .visual-canvas-dialog { inset-inline-start: var(--admin-rail); max-width: calc(100% - var(--admin-rail) - 24px); }
+}
+@media (max-width: 540px) {
+  .admin-workspace .visual-card-action { display: none; }
+  .admin-workspace .visual-page-grid button[data-page] img, .visual-card-symbol { height: 84px; }
+  .admin-workspace #visual-task-dialog { margin: auto; width: calc(100% - 24px); max-height: calc(100dvh - 24px); border-radius: 20px; }
+  .visual-range-fields { grid-template-columns: 1fr; gap: 0; }
+}

@@ -14,6 +14,8 @@ import { investorActivityCsv, investorLoginPage, investorSignupPage, investorVer
 
 const accessName = '__Host-gridacre-investor-access';
 const refreshName = '__Host-gridacre-investor-refresh';
+const withdrawalReceiptName = '__Host-gridacre-withdrawal-receipt';
+const receiptId = /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i;
 const routes = new Set([...Object.keys(lightInvestorRoutes), identityPath, earningsPath, '/api/investor-session', '/dashboard/activity.csv', '/investor/login', '/investor/logout', '/investor/signup', '/investor/verify-email', magicConfirmPath, manageSessionsPath]);
 const magicRoutes = new Set(['/investor/signup', '/investor/login', magicConfirmPath]);
 const magicPageHeaders = { 'referrer-policy': 'strict-origin' };
@@ -46,6 +48,13 @@ function reply(request, body, status, type = 'text/html; charset=utf-8', extra =
 
 function redirect(request, location, cookies = []) {
   return reply(request, null, 303, 'text/plain; charset=utf-8', { location }, cookies);
+}
+
+function redirectAfterSignIn(request, cookies) {
+  const id = readCookie(request,withdrawalReceiptName);
+  if (!receiptId.test(id || '')) return redirect(request,'/dashboard',cookies);
+  return redirect(request, earningsPath + '?view=withdraw&request=' + id,
+    [...cookies, withdrawalReceiptName + '=; Max-Age=0' + cookieSecurity]);
 }
 
 export function isInvestorRoute(path) {
@@ -128,9 +137,12 @@ export function createInvestorRoutes(url, key, { cryptoEnabled = false, earnings
     if (isMagicPage) {
       if (read && path === '/investor/login' && hasInvestorCookie(request)) {
         const current = await authenticate(request, createSessionClient(url, key).auth, magic);
-        if (current) return redirect(request, '/dashboard', current.cookies);
+        if (current) return redirectAfterSignIn(request,current.cookies);
       }
       const outcome = await magic.handle(request, path);
+      if (outcome.session && outcome.location === '/dashboard') {
+        return redirectAfterSignIn(request,sessionCookies(outcome.session,outcome.remembered));
+      }
       if (outcome.location) return redirect(request, outcome.location, outcome.session
         ? sessionCookies(outcome.session, outcome.remembered) : []);
       return reply(request, outcome.html, outcome.status || 200, undefined, magicPageHeaders);
@@ -221,7 +233,7 @@ export function createInvestorRoutes(url, key, { cryptoEnabled = false, earnings
         console.error('Gridacre investor enrollment failed:', enrollmentError.code || enrollmentError.status || enrollmentError.name);
         return pageError('Your email is verified. Sign in to finish setting up your dashboard.', 503);
       }
-      return redirect(request, '/dashboard', sessionCookies(data.session));
+      return redirectAfterSignIn(request,sessionCookies(data.session));
     }
 
     if (path === '/investor/login') {
@@ -256,7 +268,7 @@ export function createInvestorRoutes(url, key, { cryptoEnabled = false, earnings
           error: 'This account does not have an investor profile. Contact Gridacre to activate access.', signup: signupEnabled
         }), 403, undefined, {}, forgetSession());
       }
-      return redirect(request, '/dashboard', sessionCookies(data.session));
+      return redirectAfterSignIn(request,sessionCookies(data.session));
     }
 
     if (path === '/investor/logout') {
@@ -267,7 +279,7 @@ export function createInvestorRoutes(url, key, { cryptoEnabled = false, earnings
         const client = createSessionClient(url, key, session.access);
         await client.auth.admin.signOut(session.access, 'local');
       }
-      return redirect(request, '/investor/login', forgetSession());
+      return redirect(request, '/investor/login', [...forgetSession(), withdrawalReceiptName + '=; Max-Age=0' + cookieSecurity]);
     }
     if (path === manageSessionsPath) {
       if (!read && method !== 'POST') return reply(request, 'Method not allowed.', 405);
@@ -291,7 +303,17 @@ export function createInvestorRoutes(url, key, { cryptoEnabled = false, earnings
     const depositRoute = path === '/dashboard/deposits';
     if (!read && (!(depositRoute || path === identityPath || path === earningsPath || path === ordersPath || path === recurringPath || path === iraTransferPath) || method !== 'POST')) return reply(request, 'Method not allowed.', 405);
     const session = await authenticate(request, auth, magic);
-    if (!session) return redirect(request, '/investor/login', hasInvestorCookie(request) ? forgetSession() : []);
+    if (!session) {
+      const cookies = hasInvestorCookie(request) ? forgetSession() : [];
+      if (read && path === earningsPath) {
+        const params = new URL(request.url).searchParams;
+        const id = params.get('request');
+        if (params.get('view') === 'withdraw' && receiptId.test(id || '')) {
+          cookies.push(withdrawalReceiptName + '=' + id + '; Max-Age=1800' + cookieSecurity);
+        }
+      }
+      return redirect(request,'/investor/login',cookies);
+    }
     if (path === '/dashboard/performance') return redirect(request, '/dashboard', session.cookies);
     const data = await snapshot(session.access);
     if (!data) return reply(request, investorLoginPage({
@@ -353,8 +375,14 @@ export function createInvestorRoutes(url, key, { cryptoEnabled = false, earnings
       }
       const { data: earnings, error } = await client.rpc('gridacre_earnings_dashboard');
       if (error) throw error;
+      const id = params.get('request');
+      if (withdraw && receiptId.test(id || '') && !earnings.requests.some(row => row.id === id)) {
+        const receipt = await client.rpc('gridacre_withdrawal_receipt',{ p_id:id });
+        if (receipt.error && !missingRpc.has(receipt.error.code)) throw receipt.error;
+        if (receipt.data) earnings.requests.push(receipt.data);
+      }
       const message = notice || (params.has('submitted') ? 'Request submitted for review.' : '');
-      const body = withdraw ? withdrawalBody(earnings, { notice, requestId:params.get('request') }) : earningsBody(earnings, message, Boolean(notice));
+      const body = withdraw ? withdrawalBody(earnings, { notice, requestId:id }) : earningsBody(earnings, message, Boolean(notice));
       return reply(request, investorLightPage(data, { screen: 'earnings', earningsBody: body }), notice ? 400 : 200, undefined, {}, session.cookies);
     }
     data.manual_earnings = earningsEnabled;

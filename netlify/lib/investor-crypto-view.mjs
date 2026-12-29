@@ -2,7 +2,7 @@ import { dashboardHeading } from './investor-brand.mjs';
 import { icon } from './investor-navigation.mjs';
 import QRCode from 'qrcode';
 import { cryptoDestinations, depositAmountPattern } from './crypto-destinations.mjs';
-import { escape, money } from './investor-dashboard-view.mjs';
+import { balanceMarkup, escape } from './investor-dashboard-view.mjs';
 
 export async function cryptoDepositBody({ selected, enabled = false, preview = false, rows = [], message = '', amount = '', txid = '' } = {}) {
   const route = preview ? '/dashboard-deposits.html' : '/dashboard/deposits';
@@ -15,11 +15,14 @@ export async function cryptoDepositBody({ selected, enabled = false, preview = f
   const history = rows.map(row => {
     const item = cryptoDestinations.find(candidate => candidate.id === row.asset);
     const status = row.status === 'approved' ? 'Credited' : row.status === 'rejected' ? 'Rejected' : 'Pending review';
-    return `<li><div><b>${item?.asset ?? ''}</b>${row.reported_amount ? `<small>${escape(row.reported_amount)} ${item?.asset ?? ''} reported</small>` : ''}
-      <small>${escape(row.txid)}</small></div><strong>${row.status === 'approved' ? money(BigInt(row.credited_cents)) + ' · ' : ''}${status}</strong></li>`;
+    const reported = row.reported_amount ? `${escape(row.reported_amount)} ${item?.asset ?? ''} reported` : '';
+    const credited = row.status === 'approved';
+    return `<li><div><b>${credited ? balanceMarkup(BigInt(row.credited_cents)) : reported || escape(item?.asset || '')}</b>
+      ${credited && reported ? `<small>${reported}</small>` : ''}
+      <small>${escape(item?.network || '')}</small><small>${escape(row.txid)}</small></div><strong>${status}</strong></li>`;
   }).join('');
   return `<main id="main" class="crypto-deposit-screen">
-    ${dashboardHeading('Crypto Deposit', icon('cash'))}
+    ${dashboardHeading('Deposit crypto', icon('arrowIn'))}
     <nav class="crypto-choices" aria-label="Asset and network">${choices}</nav>
     <section class="crypto-address-card">
       <h2 data-crypto-network>${active.network}</h2>

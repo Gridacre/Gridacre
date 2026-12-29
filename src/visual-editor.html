@@ -7,9 +7,9 @@
   <title>Visual website editor | Gridacre</title>
   <link rel="stylesheet" href="/style.css">
   <link rel="stylesheet" href="/theme.css">
-  <link rel="stylesheet" href="/support/admin-workspace.css">
-  <link rel="stylesheet" href="/support/visual-editor.css">
-  <script type="module" src="/support/visual-editor.js"></script>
+  <link rel="stylesheet" href="/support/admin-workspace.css?v=withdrawal-theme">
+  <link rel="stylesheet" href="/support/visual-editor.css?v=withdrawal-theme">
+  <script type="module" src="/support/visual-editor.js?v=withdrawal-theme"></script>
   <link rel="icon" href="/assets/gridacre-mark.png">
   <link rel="stylesheet" href="/page-loader.css"><script src="/transitions.js" defer></script>
 </head>
@@ -19,7 +19,7 @@
   <main class="visual-editor">
     <header class="visual-header">
       <div><a class="visual-admin-back" href="/admin/investors?view=accounts">‹ Back to admin</a>
-      <h1>Visual website editor</h1><p id="visual-status" role="status" aria-live="polite">Loading website editor…</p></div>
+      <h1>Website editor</h1><p id="visual-status" role="status" aria-live="polite">Loading website editor…</p></div>
       <button type="button" class="cta green" data-visual-publish disabled>Publish changes</button>
     </header>
     <section class="visual-pages" aria-label="Website pages">
@@ -30,7 +30,7 @@
       <div class="visual-canvas-toolbar">
         <div class="visual-canvas-heading">
           <div><h2 id="visual-page-title" tabindex="-1">Page preview</h2><a id="visual-published" target="_blank" rel="noopener" href="/">Open public page</a></div>
-          <button type="button" class="visual-secondary" id="visual-close-canvas">Close page</button>
+          <button type="button" class="visual-secondary" id="visual-close-canvas">Back to pages</button>
         </div>
         <div class="visual-canvas-actions">
           <div class="visual-devices" role="group" aria-label="Preview size">
@@ -47,7 +47,7 @@
       </div>
     </dialog>
     <dialog class="visual-task-dialog" id="visual-task-dialog" aria-label="Edit draft">
-      <header><span>Edit draft</span><button type="button" class="visual-secondary" id="visual-close-task">Close</button></header>
+      <header><span>Edit draft</span><button type="button" class="visual-secondary" id="visual-close-task" aria-label="Close edit pop-up">×</button></header>
       <div id="visual-task-content">
       <section id="visual-inspector" class="visual-inspector" aria-label="Editing controls">
         <p id="visual-empty">Select a highlighted detail in the preview to edit it.</p>
@@ -60,7 +60,7 @@
           <div class="visual-actions">
             <button class="visual-secondary" type="button" data-cancel>Cancel</button>
             <button class="visual-secondary" type="button" data-restore>Use original</button>
-            <button class="cta green" type="submit">Done</button>
+            <button class="cta green" type="submit">Save changes</button>
           </div>
         </form>
         <form id="visual-site-form" hidden>
@@ -68,7 +68,7 @@
           <div id="visual-site-fields"></div>
           <div class="visual-actions">
             <button class="visual-secondary" type="button" id="visual-site-cancel">Cancel</button>
-            <button class="cta green" type="submit" id="visual-site-apply">Done</button>
+            <button class="cta green" type="submit" id="visual-site-apply">Save changes</button>
           </div>
         </form>
         <p id="visual-site-status" role="status" aria-live="polite"></p>

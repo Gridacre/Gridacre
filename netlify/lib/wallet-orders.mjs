@@ -1,4 +1,4 @@
-import { accountEmblem, dashboardHeading, checkIcon, pairedEmblem, wordmark } from './investor-brand.mjs';
+import { accountEmblem, dashboardEmblem, dashboardHeading, checkIcon, pairedEmblem } from './investor-brand.mjs';
 import { icon } from './investor-navigation.mjs';
 import { coreDollarAllocations, corePortfolios } from '../../src/builder.js';
 import { randomUUID } from 'node:crypto';
@@ -53,8 +53,10 @@ function mergedOffers(entries) {
     }))];
 }
 
-function choices(items, amounts, cash, preview, ira) {
-  const wallet = ira ? 'Traditional IRA' : 'Wallet';
+const fundingLabel = source => source === 'ira' ? 'Traditional IRA' : 'Gridacre Wallet';
+const exactShares = value => formatted(value, 6).replace(/\.?0+$/, '');
+
+function choices(items, amounts, cash, preview, funding, canSwitchFunding) {
   return items.map(item => {
     const offer = item.offer;
     const title = escape(offer?.title || item.title);
@@ -62,64 +64,86 @@ function choices(items, amounts, cash, preview, ira) {
     const available = Boolean(offer?.can_buy);
     const amount = amounts?.[item.id] || '';
     const key = 'investment-' + item.id;
+    const balance = `${accountEmblem()} <span>${fundingLabel(funding)} · <strong>${balanceMarkup(cash == null ? null : BigInt(cash))}</strong> available</span>`;
     return `<article class="order-card" id="offer-${escape(item.id)}">
     <button class="portfolio-choice" type="button" aria-haspopup="dialog" aria-controls="${key}" data-light-dialog="${key}"><img loading="lazy" src="${image}" alt="">
-      <span><strong>${title}</strong><small>${available ? 'From ' + dollars(offer.minimum) : item.group === 'archive' ? 'Historical portfolio' : 'View portfolio'}</small></span>
+      <span><strong>${title}</strong>${!available ? `<small>${item.group === 'archive' ? 'Past portfolio' : 'Currently unavailable'}</small>` : ''}</span>
       <span data-portfolio-amount>${amount && Number(amount) > 0 ? '$' + escape(amount) : ''}</span>
       <span class="portfolio-choice-icon">${icon('chevron')}</span></button>
-    <dialog class="light-sheet portfolio-invest-sheet" id="${key}" aria-labelledby="${key}-title">
+    <dialog class="light-sheet portfolio-invest-sheet" id="${key}" data-checkout-portfolio="${escape(item.id)}" aria-labelledby="${key}-title">
       <header class="investment-sheet-controls">
-        <button class="light-icon" type="button" data-investor-close aria-label="Back to portfolios">‹</button>
-        <a href="${preview ? '/dashboard-preview.html' : '/dashboard'}">${wordmark()}</a>
-        <button type="button" class="light-icon" data-investor-menu aria-label="Open investor menu">${icon('menu')}</button></header>
-      <div class="offering-emblems" aria-hidden="true"><img src="${image}" alt=""><img src="${image}" alt=""><img src="${image}" alt="">${accountEmblem()}</div>
-      <div class="investment-sheet-title"><span>${available ? 'Investing in' : 'Portfolio'}</span><h2 id="${key}-title">${title}</h2></div>
-      ${available ? `<div class="transaction-card">
-      <label class="transaction-amount reference-field">Enter an amount (USD)<span><b aria-hidden="true">$</b><input name="amount:${item.id}" type="text" inputmode="decimal" maxlength="16" placeholder="0.00" value="${escape(amount)}" aria-label="Amount for ${title}"></span></label>
+        <button class="light-icon" type="button" data-investor-close aria-label="Back to portfolios">${icon('chevron')}</button>
+        <div><h2 id="${key}-title">${available ? 'Enter amount' : 'Portfolio details'}</h2><p>${title}</p></div>
+      </header>
+      ${available ? `<div class="checkout-fields">
+      <label class="transaction-amount checkout-amount">Enter an amount (USD)<span><b aria-hidden="true">$</b><input name="amount:${item.id}" type="text" inputmode="decimal" maxlength="16" placeholder="0.00" value="${escape(amount)}" aria-label="Amount for ${title}"><span class="checkout-amount-display" aria-hidden="true" hidden></span></span></label>
       <input type="hidden" name="revision:${item.id}" value="${escape(offer.revision)}">
-      <details class="funding-source"><summary>${accountEmblem()}<span><b class="funding-source-label">${ira ? 'Funding source' : 'Choose funding source'}</b> <small>${wallet} · ${dollars(cash)}</small></span><span class="dashboard-panel-chevron">${icon('chevron')}</span></summary>
-        <p>Purchases use the available balance in ${ira ? 'your Traditional IRA' : 'your wallet'}.</p></details>
+      ${canSwitchFunding ? `<button class="account-balance-pill checkout-funding-trigger" type="button" data-light-dialog="checkout-funding" aria-haspopup="dialog" aria-controls="checkout-funding" aria-label="Choose funding source · ${fundingLabel(funding)}">${balance}${icon('chevron')}</button>` :
+        `<div class="account-balance-pill checkout-funding-trigger">${balance}</div>`}
       </div>` : `<p class="investment-unavailable">${item.group === 'archive' ? 'This portfolio is closed.' : 'Currently unavailable for purchase.'}</p>`}
       <details class="offering-information"><summary><span class="dashboard-panel-icon">${icon('document')}</span>Portfolio details <span class="dashboard-panel-chevron">${icon('chevron')}</span></summary>
       <div class="offering-information-body">
       ${item.summary ? `<p>${escape(item.summary)}</p>` : ''}
       ${item.megawatts ? `<p>${item.megawatts} MW capacity · ${item.assets.length} assets</p>` : ''}
-      ${offer ? `<p>Minimum ${dollars(offer.minimum)} · $${formatted(offer.price,6).replace(/(\.\d\d)0+$/, '$1')} per share${offer.annual_bps == null ? '' : ` · ${formatted(offer.annual_bps,2)}% annual rate`}</p>
-      ${!preview && termsLink(offer?.terms) ? `<a href="${escape(offer.terms)}" target="_blank" rel="noopener noreferrer">Offering terms</a>` : ''}` : ''}
+      ${offer ? `<dl><div><dt>Minimum investment</dt><dd>${dollars(offer.minimum)}</dd></div><div><dt>Price per share</dt><dd>${dollarsFromMicros(offer.price)}</dd></div>${offer.annual_bps == null ? '' : `<div><dt>Annual rate</dt><dd>${formatted(offer.annual_bps,2)}%</dd></div>`}</dl>` : ''}
       </div></details>
-      ${available ? `${ira ? '' : `<a class="investment-recurring" data-recurring-offer href="${preview ? '/dashboard-recurring-'+item.id+'.html' : '/dashboard/recurring?portfolio='+item.id}">${icon('calendar')} Schedule recurring monthly investments <span class="dashboard-panel-chevron">${icon('chevron')}</span></a>`}<button type="button" class="light-cta investment-done" data-investor-close>Add to investment</button>` : ''}
+      ${available ? `<div class="checkout-panel-actions"><button name="stage" value="review" class="light-cta" type="submit">Review investment</button><button type="button" class="light-muted" data-investor-close>Back to portfolios</button></div>
+      ${funding === 'cash' ? `<a class="investment-recurring" data-recurring-offer href="${preview ? '/dashboard-recurring-'+item.id+'.html' : '/dashboard/recurring?portfolio='+item.id}">${icon('calendar')} Schedule recurring monthly investments <span class="dashboard-panel-chevron">${icon('chevron')}</span></a>` : ''}` : ''}
     </dialog></article>`;
   }).join('');
 }
 
-function orderPage(catalog, { view = 'renewable', selected, amounts, review, receipt, notice, preview = false, key = randomUUID(), funding = 'cash' } = {}) {
-  const ira = (receipt?.funding_account ?? funding) === 'ira';
+function dollarsFromMicros(value) {
+  return '$' + formatted(value,6).replace(/(\.\d{2}\d*?)0+$/, '$1');
+}
+
+function fundingDialog(catalog, funding) {
+  return `<dialog id="checkout-funding" class="light-sheet checkout-funding-dialog" aria-labelledby="checkout-funding-title">
+    <div class="light-sheet-head">${dashboardEmblem(icon('cash'))}<h2 id="checkout-funding-title">Choose funding source</h2>
+    <button type="button" class="light-icon" data-investor-close aria-label="Close funding source">${icon('close')}</button></div>
+    <fieldset aria-labelledby="checkout-funding-title">
+    ${['cash','ira'].map(source => `<label><input type="radio" name="funding-choice" value="${source}"${source === funding ? ' checked' : ''}>
+    <span>${fundingLabel(source)}<small>${catalog.wallet?.[source] == null ? 'Balance unavailable' : dollars(catalog.wallet[source]) + ' available'}</small></span></label>`).join('')}
+    </fieldset><button class="light-cta" name="stage" value="funding" type="submit">Use funding source</button></dialog>`;
+}
+
+function orderPage(catalog, { view = 'renewable', selected, amounts, review, receipt, notice, preview = false, key = randomUUID(), funding = 'cash', canSwitchFunding = false } = {}) {
+  const account = receipt?.funding_account ?? funding;
+  const ira = account === 'ira';
   const offers = mergedOffers(catalog.offerings).filter(item => !ira || iraPortfolios.has(item.id));
   const url = preview ? '/dashboard-choose.html' : ira ? iraOrderUrl : ordersPath;
-  const cash = catalog.wallet?.[ira ? 'ira' : 'cash'];
-  const accountLabel = ira ? 'Traditional IRA' : 'Gridacre Wallet';
-  const viewing = !review && !receipt;
+  const cash = catalog.wallet?.[account];
+  const accountLabel = fundingLabel(account);
   const wallet = `<a class="order-wallet" href="${preview ? '/dashboard-wallet.html' : '/dashboard/wallet' + (ira ? '?account=ira' : '')}">${accountEmblem()}
-  <span>${ira ? accountLabel : 'Wallet'} <small>Available to invest</small></span><strong>${balanceMarkup(cash == null ? null : BigInt(cash))}</strong>${icon('chevron')}</a>`;
+  <span>${accountLabel} <small>Available to invest</small></span><strong>${balanceMarkup(cash == null ? null : BigInt(cash))}</strong>${icon('chevron')}</a>`;
   const formStart = `<form method="post" action="${url}" data-order-form><input type="hidden" name="order" value="${key}">
-      <input type="hidden" name="view" value="${view}">`;
-  return `<main class="order-screen" id="main">
-  <header class="order-heading">${dashboardHeading(receipt ? 'Purchase completed' : review ? 'Review investment' : ira ? 'Invest IRA balance' : 'Choose Portfolios', icon('layers'))}</header>
-  ${viewing ? '' : wallet}${notice ? `<p class="cash-message" role="alert">${escape(notice)}</p>` : ''}
-  ${receipt ? `<section class="order-review investment-receipt">${pairedEmblem(checkIcon)}<h2>Portfolio purchases</h2><dl>${receipt.lines.map(line => `<div><dt>${escape(line.title)}</dt><dd>${dollars(line.cents)} · ${formatted(line.units,6)} shares</dd></div>`).join('')}<div><dt>Total invested</dt><dd>${dollars(receipt.total)}</dd></div>${ira ? '<div><dt>Funding account</dt><dd>Traditional IRA</dd></div>' : ''}</dl>
-  <a class="light-cta" href="${preview ? '/dashboard-portfolio.html' : ira ? '/dashboard?account=ira#portfolio-title' : '/dashboard/portfolio'}">View portfolio</a> <a href="${preview ? '/dashboard-build.html' : url}">Build another portfolio</a></section>` :
-  review ? `<section class="order-review">${formStart}<h2>Your allocations</h2><dl>
-  ${review.lines.map(line => `<div><dt>${escape(line.title)}<br><a href="${escape(line.terms)}" rel="noopener noreferrer" target="_blank">Offering terms</a></dt><dd>${dollars(line.cents)}<br><small>${formatted(line.shares,6)} shares</small></dd></div>
+      <input type="hidden" name="view" value="${view}"><input type="hidden" name="selected-portfolio" value="${escape(selected ?? '')}">`;
+  const picker = !review && !receipt;
+  return `<main class="order-screen${picker ? ' checkout-picker' : ''}" id="main">
+  <header class="order-heading${receipt ? ' sr-only' : ''}">${dashboardHeading(receipt ? 'Purchase completed' : review ? 'Review investment' : 'Choose a portfolio', icon('arrowOut'))}</header>
+  ${notice ? `<p class="cash-message" role="alert">${escape(notice)}</p>` : ''}
+  ${receipt ? `<dialog class="light-sheet transfer-confirm checkout-receipt" aria-labelledby="checkout-receipt-title" data-open-on-load>
+  ${pairedEmblem(checkIcon)}<h2 id="checkout-receipt-title">Purchase completed</h2>
+  <dl>${receipt.lines.map(line => `<div><dt>${escape(line.title)}</dt><dd>${exactShares(line.units)} shares</dd></div>`).join('')}</dl>
+  <p><strong>${balanceMarkup(BigInt(receipt.total))}</strong> invested · ${accountLabel}</p>
+  <a class="light-cta" href="${preview ? '/dashboard-portfolio.html' : ira ? '/dashboard?account=ira#portfolio-title' : '/dashboard/portfolio'}">View portfolio</a>
+  <a class="checkout-receipt-return" href="${url}">Back to portfolios</a></dialog>` :
+  review ? `<section class="order-review checkout-review">${formStart}<dl>
+  ${review.lines.map(line => `<div class="checkout-review-line"><dt>${escape(line.title)}</dt><dd><strong>${balanceMarkup(BigInt(line.cents))}</strong><span>${exactShares(line.shares)} shares</span></dd></div>
   <input type="hidden" name="amount:${line.id}" value="${formatted(line.cents,2)}"><input type="hidden" name="revision:${line.id}" value="${line.revision}">`).join('')}
-  <div><dt>Total</dt><dd>${dollars(review.total)}</dd></div><div><dt>${ira ? 'IRA balance after purchase' : 'Wallet after purchase'}</dt><dd>${dollars(BigInt(cash)-review.total)}</dd></div></dl>
-  <label class="order-agreement"><input name="agreed" type="checkbox" value="yes" required> I have read and agree to the offering terms for each allocation.</label>
-  <button type="submit" class="light-cta" name="stage" value="confirm">Confirm purchase</button> <button type="submit" formnovalidate name="stage" value="edit" class="light-muted">Edit amounts</button></form></section>` :
+  ${review.lines.length > 1 ? `<div><dt>Total</dt><dd>${balanceMarkup(review.total)}</dd></div>` : ''}
+  <div><dt>Funding source</dt><dd>${accountLabel}</dd></div>
+  <div><dt>Available after purchase</dt><dd>${balanceMarkup(BigInt(cash)-review.total)}</dd></div></dl>
+  <label class="order-agreement"><input name="agreed" type="checkbox" value="yes" required> <span>I agree to the ${review.lines.length === 1 ? `<a href="${escape(termsLink(review.lines[0].terms))}" rel="noopener noreferrer" target="_blank">offering terms</a>.` : 'offering terms for each portfolio.'}</span></label>
+  ${review.lines.length > 1 ? `<ul class="checkout-terms">${review.lines.map(line => `<li><a href="${escape(termsLink(line.terms))}" rel="noopener noreferrer" target="_blank">${escape(line.title)} terms</a></li>`).join('')}</ul>` : ''}
+  <div class="checkout-review-actions"><button type="submit" class="light-cta" name="stage" value="confirm">Confirm purchase</button><button type="submit" formnovalidate class="light-muted" name="stage" value="edit">Edit amounts</button></div></form></section>` :
   `<div class="order-picker">${wallet}
-  ${ira ? '' : `<nav class="order-tabs" aria-label="Offering type">${offeringGroups.map(([kind,label,symbol]) =>
-    `<a href="${offeringListPath(kind,preview)}"${view === kind ? ' aria-current="page"' : ''}>${icon(symbol)}<span>${label}</span></a>`).join('')}</nav>`}
+  ${ira ? '' : `<nav class="order-tabs" aria-label="Offering type">${offeringGroups.map(([kind,label]) =>
+    `<a href="${offeringListPath(kind,preview)}"${view === kind ? ' aria-current="page"' : ''}>${label}</a>`).join('')}</nav>`}
   ${formStart}
-  <section class="order-list" data-offering-list="${view}"${selected ? ` data-open-offering="investment-${escape(selected)}"` : ''}>${choices(offers.filter(item => item.group === view),amounts,cash,preview,ira)}</section>
-  ${offers.some(item => item.group === view && item.offer?.can_buy) ? `<div class="order-footer"><div>Total to invest <output data-order-total>$0.00</output></div><button name="stage" value="review" class="light-cta" type="submit">Review investment</button></div>` : ''}</form></div>`}
+  <div class="checkout-grid"><section class="order-list" data-offering-list="${view}"${selected ? ` data-open-offering="investment-${escape(selected)}"` : ''}>${choices(offers.filter(item => item.group === view),amounts,cash,preview,account,canSwitchFunding)}</section><div class="checkout-panel-slot" hidden></div></div>
+  ${offers.some(item => item.group === view && item.offer?.can_buy) ? `<div class="order-footer" hidden><div>Total to invest <output data-order-total>$0.00</output></div><button name="stage" value="review" class="light-cta" type="submit">Review investment</button></div>` : ''}
+  ${canSwitchFunding ? fundingDialog(catalog, account) : ''}</form></div>`}
   </main>`;
 }
 
@@ -160,7 +184,8 @@ export async function handleOrders(request, client, service, userId, enabled, ir
   }
   const {data, error} = enabled ? await client.rpc('gridacre_wallet_order_catalog') : {data:{wallet:{cash:null},offerings:[]}};
   if (error) throw error;
-  if (ira) data.offerings = data.offerings.filter(offer => iraPortfolios.has(offer.id));
+  const canSwitchFunding = enabled && iraEnabled && data.wallet?.ira !== undefined;
+  const page = options => orderPage(data, { funding, canSwitchFunding, ...options });
   if (request.method !== 'POST') {
     let receipt;
     if (enabled && uuid.test(params.get('receipt') || '')) {
@@ -178,17 +203,26 @@ export async function handleOrders(request, client, service, userId, enabled, ir
     } else if (params.has('total') && !split && !receipt) {
       notice = 'Enter a valid investment amount and allocation.';
     }
-    return { body:orderPage(data,{receipt,view,selected:selected?.id,amounts:split?.amounts,notice,funding}) };
+    return { body:page({receipt,view,selected:selected?.id,amounts:split?.amounts,notice}) };
   }
-  if (!enabled) return {status:503,body:orderPage(data,{notice:'Orders are currently unavailable.'})};
+  if (!enabled) return {status:503,body:page({notice:'Orders are currently unavailable.'})};
   const form = await formData(request);
   const view = !ira && form.get('view') === 'private' ? 'private' : 'renewable';
   const key = form.get('order');
+  const selected = data.offerings.find(offer => offer.id === form.get('selected-portfolio'))?.id;
   const amounts = Object.fromEntries([...form].filter(([k]) => k.startsWith('amount:')).map(([k,v]) => [k.slice(7),v.slice(0,20)]));
-  const reject = notice => ({status:400,body:orderPage(data,{view,amounts,notice,funding})});
+  const reject = notice => ({status:400,body:page({view,selected,amounts,notice,key:uuid.test(key || '') ? key : undefined})});
   if (!uuid.test(key || '')) return reject('Reload this page and try again.');
   const stage = form.get('stage');
-  if (stage === 'edit') return {body:orderPage(data,{view,amounts,key,funding})};
+  if (stage === 'edit') return {body:page({view,selected,amounts,key})};
+  if (stage === 'funding') {
+    const source = form.get('funding-choice');
+    if (!canSwitchFunding || !['cash','ira'].includes(source)) return reject('Choose an available funding account.');
+    if (source === 'ira' && Object.entries(amounts).some(([id, amount]) => !iraPortfolios.has(id) && Number(amount) !== 0 && amount.trim())) {
+      return reject('One of the selected portfolios cannot be funded from a Traditional IRA.');
+    }
+    return {body:page({funding:source,view:source === 'ira' ? 'renewable' : view,selected:source === 'ira' && !iraPortfolios.has(selected) ? null : selected,amounts,key})};
+  }
   const receiptUrl = (ira ? iraOrderUrl + '&receipt=' : ordersPath + '?receipt=') + key;
   if (stage === 'confirm') {
     const previous = await client.rpc('gridacre_wallet_order_receipt',{p_order:key});
@@ -198,9 +232,9 @@ export async function handleOrders(request, client, service, userId, enabled, ir
       return {location:receiptUrl};
     }
   }
-  const review = loadAllocations(form,data,funding);
+  const review = loadAllocations(form,ira ? { ...data, offerings:data.offerings.filter(offer => iraPortfolios.has(offer.id)) } : data,funding);
   if (review.error) return reject(review.error);
-  if (stage === 'review') return {body:orderPage(data,{view,review,key,funding})};
+  if (stage === 'review') return {body:page({view,review,selected,key})};
   if (stage !== 'confirm' || form.get('agreed') !== 'yes') return reject('Confirm the offering terms before placing your order.');
   const result = await service.rpc('gridacre_buy_portfolios',{
     p_user:userId,p_order:key,p_allocations:review.allocations,...(ira ? {p_funding_account:'ira'} : {})

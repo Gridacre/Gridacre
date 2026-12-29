@@ -401,14 +401,14 @@ export function investorLightPage(snapshot, { screen = 'home', page = 1, preview
   const [title, markup] = pages[screen];
   const activityRows = recentAccountActivity(snapshot, { limit: 3 }).rows;
   const sharedMenu = !preview && screen !== 'home';
-  const dark = sharedMenu && ['portfolio', 'calculator', 'activity', 'earnings', 'recurring'].includes(screen);
+  const dark = sharedMenu && (['portfolio', 'calculator', 'activity', 'earnings', 'recurring', 'deposits'].includes(screen) || screen === 'build' && Boolean(orderBody));
   const menuLinks = screenLinks(paths);
   if (preview || snapshot.manual_earnings) menuLinks.push(['Earnings and withdrawals', preview ? '/dashboard-earnings.html' : '/dashboard/earnings']);
   return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="robots" content="noindex,nofollow"><title>${title} | Gridacre</title>
-  <link rel="stylesheet" href="/support/chat.css"><script type="module" src="/support/chat.js?v=mobile-followup"></script><link rel="stylesheet" href="/investor-dashboard.css"><link rel="stylesheet" href="/investor-navigation.css"><link rel="stylesheet" href="/investor-light-dashboard.css?v=portfolio-overview">
+  <link rel="stylesheet" href="/support/chat.css"><script type="module" src="/support/chat.js?v=mobile-followup"></script><link rel="stylesheet" href="/investor-dashboard.css"><link rel="stylesheet" href="/investor-navigation.css"><link rel="stylesheet" href="/investor-light-dashboard.css?v=withdrawal-theme">
   ${sharedMenu ? dashboardMenuAssets : dashboardMenuStyles}
-  <script src="/investor-navigation.js" defer></script><script src="/investor-dashboard.js" defer></script><script type="module" src="/investor-light-dashboard.js?v=mobile-followup"></script>
+  <script src="/investor-navigation.js" defer></script><script src="/investor-dashboard.js" defer></script><script type="module" src="/investor-light-dashboard.js?v=withdrawal-theme"></script>
   ${screen === 'assets' || screen === 'home' && (!preview || !phone) ? '<script type="module" src="/globe.js"></script>' : ''}
   ${screen === 'deposits' ? '<script src="/investor-crypto.js" defer></script>' : ''}${moneyDisplayHead}${pageLoaderHead}</head>
   <body class="light-dashboard${preview && phone ? ' phone-light-preview' : ''}${screen === 'home' ? ' investor-home' : ' investor-subpage'}${sharedMenu ? ' shared-dashboard-menu' : ''}${dark ? ' dark-dashboard-subpage' : ''}">${pageLoader}<a class="skip" href="#main">Skip to content</a>

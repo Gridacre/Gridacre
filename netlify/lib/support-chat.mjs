@@ -1,5 +1,6 @@
 import { createHash, createHmac, randomBytes } from 'node:crypto';
 import { cookieSecurity, readCookie } from './session.mjs';
+import { renderAdminNavigation } from '../../src/admin-shell.js';
 
 export const supportVisitorPath = '/api/support/conversation';
 export const supportInboxPath = '/admin/support';
@@ -127,9 +128,8 @@ export function supportInboxPage(request) {
   const html = `<!doctype html><html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex,nofollow">
 <title>Gridacre Support Inbox</title><link rel="icon" href="/assets/gridacre-mark.png">
-<link rel="stylesheet" href="/support/inbox.css"><script type="module" src="/support/inbox.js"></script></head>
-<body><main class="inbox">
-<a class="inbox-back" href="/admin">← Back to admin</a>
+<link rel="stylesheet" href="/support/inbox.css"><link rel="stylesheet" href="/support/admin-workspace.css?v=withdrawal-theme"><script type="module" src="/support/inbox.js"></script></head>
+<body class="crm-shell admin-workspace">${renderAdminNavigation('support')}<main class="inbox">
 <header class="inbox-header"><img src="/assets/gridacre-mark.png" width="36" height="36" alt=""><h1>Support inbox</h1></header>
 <p class="inbox-status" role="status" data-status></p>
 <div class="inbox-layout">

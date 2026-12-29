@@ -92,7 +92,7 @@ function showTask(trigger = document.activeElement, triggerRect = trigger?.getBo
 async function closeTask() {
   if (!taskDialog.open || closingTask || uploading) return;
   if (pendingInputs) {
-    siteStatus.textContent = 'Use Done to keep this edit or Cancel to discard it.';
+    siteStatus.textContent = 'Use Save changes to keep this edit or Cancel to discard it.';
     return;
   }
   closingTask = true;
@@ -273,7 +273,10 @@ function addNavigation(container, id, label) {
   }
   const caption = element('span', label);
   caption.className = 'visual-card-caption';
-  button.append(caption);
+  const action = element('span', 'Edit page');
+  action.className = 'visual-card-action';
+  action.setAttribute('aria-hidden', 'true');
+  button.append(caption, action);
   button.addEventListener('click', () => {
     pageTrigger = button;
     selectPage(id);
@@ -487,12 +490,30 @@ function field(label, value, maxLength, multiline = false) {
   return { wrapper, input };
 }
 
-function numericFields(keys) {
+function numericFields(keys, showRange = false) {
+  const group = element('div');
+  group.className = showRange ? 'visual-range-fields' : 'visual-number-fields';
+  siteFields.append(group);
   const inputs = keys.map(key => {
-    const control = field(figureFields[key], siteDraft.figures[key], 40);
-    siteFields.append(control.wrapper);
+    const label = showRange ? (key === 'targetIrrLow' ? 'Lower estimate (%)' : 'Upper estimate (%)') : figureFields[key];
+    const control = field(label, siteDraft.figures[key], 40);
+    if (showRange) control.input.inputMode = 'decimal';
+    group.append(control.wrapper);
     return [key, control.input];
   });
+  if (showRange) {
+    const preview = element('div');
+    preview.className = 'visual-range-preview';
+    const result = element('output');
+    preview.append(element('span', 'Preview'), result);
+    group.after(preview);
+    const update = () => {
+      const [lower, upper] = inputs.map(([, input]) => parseAmount(input.value));
+      result.textContent = Number.isFinite(lower) && Number.isFinite(upper) && lower <= upper ? lower + '–' + upper + '%' : '—';
+    };
+    group.addEventListener('input', update);
+    update();
+  }
   return () => {
     const figures = { ...siteDraft.figures, ...Object.fromEntries(inputs.map(([key, input]) => [key, input.value.trim()])) };
     if (!Number.isFinite(parseAmount(figures.value1, true)) ||
@@ -723,7 +744,7 @@ function openSiteSection(kind, selected) {
   siteForm.hidden = false;
   siteStatus.textContent = '';
   siteFields.replaceChildren();
-  siteTitle.textContent = option[1];
+  siteTitle.textContent = kind === 'targetIrr' ? 'Estimated annual IRR' : option[1];
   if (kind === 'heroCopy') {
     const controls = Object.entries(heroLabels).map(([key,label]) => {
       const { wrapper, input } = field(label, siteDraft.heroCopy[key], 160, key === 'heroSubtitle');
@@ -734,7 +755,7 @@ function openSiteSection(kind, selected) {
       siteDraft.heroCopy = Object.fromEntries(controls.map(([key,input]) => [key,input.value.trim()]));
     };
   } else if (kind === 'homepage') collectSite = numericFields(['value1', 'value2', 'value3']);
-  else if (kind === 'targetIrr') collectSite = numericFields(['targetIrrLow', 'targetIrrHigh']);
+  else if (kind === 'targetIrr') collectSite = numericFields(['targetIrrLow', 'targetIrrHigh'], true);
   else if (kind === 'offerings') collectSite = offeringFields();
   else if (kind === 'portfolioReturns') collectSite = portfolioReturnFields();
   else collectSite = listFields(kind, selected);

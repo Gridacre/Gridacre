@@ -43,7 +43,8 @@ test('deposit amounts use exact asset units and are displayed separately from cr
     assert.ok(page.includes('Amount sent (' + asset + ')'));
     assert.ok(page.includes('pattern="' + pattern + '"'));
     assert.ok(page.includes(minimum + ' ' + asset + ' reported'));
-    assert.ok(page.includes('$125.00 · Credited'));
+    assert.match(page, /class="wallet-dollar">\$<\/span><span class="wallet-whole">125<\/span><span class="wallet-decimals">\.00/);
+    assert.match(page, /<strong>Credited<\/strong>/);
     assert.doesNotMatch(page, /\b(?:simulation|demo|preview)\b/i);
   }
 });

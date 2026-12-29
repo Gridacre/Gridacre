@@ -294,7 +294,7 @@ export default {
         const [source, mime] = sources[path];
         const body = path === '/admin'
           ? source.replace('<!-- HOST SETTINGS -->', env.directUploads ? '<meta name="gridacre-upload" content="direct">' : '')
-            .replace('<body class="editor theme-editor">', '<body class="editor theme-editor crm-shell crm-site-editor">' + renderAdminNavigation('editor'))
+            .replace('<body class="editor theme-editor">', '<body class="editor theme-editor crm-shell crm-site-editor admin-workspace">' + renderAdminNavigation('visual'))
             .replace('<!-- EDITOR SESSION -->', '<form class="crm-mobile-signout" action="/admin/logout" method="post"><button class="text-link">Sign out</button></form>')
           : source;
         const extra = path === '/admin'

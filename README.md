@@ -232,3 +232,9 @@ In **Admin → Earnings → Returns Calculator settings**, enter the monthly per
 To save a portfolio annual earning rate over 100%, run `supabase/earning-rate-limit.sql` in the Supabase SQL Editor after `supabase/manual-earnings.sql`. This migration preserves existing rates and their effective dates.
 
 The Traditional IRA wallet uses the internal balance ledger where enabled. Check that `supabase/ira-wallet.sql` is installed after the wallet-order script and that `GRIDACRE_IRA_LEDGER_ENABLED`, `GRIDACRE_WALLET_ORDERS_ENABLED`, and `GRIDACRE_MANUAL_EARNINGS_ENABLED` are set to `true` for the deployed Netlify Functions. Auto-Invest has its own `GRIDACRE_RECURRING_ENABLED` flag and requires `supabase/recurring-investments.sql`.
+
+### Withdrawal receipt setup
+
+Apply `supabase/withdrawal-receipts.sql` in Supabase after `supabase/manual-earnings.sql`. Existing sent withdrawals keep their transaction references. The team sends a withdrawal in its existing wallet, then selects **Mark as sent** once in **Admin → Earnings**. Gridacre records that action and queues one receipt for the investor without requiring an amount in crypto or a transaction hash.
+
+For receipt delivery, set `GRIDACRE_SMTP_HOST`, `GRIDACRE_SMTP_PORT` (465 for TLS or 587 for STARTTLS), `GRIDACRE_SMTP_USER`, `GRIDACRE_SMTP_PASSWORD`, and `GRIDACRE_SMTP_FROM` in Netlify Production for Functions. Use your verified transactional sender and keep `GRIDACRE_SITE_URL` on the HTTPS investor site. These settings can use the same email provider as your Supabase authentication email. The production scheduler checks the queue every five minutes. Email failures show **Email needs attention** on the request in Admin.

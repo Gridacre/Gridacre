@@ -209,7 +209,7 @@ export function createHandler(env = process.env) {
       } else if (path === adminCalculatorPath) {
         response = await adminCalculator(request, stores.contentStore);
       } else if (path === adminEarningsPath) {
-        response = await adminEarnings(request, serviceClient, earningsEnabled);
+        response = await adminEarnings(request, serviceClient, earningsEnabled, ownerEmail);
       } else if (path === adminSolarProjectsPath) {
         response = await adminSolarProjects(request, serviceClient, { mediaOrigin: new URL(supabaseUrl).origin });
       } else if (path === adminOrdersPath) {

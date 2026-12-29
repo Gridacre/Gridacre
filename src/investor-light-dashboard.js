@@ -57,7 +57,8 @@ if (app) {
     if (!element) return;
     if (element.dataset.lightDialog) {
       const dialog = document.getElementById(element.dataset.lightDialog);
-      if (dialog?.classList.contains('schedule-sheet')) openScheduleSheet(dialog, element);
+      if (dialog?.hasAttribute('data-checkout-portfolio')) openCheckout(dialog, element);
+      else if (dialog?.classList.contains('schedule-sheet')) openScheduleSheet(dialog, element);
       else dialog?.showModal();
     } else if (element.dataset.impactTab) {
       const period = element.dataset.impactTab;
@@ -292,9 +293,78 @@ if (calculator) {
 
 const orderForm = document.querySelector('[data-order-form]');
 const orderTotal = orderForm?.querySelector('[data-order-total]');
+const checkoutSlot = orderForm?.querySelector('.checkout-panel-slot');
+const wideCheckout = matchMedia('(min-width: 1000px)');
+let openedCheckout;
+
+function displayCheckoutAmount(field) {
+  const output = field.parentElement.querySelector('.checkout-amount-display');
+  const value = /^(\d+)(?:\.(\d{1,2}))?$/.exec(field.value.trim() || '0');
+  if (!output) return;
+  output.hidden = !value;
+  if (!value) return;
+  const sign = document.createElement('small');
+  sign.textContent = '$';
+  const decimal = document.createElement('small');
+  decimal.textContent = '.' + (value[2] ?? '').padEnd(2,'0');
+  output.replaceChildren(sign, BigInt(value[1]).toLocaleString('en-US'), decimal);
+}
+
+function openCheckout(dialog, trigger) {
+  if (dialog.open) return;
+  if (openedCheckout?.open) {
+    openedCheckout.close();
+    const previous = openedCheckout;
+    openedCheckout = null;
+    closeCheckout(previous);
+  }
+  openedCheckout = dialog;
+  const card = trigger.closest('.order-card');
+  orderForm.elements['selected-portfolio'].value = dialog.dataset.checkoutPortfolio;
+  card.dataset.selected = '';
+  trigger.setAttribute('aria-expanded', 'true');
+  if (wideCheckout.matches && checkoutSlot) {
+    checkoutSlot.append(dialog);
+    checkoutSlot.hidden = false;
+    dialog.show();
+    dialog.querySelector('h2')?.setAttribute('tabindex', '-1');
+    dialog.querySelector('h2')?.focus({ preventScroll: true });
+  } else {
+    dialog.showModal();
+  }
+}
+
+function closeCheckout(dialog) {
+  const card = document.getElementById('offer-' + dialog.dataset.checkoutPortfolio);
+  if (dialog.parentElement === checkoutSlot) card.append(dialog);
+  const trigger = card.querySelector('.portfolio-choice');
+  delete card.dataset.selected;
+  trigger.setAttribute('aria-expanded', 'false');
+  if (!openedCheckout && checkoutSlot) checkoutSlot.hidden = true;
+}
+
 if (orderTotal) {
   const dollars = new Intl.NumberFormat('en-US', {style:'currency',currency:'USD'});
   const fields = [...orderForm.querySelectorAll('input[type="text"][name^="amount:"]')];
+  for (const dialog of orderForm.querySelectorAll('[data-checkout-portfolio]')) {
+    dialog.addEventListener('close', () => {
+      if (dialog.open) return;
+      const isActive = openedCheckout === dialog;
+      if (isActive) openedCheckout = null;
+      closeCheckout(dialog);
+      if (isActive) document.getElementById('offer-' + dialog.dataset.checkoutPortfolio)
+        .querySelector('.portfolio-choice').focus({ preventScroll: true });
+    });
+  }
+  wideCheckout.addEventListener('change', () => {
+    const dialog = openedCheckout;
+    if (!dialog?.open) return;
+    const trigger = document.getElementById('offer-' + dialog.dataset.checkoutPortfolio).querySelector('.portfolio-choice');
+    dialog.close();
+    openedCheckout = null;
+    closeCheckout(dialog);
+    openCheckout(dialog, trigger);
+  });
   if (document.querySelector('[data-order-preview]')) {
     const split = coreDollarAllocations(new URLSearchParams(location.search));
     for (const field of fields) {
@@ -306,13 +376,14 @@ if (orderTotal) {
     field.addEventListener('keydown', event => {
       if (event.key !== 'Enter') return;
       event.preventDefault();
-      field.closest('dialog').close();
+      orderForm.requestSubmit(field.closest('dialog').querySelector('button[value="review"]'));
     });
   }
   const updateOrder = () => {
     for (const field of fields) {
+      displayCheckoutAmount(field);
       const value = Number(field.value);
-      const output = field.closest('.order-card').querySelector('[data-portfolio-amount]');
+      const output = document.getElementById('offer-' + field.name.slice(7)).querySelector('[data-portfolio-amount]');
       output.textContent = Number.isFinite(value) && value > 0 ? dollars.format(value) : '';
     }
     const total = fields.reduce((sum, input) => {
@@ -320,6 +391,7 @@ if (orderTotal) {
       return match ? sum + Number(match[1])*100 + Number((match[2] || '').padEnd(2,'0')) : sum;
     }, 0);
     orderTotal.value = dollars.format(total / 100);
+    orderTotal.closest('.order-footer').hidden = total <= 0;
   };
   orderForm.addEventListener('input',updateOrder);
   updateOrder();
@@ -340,7 +412,7 @@ if (orderPreview) {
     for (const field of amounts) {
       const value = Number(field.value);
       if (!/^\d+(\.\d{1,2})?$/.test(field.value) || value < 100) valid = false;
-      const card = field.closest('.order-card');
+      const card = document.getElementById('offer-' + field.name.slice(7));
       const line = document.createElement('div');
       const name = document.createElement('dt');
       const amount = document.createElement('dd');
