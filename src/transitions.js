@@ -1,12 +1,17 @@
 const loader = document.querySelector('.page-loader');
+const isInvestorDashboardLoader = document.body.matches('.dashboard-page, .investor-home, .handoff-dashboard, .investor-subpage, .investor-security-page');
 
-if (loader && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+if (loader && (isInvestorDashboardLoader || !matchMedia('(prefers-reduced-motion: reduce)').matches)) {
   let showTimer;
   let resetTimer;
+  let pending = false;
+  let queuedEvent;
 
   function reset() {
     clearTimeout(showTimer);
     clearTimeout(resetTimer);
+    pending = false;
+    queuedEvent = undefined;
     loader.classList.remove('visible');
     if (loader.hidePopover && loader.matches(':popover-open')) loader.hidePopover();
   }
@@ -24,20 +29,25 @@ if (loader && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
     queueLoading(event);
   }
 
-  function queueLoading(event) {
-    reset();
+  function queueLoading(event, authoritative = false) {
+    if (!pending || authoritative) queuedEvent = event;
+    if (pending) return;
+    pending = true;
     showTimer = setTimeout(() => {
-      if (event?.defaultPrevented) return;
+      if (queuedEvent?.defaultPrevented) {
+        reset();
+        return;
+      }
       loader.classList.add('visible');
       if (loader.showPopover) loader.showPopover();
       else document.querySelector('dialog[open]')?.close?.();
-    }, 100);
+    }, isInvestorDashboardLoader ? 65 : 100);
     // Recover when the browser abandons navigation without swapping documents.
-    resetTimer = setTimeout(reset, 8000);
+    resetTimer = setTimeout(reset, isInvestorDashboardLoader ? 30000 : 8000);
   }
 
   document.addEventListener('click', showPendingLoader);
-  document.addEventListener('gridacre:navigating', () => queueLoading());
+  document.addEventListener('gridacre:navigating', () => queueLoading(undefined, true));
   document.addEventListener('submit', event => {
     const form = event.target;
     const action = event.submitter?.getAttribute('formaction') || form.getAttribute('action');
@@ -48,4 +58,10 @@ if (loader && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
   addEventListener('pagehide', reset);
   addEventListener('pageshow', reset);
   window.navigation?.addEventListener('navigateerror', reset);
+  if (isInvestorDashboardLoader) window.navigation?.addEventListener('navigate', event => {
+    const next = new URL(event.destination.url);
+    if (event.destination.sameDocument || event.downloadRequest != null || next.origin !== location.origin) return;
+    if (!/^\/(?:dashboard|investor)(?:[/?]|$)/.test(next.pathname)) return;
+    queueLoading(event, true);
+  });
 }

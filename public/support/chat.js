@@ -162,7 +162,7 @@ document.addEventListener('click', event => {
     event.preventDefault();
     event.stopImmediatePropagation();
     location.assign('/articles/');
-  } else if (url?.origin === currentDomain && routesWithFullNavigation.test(url.pathname) &&
+  } else if (url?.origin === currentDomain && routesWithFullNavigation.test(url.pathname) && !control.closest('[data-offering-tabs]') &&
     event.button === 0 && !event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey && !control.hasAttribute('download')) {
     event.preventDefault();
     event.stopImmediatePropagation();

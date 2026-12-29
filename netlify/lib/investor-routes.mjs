@@ -3,6 +3,7 @@ import { investorIdentity, identityPath } from './investor-identity.mjs';
 import { handleIraTransfer, iraTransferBody, iraTransferPath } from './ira-wallet.mjs';
 import { renderHandoffDashboard } from './handoff-view.mjs';
 import { recurringPath, recurringRequest } from './recurring-investments.mjs';
+import { dividendReinvestmentRequest, dividendsPath } from './dividend-reinvestment.mjs';
 import { handleOrders, ordersPath } from './wallet-orders.mjs';
 import { earningsBody, earningsPath, submitCashRequest, withdrawalBody } from './manual-earnings.mjs';
 import { createInvestorMagic, magicConfirmPath, magicRequestPage, manageSessionsPath, sessionsPage } from './investor-magic.mjs';
@@ -91,7 +92,7 @@ function validEmail(email) {
   return email.length <= 254 && emailPattern.test(email);
 }
 
-export function createInvestorRoutes(url, key, { cryptoEnabled = false, earningsEnabled = false, ordersEnabled = false, recurringEnabled = false, iraEnabled = false, signupEnabled = false, passwordless = false, siteUrl, secretKey, ownerEmail, loadCalculatorRate } = {}) {
+export function createInvestorRoutes(url, key, { cryptoEnabled = false, earningsEnabled = false, ordersEnabled = false, recurringEnabled = false, dividendReinvestmentEnabled = false, iraEnabled = false, signupEnabled = false, passwordless = false, siteUrl, secretKey, ownerEmail, loadCalculatorRate } = {}) {
   const dashboardFeatures = { crypto: cryptoEnabled, earnings: earningsEnabled, orders: ordersEnabled, recurring: recurringEnabled, ira: iraEnabled };
 
   function isSelfSignup(user) {
@@ -301,7 +302,7 @@ export function createInvestorRoutes(url, key, { cryptoEnabled = false, earnings
       }), 200, undefined, {}, session.cookies);
     }
     const depositRoute = path === '/dashboard/deposits';
-    if (!read && (!(depositRoute || path === identityPath || path === earningsPath || path === ordersPath || path === recurringPath || path === iraTransferPath) || method !== 'POST')) return reply(request, 'Method not allowed.', 405);
+    if (!read && (!(depositRoute || path === identityPath || path === earningsPath || path === ordersPath || path === recurringPath || path === iraTransferPath || path === dividendsPath && dividendReinvestmentEnabled) || method !== 'POST')) return reply(request, 'Method not allowed.', 405);
     const session = await authenticate(request, auth, magic);
     if (!session) {
       const cookies = hasInvestorCookie(request) ? forgetSession() : [];
@@ -396,11 +397,18 @@ export function createInvestorRoutes(url, key, { cryptoEnabled = false, earnings
     }
     if (['home', 'wallet', 'portfolio', 'dividends', 'activity'].includes(screen) || path === '/dashboard/activity.csv') {
       const client = createSessionClient(url, key, session.access);
-      const [{ data: wallet, error }, earnings, schedules] = await Promise.all([
+      const dividendSettings = screen === 'dividends' && dividendReinvestmentEnabled;
+      const showDividendSettings = dividendSettings && (!read || new URL(request.url).searchParams.get('view') === 'reinvestment');
+      const [{ data: wallet, error }, earnings, schedules, reinvestment] = await Promise.all([
         client.rpc(earningsEnabled ? 'gridacre_wallet_with_earnings' : 'gridacre_wallet_activity'),
         ['home', 'wallet'].includes(screen) && earningsEnabled ? client.rpc('gridacre_earnings_dashboard') : null,
-        screen === 'home' && recurringEnabled ? client.rpc('gridacre_monthly_plans_for_investor') : null
+        screen === 'home' && recurringEnabled ? client.rpc('gridacre_monthly_plans_for_investor') : null,
+        showDividendSettings
+          ? dividendReinvestmentRequest(request, client, createSessionClient(url, secretKey), session.userId, { ira:iraEnabled }) : null
       ]);
+      if (dividendSettings) data.dividendReinvestmentAvailable = true;
+      if (reinvestment?.location) return redirect(request, reinvestment.location, session.cookies);
+      if (reinvestment) data.dividendReinvestment = reinvestment;
       if (earnings?.error && !missingRpc.has(earnings.error.code)) throw earnings.error;
       if (schedules?.error && !missingRpc.has(schedules.error.code)) throw schedules.error;
       if (earnings?.data) data.earnings_summary = earnings.data;
@@ -499,6 +507,6 @@ export function createInvestorRoutes(url, key, { cryptoEnabled = false, earnings
     const html = investorLightPage(data, { screen, page, cryptoEnabled, selected: params.get('account'), asset: params.get('asset'), assetPortfolio: params.get('portfolio') });
     const policy = data.solarCatalog ? privateHeaders['content-security-policy']
       .replace("img-src 'self'", "img-src 'self' " + new URL(url).origin) : undefined;
-    return reply(request, html, 200, undefined, policy ? { 'content-security-policy': policy } : {}, session.cookies);
+    return reply(request, html, data.dividendReinvestment?.status ?? 200, undefined, policy ? { 'content-security-policy': policy } : {}, session.cookies);
   };
 }

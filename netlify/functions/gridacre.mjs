@@ -126,9 +126,10 @@ export function createHandler(env = process.env) {
   const ordersEnabled = earningsEnabled && env.GRIDACRE_WALLET_ORDERS_ENABLED === 'true';
   const iraEnabled = ordersEnabled && env.GRIDACRE_IRA_LEDGER_ENABLED === 'true';
   const recurringEnabled = ordersEnabled && env.GRIDACRE_RECURRING_ENABLED === 'true';
+  const dividendReinvestmentEnabled = ordersEnabled && env.GRIDACRE_DIVIDEND_REINVESTMENT_ENABLED === 'true';
   const operationsPaths = new Set([adminIdentityPath, adminInvestorsPath, adminEarningsPath, adminOrdersPath, adminSolarProjectsPath, adminCalculatorPath, supportInboxPath, supportInboxDataPath]);
   const investorRoute = createInvestorRoutes(supabaseUrl, publishableKey, {
-    cryptoEnabled: env.GRIDACRE_CRYPTO_DEPOSITS_ENABLED === 'true', signupEnabled, earningsEnabled, ordersEnabled, recurringEnabled, iraEnabled,
+    cryptoEnabled: env.GRIDACRE_CRYPTO_DEPOSITS_ENABLED === 'true', signupEnabled, earningsEnabled, ordersEnabled, recurringEnabled, dividendReinvestmentEnabled, iraEnabled,
     passwordless: env.GRIDACRE_PASSWORDLESS_ENABLED === 'true', siteUrl: env.GRIDACRE_SITE_URL, secretKey, ownerEmail,
     loadCalculatorRate: () => calculatorRate(createStores(createSessionClient(supabaseUrl, secretKey)).contentStore)
   });
@@ -154,6 +155,9 @@ export function createHandler(env = process.env) {
       const path = url.pathname.replace(/\/$/, '') || '/';
       const method = request.method;
       const read = method === 'GET' || method === 'HEAD';
+      if (read && dividendReinvestmentEnabled && path === '/account/dividend-reinvestment') {
+        return redirect('/dashboard/dividends?view=reinvestment', 302);
+      }
       if (read && handoffAuthRoutes.has(path)) {
         const destination = handoffAuthRoutes.get(path);
         return destination === '/investor/signup' && !signupEnabled
@@ -205,7 +209,7 @@ export function createHandler(env = process.env) {
       } else if (path === adminIdentityPath) {
         response = await adminIdentity(request, serviceClient);
       } else if (path === adminInvestorsPath) {
-        response = await adminInvestors(request, serviceClient);
+        response = await adminInvestors(request, serviceClient, { dividendOperator:dividendReinvestmentEnabled ? ownerEmail : '', dividendIra:iraEnabled });
       } else if (path === adminCalculatorPath) {
         response = await adminCalculator(request, stores.contentStore);
       } else if (path === adminEarningsPath) {

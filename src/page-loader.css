@@ -7,8 +7,9 @@
 .page-loader.visible { opacity:1; visibility:visible }
 .page-loader img { width:54px; height:54px; opacity:.85 }
 .page-loader.visible img { animation:loader-pulse .86s ease-in-out infinite alternate }
-:is(.dashboard-page,.investor-home,.handoff-dashboard,.investor-subpage,.investor-security-page) .page-loader { --page-loader-surface:#101110 }
+:is(.dashboard-page,.investor-home,.handoff-dashboard,.investor-subpage,.investor-security-page) .page-loader { --page-loader-surface:#10110e }
+:is(.dashboard-page,.investor-home,.handoff-dashboard,.investor-subpage,.investor-security-page) .page-loader.visible { pointer-events:auto }
 :is(.dashboard-page,.investor-home,.handoff-dashboard,.investor-subpage,.investor-security-page) .page-loader img { filter:brightness(1.55) }
 :is(.phone-preview,.phone-light-preview) .page-loader { width:min(100%,390px); margin-inline:auto }
 @keyframes loader-pulse { from { opacity:.52; transform:scale(.93) } to { opacity:1; transform:scale(1.07) } }
-@media(prefers-reduced-motion:reduce) { .page-loader { display:none } }
+@media(prefers-reduced-motion:reduce) { .page-loader.visible img { animation:none } }

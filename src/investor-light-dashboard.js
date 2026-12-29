@@ -343,7 +343,7 @@ function closeCheckout(dialog) {
   if (!openedCheckout && checkoutSlot) checkoutSlot.hidden = true;
 }
 
-if (orderTotal) {
+if (checkoutSlot) {
   const dollars = new Intl.NumberFormat('en-US', {style:'currency',currency:'USD'});
   const fields = [...orderForm.querySelectorAll('input[type="text"][name^="amount:"]')];
   for (const dialog of orderForm.querySelectorAll('[data-checkout-portfolio]')) {
@@ -386,13 +386,63 @@ if (orderTotal) {
       const output = document.getElementById('offer-' + field.name.slice(7)).querySelector('[data-portfolio-amount]');
       output.textContent = Number.isFinite(value) && value > 0 ? dollars.format(value) : '';
     }
+    if (!orderTotal) return;
     const total = fields.reduce((sum, input) => {
+      if (input.matches(':disabled')) return sum;
       const match = /^(\d{1,11})(?:\.(\d{1,2}))?$/.exec(input.value.trim());
       return match ? sum + Number(match[1])*100 + Number((match[2] || '').padEnd(2,'0')) : sum;
     }, 0);
     orderTotal.value = dollars.format(total / 100);
     orderTotal.closest('.order-footer').hidden = total <= 0;
   };
+  const tabs = document.querySelector('[data-offering-tabs]');
+  if (tabs) {
+    const links = [...tabs.querySelectorAll('[data-offering-tab]')];
+    const panels = [...orderForm.querySelectorAll('[data-offering-list]')];
+    const initial = orderForm.elements.view.value;
+    let current = links.findIndex(link => link.dataset.offeringTab === initial);
+    let slide;
+    const reduced = matchMedia('(prefers-reduced-motion: reduce)');
+
+    function switchOfferings(view) {
+      const next = links.findIndex(link => link.dataset.offeringTab === view);
+      if (next < 0 || next === current) return;
+      const dialog = openedCheckout;
+      if (dialog?.open) {
+        openedCheckout = null;
+        dialog.close();
+        closeCheckout(dialog);
+      }
+      orderForm.elements['selected-portfolio'].value = '';
+      orderForm.elements.view.value = view;
+      for (const [index, link] of links.entries()) {
+        if (index === next) link.setAttribute('aria-current', 'page');
+        else link.removeAttribute('aria-current');
+      }
+      const panel = panels[next];
+      for (const item of panels) item.hidden = item.disabled = item !== panel;
+      slide?.cancel();
+      if (!reduced.matches) {
+        const distance = next > current ? 26 : -26;
+        slide = panel.animate([{ transform:`translateX(${distance}px)`, opacity:.35 }, { transform:'translateX(0)', opacity:1 }], {
+          duration:300, easing:'cubic-bezier(.2,.65,.25,1)'
+        });
+      }
+      current = next;
+      updateOrder();
+    }
+
+    tabs.addEventListener('click', event => {
+      const link = event.target.closest('[data-offering-tab]');
+      if (!link || event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+      event.preventDefault();
+      if (link.dataset.offeringTab !== orderForm.elements.view.value) {
+        history.pushState(null, '', link.href);
+        switchOfferings(link.dataset.offeringTab);
+      }
+    });
+    addEventListener('popstate', () => switchOfferings(new URLSearchParams(location.search).get('view') || initial));
+  }
   orderForm.addEventListener('input',updateOrder);
   updateOrder();
 }

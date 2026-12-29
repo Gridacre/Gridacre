@@ -5,7 +5,7 @@ import { runInNewContext } from 'node:vm';
 
 const script = await readFile(new URL('../src/transitions.js', import.meta.url), 'utf8');
 
-function openPage(path = '/dashboard-phone.html', reducedMotion = false) {
+function openPage(path = '/dashboard-phone.html', reducedMotion = false, dashboard = false) {
   const classes = new Set();
   const documentEvents = new Map();
   const windowEvents = new Map();
@@ -18,6 +18,7 @@ function openPage(path = '/dashboard-phone.html', reducedMotion = false) {
     URL,
     location:new URL(path,'https://preview.test'),
     document: {
+      body: { matches: () => dashboard },
       addEventListener: (name, listener) => documentEvents.set(name, listener),
       querySelector: () => ({ classList: {
         add(name) { timesShown += 1; classes.add(name); },
@@ -112,4 +113,23 @@ test('anchors, downloads, external and modified links, and reduced motion skip t
   reduced.click('/dashboard-wallet.html');
   reduced.advance(100);
   assert.equal(reduced.timesShown, 0);
+});
+
+test('dashboard navigation shows once for a slow route and skips same-document portfolio tabs', () => {
+  const page = openPage('/dashboard/build', true, true);
+  const navigate = page.navigationEvents.get('navigate');
+  const tab = page.click('/dashboard/build?view=private');
+  tab.preventDefault();
+  navigate({ destination:{ sameDocument:true, url:'https://preview.test/dashboard/build?view=private' } });
+  page.advance(65);
+  assert.equal(page.timesShown, 0);
+
+  const click = page.click('/dashboard/earnings');
+  click.preventDefault();
+  navigate({ destination:{ sameDocument:false, url:'https://preview.test/dashboard/earnings' } });
+  page.advance(65);
+  assert.equal(page.visible, true);
+  assert.equal(page.timesShown, 1);
+  page.windowEvents.get('pagehide')();
+  assert.equal(page.visible, false);
 });

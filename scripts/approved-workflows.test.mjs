@@ -3,6 +3,8 @@ import { test } from 'node:test';
 import { handleOrders } from '../netlify/lib/wallet-orders.mjs';
 import { withdrawalBody } from '../netlify/lib/manual-earnings.mjs';
 import { withdrawalEmail } from '../netlify/lib/withdrawal-email.mjs';
+import { dividendReinvestmentPanel, dividendReinvestmentRequest } from '../netlify/lib/dividend-reinvestment.mjs';
+import { investorLightPage } from '../netlify/lib/investor-light-view.mjs';
 
 const id = '7adc0857-7f01-4065-9018-3307ee93e92b';
 const portfolio = 'community-solar-brazil';
@@ -15,6 +17,45 @@ const client = { rpc:async name => ({data:name === 'gridacre_wallet_order_catalo
 const post = (stage, source, extra = {}) => new Request(orderUrl + source, {
   method:'POST', body:new URLSearchParams({ order:id, stage, view:'renewable', 'selected-portfolio':portfolio,
     ['amount:' + portfolio]:'200.00', ['revision:' + portfolio]:id, ...extra })
+});
+
+test('dividend switches stay scoped to the authenticated investor and selected wallet', async () => {
+  const dividendRequest = account => new Request('https://gridacre.example/dashboard/dividends', {
+    method:'POST', body:new URLSearchParams({ mode:'enable', portfolio, account, revision:id, user:'another-user', amount:'100000' })
+  });
+  const row = {id:portfolio, account:'cash', name:'Community Solar in Brazil', enabled:false, canEnable:true,
+    terms:'https://gridacre.example/terms', revision:id, price:'1000000', minimum:'10000'};
+  const reader = {rpc:async()=>({data:[row, {...row, account:'ira', enabled:true}]})};
+  let calls = 0;
+  const service = {rpc:async(name, args)=>{
+    calls++;
+    assert.equal(name,'gridacre_set_dividend_reinvestment');
+    assert.deepEqual(args,{p_user:id,p_portfolio:portfolio,p_funding_account:'ira',p_enabled:true,p_revision:id});
+    return {};
+  }};
+  const rejected = await dividendReinvestmentRequest(dividendRequest('ira'),reader,service,id);
+  assert.equal(rejected.status,400);
+  assert.equal(calls,0);
+  assert.equal(rejected.accounts.length,1);
+  const saved = await dividendReinvestmentRequest(dividendRequest('ira'),reader,service,id,{ira:true});
+  assert.equal(saved.location,'/dashboard/dividends?view=reinvestment&reinvestment=on');
+  assert.equal(calls,1);
+  const panel = dividendReinvestmentPanel({accounts:await reader.rpc().then(result=>result.data)});
+  assert.match(panel,/Gridacre Wallet" aria-checked="false"/);
+  assert.match(panel,/Traditional IRA" aria-checked="true"/);
+  assert.match(panel,/<span class="dividend-portfolio-name">Community Solar in Brazil<\/span>/);
+  assert.doesNotMatch(panel,/<a\s|Terms|\$100|\/share/);
+});
+
+test('dividend settings share the summary styling on a separate screen', () => {
+  const snapshot = {activity:[], portfolios:[]};
+  const original = investorLightPage(snapshot,{screen:'dividends'});
+  const entry = investorLightPage({...snapshot,dividendReinvestmentAvailable:true},{screen:'dividends'});
+  assert.equal(entry.replace(/<a class="dividend-settings-entry"[^]*?<\/a>/,''),original);
+  const settings = investorLightPage({...snapshot,dividendReinvestment:{accounts:[]}},{screen:'dividends'});
+  assert.match(settings,/<main class="dividends-view dividend-settings-main"/);
+  assert.doesNotMatch(settings,/<body class="[^\"]*dark-dashboard-subpage|Back to Dividends/);
+  assert.doesNotMatch(settings,/class="dividend-tiles"/);
 });
 
 test('switching the investment funding source preserves the amount and charges the confirmed account', async () => {

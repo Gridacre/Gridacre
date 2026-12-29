@@ -44,7 +44,7 @@ export function dividendHeadline(snapshot, dividends) {
   return `You have received <strong class="dividend-count">${count} ${count === 1 ? 'dividend' : 'dividends'}</strong> totalling <strong class="dividend-total">${balanceMarkup(dividends)}</strong>`;
 }
 
-export const pageLoaderHead = '<link rel="icon" href="/assets/gridacre-mark.png"><link rel="stylesheet" href="/page-loader.css?v=3"><script src="/transitions.js?v=3" defer></script>';
+export const pageLoaderHead = '<link rel="icon" href="/assets/gridacre-mark.png"><link rel="stylesheet" href="/page-loader.css?v=4"><script src="/transitions.js?v=4" defer></script>';
 export const pageLoader = '<div class="page-loader" popover="manual" aria-hidden="true"><img src="/assets/gridacre-mark.png" alt="" width="54" height="54"></div>';
 
 export const moneyDisplayHead = '<link rel="stylesheet" href="/money-display.css"><script src="/money-display.js" defer></script>';

@@ -97,7 +97,7 @@ export function withdrawalBody(data, { notice, requestId, preview = false } = {}
       <button class="light-cta" type="submit">Request withdrawal</button>
     </form>` : `<p>${data.wallet.reconciled ? 'No cash is available to withdraw.' : 'Your wallet balance is being reconciled.'}</p>`}
     </section>
-    ${data.requests.some(row=>row.kind==='withdrawal') ? `<section class="transfer-history"><h2>Withdrawal activity</h2><ul>${data.requests.filter(row=>row.kind==='withdrawal').map(row=>`<li><a href="${preview ? '/dashboard-transfer.html' : earningsPath+'?view=withdraw&amp;request='+encodeURIComponent(row.id)}"><span><strong>${balanceMarkup(BigInt(row.usd_cents))}</strong><small>${escape(assetLabel(row.asset))} · ${dateOf(row.created_at)}</small></span><b>${withdrawalState(row.status) === 'Processing' ? icon('clock') : ''}${withdrawalState(row.status)}</b></a></li>`).join('')}</ul></section>` : ''}
+    ${data.requests.some(row=>row.kind==='withdrawal') ? `<section class="transfer-history"><h2>Withdrawal activity</h2><ul>${data.requests.filter(row=>row.kind==='withdrawal').map(row=>`<li><a class="transfer-history-row" href="${preview ? '/dashboard-transfer.html' : earningsPath+'?view=withdraw&amp;request='+encodeURIComponent(row.id)}"><span><strong>${balanceMarkup(BigInt(row.usd_cents))}</strong><small>${escape(assetLabel(row.asset))} · ${dateOf(row.created_at)}</small></span><b>${withdrawalState(row.status) === 'Processing' ? icon('clock') : ''}${withdrawalState(row.status)}</b></a></li>`).join('')}</ul></section>` : ''}
     ${confirmation}</main>`;
 }
 

@@ -8,6 +8,10 @@ const pageSize = 25;
 const uuid = /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i;
 const depositColumns = 'id,user_id,asset,txid,reported_amount,status,credited_cents,created_at,reviewed_at,verification_note';
 const statuses = { pending: 'Pending', approved: 'Approved', rejected: 'Rejected' };
+const dividendResults = {
+  cash:'Dividend credited to cash.', reinvested:'Dividend credited and reinvested.',
+  already_cash:'This dividend was already credited to cash.', already_reinvested:'This dividend was already reinvested.'
+};
 const headers = {
   'cache-control': 'private, no-store',
   'content-type': 'text/html; charset=utf-8',
@@ -176,7 +180,47 @@ function accountUrl(url, params = {}) {
   return adminInvestorsPath + '?' + query;
 }
 
-async function investorDetail(request, client, id, url) {
+async function paidDividendForm(client, id, url, ira) {
+  const {data, error} = await client.rpc('gridacre_dividend_payment_accounts', {p_user:id});
+  if (error?.code === 'PGRST202' || error?.code === '42883') return '<p role="alert">Install the dividend-reinvestment.sql migration to record paid dividends.</p>';
+  if (error) throw error;
+  const options = data.filter(row => row.account !== 'ira' || ira).map(row =>
+    `<option value="${escape(row.id)}:${row.account}">${escape(row.name)} · ${row.account === 'ira' ? 'Traditional IRA' : 'Gridacre Wallet'}</option>`).join('');
+  if (!options) return '';
+  const notice = dividendResults[url.searchParams.get('dividend')];
+  return `<section class="operations-card"><h3>Record a paid dividend</h3>
+  ${Object.hasOwn(dividendResults,url.searchParams.get('dividend')) ? `<p role="status">${notice}</p>` : ''}
+  <form class="operations-form" action="${escape(accountUrl(url, {tab:'activity'}))}" method="post">
+    <label>Portfolio and account <select name="dividend-account" required><option value="">Choose a holding</option>${options}</select></label>
+    <label>Paid amount (USD) <input name="credit" inputmode="decimal" maxlength="14" required></label>
+    <label>Payment reference <input name="payment-reference" maxlength="100" required></label>
+    <p>Use a unique reference for each account credit. Gridacre credits the selected account and applies the investor’s reinvestment preference.</p>
+    <label class="cash-confirm"><input name="confirmed-payment" type="checkbox" value="yes" required> I verified this dividend was paid and hasn’t been credited in Gridacre.</label>
+    <button class="cta green" name="action" value="paid-dividend">Record paid dividend</button>
+  </form></section>`;
+}
+
+async function submitPaidDividend(request, client, id, url, form, { dividendOperator, dividendIra }) {
+  const back = accountUrl(url, {tab:'activity'});
+  const reject = (message, status = 400) => page(request, `<h1>Record a paid dividend</h1><p role="alert">${escape(message)}</p><p><a href="${escape(back)}">Back to investor activity</a></p>`,status);
+  const holding = /^([a-z0-9][a-z0-9-]{0,79}):(cash|ira)$/.exec(form.get('dividend-account') ?? '');
+  const credit = creditCents(form.get('credit')?.trim() ?? '');
+  const reference = form.get('payment-reference')?.trim() ?? '';
+  if (!holding || holding[2] === 'ira' && !dividendIra || !credit || form.get('confirmed-payment') !== 'yes' ||
+    !/^[a-zA-Z0-9][a-zA-Z0-9._:/-]{0,99}$/.test(reference)) {
+    return reject('Choose a holding and enter the verified amount and a payment reference. Use letters, numbers, or . _ : / - in the reference.');
+  }
+  const { data, error } = await client.rpc('gridacre_record_paid_dividend', {
+    p_user:id, p_portfolio:holding[1], p_funding_account:holding[2], p_reference:reference,
+    p_cents:credit, p_operator:dividendOperator, p_allow_reinvestment:true
+  });
+  if (error?.code === 'PGRST202' || error?.code === '42883') return reject('Install the dividend-reinvestment.sql migration first.',503);
+  if (error?.code === '22023') return reject(error.message);
+  if (error) throw error;
+  return redirect(back + '&dividend=' + data);
+}
+
+async function investorDetail(request, client, id, url, options) {
   const [account, profile] = await Promise.all([
     accountById(client, id),
     run(client.from('gridacre_investors').select('user_id').eq('user_id', id).maybeSingle())
@@ -184,6 +228,9 @@ async function investorDetail(request, client, id, url) {
   if (!account) return page(request, '<p>Investor account not found.</p>', 404);
   if (request.method === 'POST') {
     const form = await formData(request);
+    if (form?.get('action') === 'paid-dividend' && profile && options.dividendOperator) {
+      return submitPaidDividend(request, client, id, url, form, options);
+    }
     if (form?.get('action') !== 'enroll' || !account.email_confirmed_at) {
       return page(request, '<p role="alert">Only a confirmed Supabase account can be enrolled.</p>', 400);
     }
@@ -214,6 +261,7 @@ async function investorDetail(request, client, id, url) {
       .eq('user_id', id).order('executed_on', { ascending: false }).order('source_id').range(offset, offset + pageSize));
     records = `<h2 class="crm-record-title">Portfolio activity</h2><ol class="operations-list">${items.slice(0, pageSize).map(row =>
       `<li><div><strong>${escape(row.kind)} · ${money(BigInt(row.usd_cents))}</strong><span>${escape(row.portfolio_id)} · ${date(row.executed_on)}</span></div></li>`).join('')}</ol>${items.length ? '' : '<p class="crm-empty">No portfolio activity recorded.</p>'}`;
+    if (profile && options.dividendOperator) records += await paidDividendForm(client, id, url, options.dividendIra);
   } else {
     records = `<section class="operations-card"><h2 class="crm-record-title">Account details</h2><dl class="operations-details">
 <div><dt>Email</dt><dd>${escape(account.email)}</dd></div><div><dt>User UID</dt><dd><code>${id}</code></dd></div>
@@ -237,11 +285,11 @@ ${index > 1 ? `<a href="${recordPage(index - 1)}">Previous page</a>` : ''}
 ${items.length > pageSize ? `<a href="${recordPage(index + 1)}">Next page</a>` : ''}</nav></article>`;
 }
 
-async function investors(request, client, url, index, id) {
+async function investors(request, client, url, index, id, options) {
   const q = (url.searchParams.get('q') || '').trim().slice(0, 254);
   const [rows, profile] = await Promise.all([
     run(client.rpc('gridacre_admin_investor_directory', { p_query: q, p_offset: (index - 1) * pageSize })),
-    id ? investorDetail(request, client, id, url) : ''
+    id ? investorDetail(request, client, id, url, options) : ''
   ]);
   if (profile instanceof Response) return profile;
   const list = rows.slice(0, pageSize).map(row => adminCard({
@@ -256,7 +304,7 @@ ${paging(listUrl,index,rows)}${profile ? adminModal({ title: 'Investor account',
 
 }
 
-export async function adminInvestors(request, client) {
+export async function adminInvestors(request, client, options = {}) {
   const url = new URL(request.url);
   const deposit = url.searchParams.get('deposit');
   const account = url.searchParams.get('investor');
@@ -268,7 +316,7 @@ export async function adminInvestors(request, client) {
   if (!Number.isSafeInteger(index) || index < 1 || index > 10000) return page(request, '<p>Invalid page number.</p>', 400);
   if (!read && (request.method !== 'POST' || !id)) return page(request, '<p>Method not allowed.</p>', 405);
   try {
-    if (accountView) return read ? await investors(request, client, url, index, account) : await investorDetail(request, client, account, url);
+    if (accountView) return read ? await investors(request, client, url, index, account, options) : await investorDetail(request, client, account, url, options);
     return deposit ? await depositDetail(request, client, deposit, url, index) : await deposits(request, client, url, index);
   } catch (error) {
     if (['42P01', '42703', 'PGRST202', 'PGRST204', 'PGRST205'].includes(error.code)) {
