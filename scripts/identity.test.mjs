@@ -62,3 +62,19 @@ test('identity requests keep documents private and require an explicit admin dec
   assert.equal((await decide('resubmit', 'Photo unclear')).status, 409);
   assert.match((await investorIdentity(new Request(origin + '/dashboard/identity'), service, userId)).html, /Verified/);
 });
+
+test('a missing identity migration shows setup instructions only to the admin', async () => {
+  const result = { error: { code: 'PGRST205', message: 'Table not found in schema cache' } };
+  const query = {
+    select() { return query; }, eq() { return query; }, order() { return query; }, limit() { return query; },
+    range() { return Promise.resolve(result); }, maybeSingle() { return Promise.resolve(result); }
+  };
+  const service = { from: () => query };
+  const admin = await adminIdentity(new Request(origin + '/admin/identity'), service);
+  assert.equal(admin.status, 503);
+  assert.match(await admin.text(), /supabase\/investor-identity\.sql/);
+  const investor = await investorIdentity(new Request(origin + '/dashboard/identity'), service, randomUUID());
+  assert.equal(investor.status, 503);
+  assert.match(investor.html, /Back to dashboard/);
+  assert.doesNotMatch(investor.html, /PGRST205|investor-identity\.sql/);
+});

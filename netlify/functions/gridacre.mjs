@@ -7,6 +7,7 @@ import worker, { filePattern, isEditorPath } from '../../dist/server/index.js';
 import { createInvestorRoutes, hasInvestorCookie, isInvestorRoute } from '../lib/investor-routes.mjs';
 import { investorChat, investorControls, investorOverlays } from '../lib/investor-navigation.mjs';
 import { createStores } from '../lib/store.mjs';
+import { adminSignInPage } from '../lib/sign-in-view.mjs';
 import { createSessionClient, currentEditor, expiredCookies, ownerUser, sessionCookies } from '../lib/session.mjs';
 import { supportInboxData, supportInboxDataPath, supportInboxPage, supportInboxPath, supportVisitorPath, visitorSupport } from '../lib/support-chat.mjs';
 
@@ -64,21 +65,10 @@ function redirect(location, status = 303, cookies = []) {
   return response;
 }
 
-function loginPage(error = '', method = 'GET', status = 200) {
-  const html = `<!doctype html><html lang="en"><head><meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow">
-<title>Sign in to Gridacre</title><link rel="icon" href="/assets/gridacre-mark.png"><link rel="stylesheet" href="/style.css"><link rel="stylesheet" href="/theme.css"></head>
-<body class="editor theme-editor"><main>
-<h1>Sign in to Gridacre</h1><p>Use your editor account to manage this site.</p>
-<form action="/admin/login" method="post" class="theme-login">
-${error ? '<p role="alert">' + error + '</p>' : ''}
-<label>Email <input name="email" type="email" autocomplete="username" required maxlength="254"></label>
-<label>Password <input name="password" type="password" autocomplete="current-password" required maxlength="512"></label>
-<button class="cta green" type="submit">Sign in</button>
-</form><p><a href="/">Return to homepage</a></p></main></body></html>`;
-  return new Response(method === 'HEAD' ? null : html, { status, headers: {
+function loginPage(error = '', method = 'GET', status = 200, email = '') {
+  return new Response(method === 'HEAD' ? null : adminSignInPage({ error, email }), { status, headers: {
     ...privateHeaders, 'content-type': 'text/html; charset=utf-8',
-    'content-security-policy': "default-src 'self'; style-src 'self'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'"
+    'content-security-policy': "default-src 'none'; style-src 'self'; script-src 'self'; img-src 'self'; font-src 'self'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'"
   } });
 }
 
@@ -92,9 +82,9 @@ async function signIn(request, auth, ownerEmail) {
   const email = form.get('email')?.trim().toLowerCase();
   const password = form.get('password');
   const message = 'Sign-in failed. Check your email and password.';
-  if (email !== ownerEmail || !password) return loginPage(message, request.method, 401);
+  if (email !== ownerEmail || !password) return loginPage(message, request.method, 401, email?.slice(0, 254));
   const { data } = await auth.signInWithPassword({ email, password });
-  if (!data.session || !ownerUser(data.user, ownerEmail)) return loginPage(message, request.method, 401);
+  if (!data.session || !ownerUser(data.user, ownerEmail)) return loginPage(message, request.method, 401, email?.slice(0, 254));
   return redirect('/admin/visual', 303, sessionCookies(data.session));
 }
 

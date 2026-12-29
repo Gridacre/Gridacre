@@ -1,16 +1,19 @@
 const pageList = document.querySelector('#visual-pages');
 const portfolioList = document.querySelector('#visual-portfolios');
 const pageTitle = document.querySelector('#visual-page-title');
-const home = document.querySelector('#visual-home');
+const canvas = document.querySelector('#visual-canvas');
 const frameWindow = document.querySelector('#visual-frame-window');
 const inspector = document.querySelector('#visual-inspector');
 const empty = document.querySelector('#visual-empty');
 const deviceButtons = [...document.querySelectorAll('[data-visual-device]')];
 const compact = matchMedia('(max-width:760px)');
 const frame = document.querySelector('#visual-frame');
-const publish = document.querySelector('#visual-save');
+const publishButtons = document.querySelectorAll('[data-visual-publish]');
 const published = document.querySelector('#visual-published');
-const status = document.querySelector('#visual-status');
+const statuses = document.querySelectorAll('#visual-status,#visual-canvas-status');
+function setStatus(message) {
+  for (const status of statuses) status.textContent = message;
+}
 const form = document.querySelector('#visual-field-form');
 const title = document.querySelector('#visual-title');
 const amount = document.querySelector('#visual-amount');
@@ -36,7 +39,8 @@ const pageSections = {
   jobs: [['jobs', 'Job postings']],
   reviews: [['reviews', 'Reviews']]
 };
-let pageId = 'homepage';
+let pageId;
+let pageTrigger;
 let canvasUrl;
 let canvasRevision = 0;
 let homepageOfferingTarget;
@@ -134,7 +138,7 @@ for (const button of draftDialog.querySelectorAll('[data-draft-device]')) {
 }
 document.querySelector('#visual-open-preview').addEventListener('click', () => {
   if (!draft || pendingInputs || uploading) {
-    status.textContent = 'Apply your current edit with Done to preview it.';
+    setStatus('Apply your current edit with Done to preview it.');
     return;
   }
   draftDialog.showModal();
@@ -199,7 +203,7 @@ function updateDraft(entry) {
   if (entry) portfolio[activeField] = entry;
   else delete portfolio[activeField];
   dirty = true;
-  status.textContent = 'Unpublished changes';
+  setStatus('Unpublished changes');
   pendingInputs = false;
   updatePublish();
   if (entry) restore.disabled = false;
@@ -230,12 +234,12 @@ for (const button of deviceButtons) button.addEventListener('click', () => {
 });
 
 function updatePublish() {
-  publish.disabled = saving || uploading || pendingInputs || !dirty;
+  for (const button of publishButtons) button.disabled = saving || uploading || pendingInputs || !dirty;
 }
 
 function markPending() {
   pendingInputs = true;
-  status.textContent = 'Inputs waiting to be applied';
+  setStatus('Inputs waiting to be applied');
   siteStatus.textContent = 'Apply your inputs to update the preview.';
   updatePublish();
 }
@@ -248,66 +252,97 @@ function canChangePanel() {
 }
 
 function addNavigation(container, id, label) {
-  const button = element('button', label, 'button');
+  const button = element('button', '', 'button');
   button.dataset.page = id;
-  const thumbnails = { homepage:'hero.webp', offerings:'index-brazil.webp', index:'index-brazil.webp', reports:'hero.webp',
-    jobs:'africa-hero.webp', reviews:'hero.webp', '5':'index-brazil.webp', '7':'hero.webp',
-    '9':'index-africa.webp', '48':'index-latam.webp' };
+  button.setAttribute('aria-haspopup', 'dialog');
+  const thumbnails = { homepage:'hero.webp', offerings:'index-brazil.webp', index:'index-latam.webp',
+    jobs:'africa-hero.webp', '5':'index-brazil.webp', '7':'index-us.webp', '9':'index-africa.webp', '48':'index-latam.webp' };
   if (thumbnails[id]) {
     const photo = document.createElement('img');
     photo.src = '/assets/' + thumbnails[id];
     photo.alt = '';
     photo.loading = 'lazy';
-    photo.width = 64;
-    photo.height = 40;
-    button.prepend(photo);
+    photo.width = 320;
+    photo.height = 160;
+    button.append(photo);
+  } else {
+    const tile = element('span', id === 'reports' ? 'PDF' : '“');
+    tile.className = 'visual-card-symbol';
+    tile.setAttribute('aria-hidden','true');
+    button.append(tile);
   }
-  button.addEventListener('click', () => selectPage(id));
+  const caption = element('span', label);
+  caption.className = 'visual-card-caption';
+  button.append(caption);
+  button.addEventListener('click', () => {
+    pageTrigger = button;
+    selectPage(id);
+  });
   container.append(button);
 }
 
 function editorPageUrl(id) {
   const url = new URL(location.href);
-  if (id === 'homepage') url.searchParams.delete('page');
-  else url.searchParams.set('page', id);
+  if (id) url.searchParams.set('page', id);
+  else url.searchParams.delete('page');
   return url;
 }
 
 function requestedPage() {
   const id = new URLSearchParams(location.search).get('page');
-  return Object.hasOwn(pageNames, id) || Object.hasOwn(portfolioNames, id) ? id : 'homepage';
+  return Object.hasOwn(pageNames, id) || Object.hasOwn(portfolioNames, id) ? id : null;
 }
 
 function selectPage(id, navigation = 'push') {
-  if ((navigation !== 'initial' && pageId === id) || !canChangePanel()) return;
+  if (!id || (canvas.open && pageId === id) || !canChangePanel()) return;
+  if (navigation === 'push') {
+    if (canvas.open) history.replaceState(history.state, '', editorPageUrl(id));
+    else history.pushState({ visualCanvas: true }, '', editorPageUrl(id));
+  }
   pageId = id;
   homepageOfferingTarget = undefined;
-  if (navigation === 'push') history.pushState(null, '', editorPageUrl(id));
-  if (navigation === 'initial') history.replaceState(null, '', editorPageUrl(id));
   pageTitle.textContent = pageNames[id] || portfolioNames[id];
-  home.hidden = id === 'homepage';
-  for (const button of document.querySelectorAll('[data-page]')) {
-    if (button.dataset.page === id) button.setAttribute('aria-current', 'page');
-    else button.removeAttribute('aria-current');
-  }
   form.hidden = true;
   siteForm.hidden = true;
   empty.hidden = Object.hasOwn(pageSections, id);
   activeSection = undefined;
   siteStatus.textContent = '';
+  if (!canvas.open) canvas.showModal();
+  sizePreview();
+  pageTitle.focus({ preventScroll: true });
   showPortfolio();
 }
 
-home.addEventListener('click', () => {
-  selectPage('homepage');
-  if (pageId === 'homepage') pageTitle.focus({ preventScroll: true });
-});
+function closeCanvas() {
+  if (!canChangePanel()) return;
+  if (history.state?.visualCanvas) history.back();
+  else {
+    history.replaceState(null, '', editorPageUrl(null));
+    closeCanvasToGrid();
+  }
+}
+
+function closeCanvasToGrid() {
+  if (taskDialog.open) taskDialog.close();
+  if (draftDialog.open) draftDialog.close();
+  if (canvas.open) canvas.close();
+  pageId = undefined;
+  canvasUrl = undefined;
+  frame.contentWindow.location.replace('about:blank');
+  pageTrigger?.focus({ preventScroll: true });
+}
+
+document.querySelector('#visual-close-canvas').addEventListener('click', closeCanvas);
+canvas.addEventListener('cancel', event => { event.preventDefault(); closeCanvas(); });
 window.addEventListener('popstate', () => {
   if (!draft) return;
-  if (canChangePanel()) {
-    if (taskDialog.open) taskDialog.close();
-    selectPage(requestedPage(), 'history');
-  } else history.replaceState(null, '', editorPageUrl(pageId));
+  if (!canChangePanel()) {
+    history.replaceState(history.state, '', editorPageUrl(pageId));
+    return;
+  }
+  const id = requestedPage();
+  if (id) selectPage(id, 'history');
+  else closeCanvasToGrid();
 });
 
 function focusInspector(heading) {
@@ -359,7 +394,7 @@ window.addEventListener('message', event => {
   focusInspector(title);
 });
 
-frame.addEventListener('load', () => { if (draft) sendDraft(); });
+frame.addEventListener('load', () => { if (draft && pageId) sendDraft(); });
 form.addEventListener('input', markPending);
 siteForm.addEventListener('input', event => {
   if (event.target.type !== 'file') markPending();
@@ -367,7 +402,7 @@ siteForm.addEventListener('input', event => {
 document.querySelector('[data-cancel]').addEventListener('click', () => {
   pendingInputs = false;
   updatePublish();
-  status.textContent = dirty ? 'Unpublished changes' : 'Ready to edit';
+  setStatus(dirty ? 'Unpublished changes' : 'Ready to edit');
   siteStatus.textContent = '';
   form.hidden = true;
   if (activeSection) openSiteSection(activeSection);
@@ -383,11 +418,11 @@ form.addEventListener('submit', event => {
   }
 });
 
-publish.addEventListener('click', async () => {
+async function publishDraft() {
   if (!dirty || saving || pendingInputs || uploading) return;
-  publish.disabled = true;
   saving = true;
-  status.textContent = 'Publishing…';
+  updatePublish();
+  setStatus('Publishing…');
   try {
     const response = await fetch('/api/editor/portfolio-details', {
       method: 'PUT', headers: { 'content-type': 'application/json' },
@@ -399,16 +434,17 @@ publish.addEventListener('click', async () => {
     draft = result.portfolioDetails;
     siteDraft = { figures: result.figures, heroCopy: result.heroCopy ?? siteDraft.heroCopy, presentation: result.presentation, reports: result.reports };
     dirty = false;
-    status.textContent = 'Changes published.';
-    if (Object.hasOwn(pageRoutes, pageId)) showPortfolio(true);
-    else sendDraft();
+    setStatus('Changes published.');
+    if (canvas.open && Object.hasOwn(pageRoutes, pageId)) showPortfolio(true);
+    else if (canvas.open) sendDraft();
   } catch (error) {
-    status.textContent = error.message;
+    setStatus(error.message);
   } finally {
     saving = false;
     updatePublish();
   }
-});
+}
+for (const button of publishButtons) button.addEventListener('click', publishDraft);
 
 window.addEventListener('beforeunload', event => {
   if (!dirty && !pendingInputs) return;
@@ -428,10 +464,11 @@ try {
   portfolioNames = data.portfolios;
   for (const [id, name] of Object.entries(pageNames)) addNavigation(pageList, id, name);
   for (const [id, name] of Object.entries(portfolioNames)) addNavigation(portfolioList, id, name);
-  status.textContent = 'Ready to edit';
-  selectPage(requestedPage(), 'initial');
+  setStatus('Ready to edit');
+  const id = requestedPage();
+  if (id) selectPage(id, 'history');
 } catch (error) {
-  status.textContent = error.message;
+  setStatus(error.message);
 }
 
 function element(tag, text = '', type = '') {
@@ -711,7 +748,7 @@ document.querySelector('#visual-site-cancel').onclick = () => {
   activeSection = undefined;
   openSiteSection(section, activeItem);
   closeTask();
-  status.textContent = dirty ? 'Unpublished changes' : 'Ready to edit';
+  setStatus(dirty ? 'Unpublished changes' : 'Ready to edit');
   updatePublish();
 };
 siteForm.addEventListener('submit', event => {
@@ -722,7 +759,7 @@ siteForm.addEventListener('submit', event => {
     pendingInputs = false;
     dirty = true;
     updatePublish();
-    status.textContent = 'Unpublished changes';
+    setStatus('Unpublished changes');
     siteStatus.textContent = 'Preview updated. Publish changes when you’re ready.';
     showPortfolio(true);
     closeTask();

@@ -2,6 +2,7 @@ import { accountEmblem, wordmark, pairedEmblem } from './investor-brand.mjs';
 import { accountTimeline } from './investor-timeline.mjs';
 import { measureAccount } from './investor-metrics.mjs';
 import { icon, investorOverlays } from './investor-navigation.mjs';
+import { signInButton, signInEmail, signInFrame, signInPassword } from './sign-in-view.mjs';
 
 const digits = new Intl.NumberFormat('en-US');
 const dayFormat = new Intl.DateTimeFormat('en-US', { dateStyle: 'medium', timeZone: 'UTC' });
@@ -201,16 +202,17 @@ function holdingDetail(holding, id) {
     </div>`,'light-sheet');
 }
 
-export function investorLoginPage({ error = '', forbidden = false, signup = false } = {}) {
-  return investorAccountFrame('Investor sign-in', `<div class="login"><h1>Investor sign-in</h1>
-<p>Sign in with the email on your Gridacre investor account.</p>
-${error ? '<p class="notice" role="alert">' + escape(error) + '</p>' : ''}
-${forbidden ? '<p><a href="/investor/login">Try signing in again</a></p>' : `<form action="/investor/login" method="post">
-<label>Email <input name="email" type="email" required autocomplete="username" maxlength="254"></label>
-<label>Password <input name="password" type="password" required autocomplete="current-password" maxlength="512"></label>
-<button class="action" type="submit">Sign in</button>
-</form>`}
-${signup ? '<p><a href="/investor/signup">Create an account</a> · <a href="/investor/verify-email">Verify email</a></p>' : ''}</div>`);
+export function investorLoginPage({ error = '', email = '', forbidden = false, signup = false } = {}) {
+  return signInFrame({
+    title: 'Investor sign-in',
+    description: 'Sign in with the email on your Gridacre investor account.',
+    error,
+    form: forbidden ? '' : `<form class="signin-form" action="/investor/login" method="post" data-signin-form>
+      <div class="signin-field">${signInEmail(email)}</div><div class="signin-field">${signInPassword()}</div>
+      ${signInButton('Sign in', 'Signing in…')}</form>`,
+    links: forbidden ? '<a href="/investor/login">Try signing in again</a>' :
+      signup ? 'New to Gridacre? <a href="/investor/signup">Create an account</a> <a href="/investor/verify-email">Verify email</a>' : ''
+  });
 }
 
 export function investorSignupPage({ error = '', email = '', name = '' } = {}) {

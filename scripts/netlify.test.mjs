@@ -33,6 +33,10 @@ test('investor login forms retain the browser origin and reject cross-site submi
     }));
     assert.equal(review.status, status);
   }
+  const identity = await handler(new Request(origin + '/dashboard/identity'));
+  assert.equal(identity.headers.get('location'), '/investor/login');
+  const privatePhoto = await handler(new Request(origin + '/admin/identity?document=' + randomUUID()));
+  assert.equal(privatePhoto.headers.get('location'), '/admin');
   const dashboard = await handler(new Request(origin + '/dashboard'));
   assert.equal(dashboard.headers.get('location'), '/investor/login');
   const path = origin + '/investor/login';
@@ -73,7 +77,7 @@ test('self-service signup is available only when enabled and requires same-origi
   assert.equal((await post(origin)).status, 400);
 });
 
-test('passwordless login uses the configured origin and can display a recovery path for incomplete links', async () => {
+test('passwordless login uses the configured origin and can display a recovery path for missing code requests', async () => {
   const origin = 'https://gridacre.example';
   const handler = createHandler({
     SUPABASE_URL: 'https://supabase.example',
@@ -87,13 +91,13 @@ test('passwordless login uses the configured origin and can display a recovery p
   const signIn = await handler(new Request(origin + '/investor/login'));
   assert.equal(signIn.headers.get('referrer-policy'), 'strict-origin');
   const html = await signIn.text();
-  assert.match(html, /Email me a link/);
+  assert.match(html, /Email me a code/);
   assert.doesNotMatch(html, /type="password"/);
   assert.equal((await handler(new Request('https://another.example/investor/login'))).status, 503);
   const incomplete = await handler(new Request(origin + '/investor/confirm'));
   assert.equal(incomplete.status, 400);
   assert.equal(incomplete.headers.get('referrer-policy'), 'strict-origin');
-  assert.match(await incomplete.text(), /Request a new link/);
+  assert.match(await incomplete.text(), /Request a new code/);
   for (const source of ['null', 'https://another.example']) {
     const rejected = await handler(new Request(origin + '/investor/signup', {
       method: 'POST', headers: { origin: source }, body: new URLSearchParams({ email: 'test@example.com' })
@@ -104,16 +108,15 @@ test('passwordless login uses the configured origin and can display a recovery p
   }
 });
  
-test('signup requires age confirmation, accepts a magic link, and opens the crypto-enabled dashboard', async (t) => {
+test('signup requires age confirmation, accepts an email code, and opens the crypto-enabled dashboard', async (t) => {
   const origin = 'https://gridacre.example';
   const supabaseUrl = 'https://supabase.example';
   const email = 'investor@example.com';
   const id = randomUUID();
   const sessionId = randomUUID();
-  const token = 'a'.repeat(64);
+  const token = '247951';
   const jwt = ['eyJhbGciOiJIUzI1NiJ9', Buffer.from(JSON.stringify({ session_id: sessionId, exp: 2000000000 })).toString('base64url'), 'test'].join('.');
   const user = { id, email, email_confirmed_at: '2026-12-03T00:00:00Z' };
-  let callback;
   let enrolled = false;
   let registeredSession = false;
   let verified = false;
@@ -129,10 +132,11 @@ test('signup requires age confirmation, accepts a magic link, and opens the cryp
         assert.equal(body.email, email);
         assert.equal(body.create_user, true);
         assert.deepEqual(body.data, { signup_account_type: 'individual', preferred_funding_method: 'usdc' });
-        callback = url.searchParams.get('redirect_to');
+        assert.equal(url.searchParams.get('redirect_to'), null);
         return Response.json({});
       case '/auth/v1/verify':
-        assert.equal(body.token_hash, token);
+        assert.equal(body.token, token);
+        assert.equal(body.email, email);
         assert.equal(body.type, 'email');
         if (verified) return Response.json({ message: 'Link already used', code: 'otp_expired' }, { status: 403 });
         verified = true;
@@ -176,7 +180,7 @@ test('signup requires age confirmation, accepts a magic link, and opens the cryp
   assert.match(signupHtml, /I confirm I am 18 or older/);
   assert.match(signupHtml, />Continue<\/button>/);
   assert.match(signupHtml, /Business or Trust/);
-  assert.match(signupHtml, /How do you plan to fund your account/);
+  assert.match(signupHtml, /Choose a funding method/);
   assert.doesNotMatch(signupHtml, /name="(?:name|phone|password|residency)"/);
   assert.equal((await post('/investor/signup', { email })).status, 400);
   assert.equal((await post('/investor/signup', { email, account_type: 'individual' })).status, 400);
@@ -185,14 +189,12 @@ test('signup requires age confirmation, accepts a magic link, and opens the cryp
 
   const sent = await post('/investor/signup', { email, account_type: 'individual', adult_confirmed: 'yes', funding_method: 'usdc' });
   assert.equal(sent.status, 200);
-  assert.match(await sent.text(), /Check your email/);
-  const confirmUrl = new URL(callback);
-  assert.equal(confirmUrl.origin, origin);
-  const intent = confirmUrl.searchParams.get('intent');
-  const confirmation = await get(confirmUrl.pathname + confirmUrl.search);
-  assert.equal(confirmation.status, 200);
-  assert.match(await confirmation.text(), /data-magic-autocontinue/);
-  const replay = () => post(confirmUrl.pathname, { intent, token_hash: token, remember: 'yes' });
+  const codePage = await sent.text();
+  assert.match(codePage, /Check your email/);
+  assert.match(codePage, /autocomplete="one-time-code"/);
+  assert.doesNotMatch(codePage, /token_hash/);
+  const intent = codePage.match(/name="intent" value="([^"]+)"/)[1];
+  const replay = () => post('/investor/confirm', { intent, email, code: token, remember: 'yes' });
   const opened = await replay();
   assert.equal(opened.status, 303);
   assert.equal(opened.headers.get('location'), '/dashboard');
@@ -202,6 +204,7 @@ test('signup requires age confirmation, accepts a magic link, and opens the cryp
   const cookies = opened.headers.getSetCookie().map(cookie => cookie.split(';')[0]).join('; ');
   const dashboard = await get('/dashboard', { cookie: cookies });
   assert.equal(dashboard.status, 200);
+  assert.equal((await get('/investor/login', { cookie: cookies })).headers.get('location'), '/dashboard');
   const dashboardHtml = await dashboard.text();
   assert.match(dashboardHtml, /dashboard-design\/dashboard\.js/);
   const model = JSON.parse(dashboardHtml.match(/id="gridacre-account-data">([^<]+)</)[1]);

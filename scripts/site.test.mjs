@@ -197,6 +197,7 @@ test('theme uploads, draft previews and published media survive a storage restar
     portfolioDetails: {},
     presentation: { visiblePortfolioIds: null, jobs: [], reviews: [] },
     figures: { totalInvested: 620000000, realizedIrr: 11.8, megawatts: 701, targetIrrLow: 8, targetIrrHigh: 15 },
+    heroCopy: { heroLead: 'Invest in', heroAccent: 'Energy', heroLine: 'Infrastructure', heroSubtitle: 'Diversify with direct access to private markets' },
     reports: [{ title: '2025 Annual Report', url: pdf.url }]
   });
   const detailsPath = '/api/editor/portfolio-details';
@@ -206,7 +207,7 @@ test('theme uploads, draft previews and published media survive a storage restar
   assert.equal((await send(detailsPath, { editor: false })).status, 403);
   assert.match(await (await send('/admin/visual')).text(), /Public page with editable details/);
   assert.equal((await save(detailsPath, 'PUT', { revision: current.revision, portfolioDetails: { '5': { invalid: {} } } })).status, 400);
-  assert.equal((await save(detailsPath, 'PUT', { revision: current.revision, portfolioDetails })).status, 200);
+  assert.equal((await save(detailsPath, 'PUT', { revision: current.revision, portfolioDetails, heroCopy: { ...current.heroCopy, heroLead: 'Invest directly in' } })).status, 200);
   assert.equal((await save(detailsPath, 'PUT', { revision: current.revision, portfolioDetails })).status, 409);
   const savedEditor = await (await send('/api/editor')).json();
   assert.equal((await save('/api/editor', 'PUT', savedEditor)).status, 200);
@@ -214,6 +215,7 @@ test('theme uploads, draft previews and published media survive a storage restar
   bucket = await createLocalBucket(pathToFileURL(directory + '/'));
   const homepage = await (await send('/')).text();
   assert.ok(homepage.includes('Updated portfolio brief'));
+  assert.equal((await (await send('/api/public-settings')).json()).heroCopy.heroLead, 'Invest directly in');
   assert.ok(homepage.includes('class="contact-scene" src="' + image.url));
   assert.ok(homepage.includes('class="parallax" src="' + image.url));
   assert.match(await (await send('/faq')).text(), /Investor questions/);

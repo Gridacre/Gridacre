@@ -2,6 +2,7 @@ import { accountEmblem, checkIcon, pairedEmblem, wordmark } from './investor-bra
 import { icon } from './investor-navigation.mjs';
 import { coreDollarAllocations } from '../../src/builder.js';
 import { randomUUID } from 'node:crypto';
+import { adminCard, adminModal, adminWorkspaceHead } from './admin-workspace.mjs';
 import { renderAdminNavigation } from '../../src/admin-shell.js';
 import { amountString, balanceMarkup, day, escape, money, moneyDisplayHead, pageLoaderHead, pageLoader } from './investor-dashboard-view.mjs';
 import reference from './investor-catalog-data.mjs';
@@ -192,13 +193,13 @@ export async function handleOrders(request, client, service, userId, enabled) {
 
 const headers = {
   'content-type':'text/html; charset=utf-8', 'cache-control':'private, no-store',
-  'content-security-policy':"default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; font-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'",
+  'content-security-policy':"default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; font-src 'self'; connect-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'",
   'x-content-type-options':'nosniff', 'referrer-policy':'same-origin', 'x-robots-tag':'noindex'
 };
 
 export async function adminOrders(request, client, enabled) {
-  const response = (body,status=200) => new Response(request.method === 'HEAD' ? null : `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Offerings | Gridacre</title><link rel="stylesheet" href="/style.css"><link rel="stylesheet" href="/theme.css">${moneyDisplayHead}${pageLoaderHead}</head>
-  <body class="editor theme-editor crm-shell">${pageLoader}${renderAdminNavigation('offerings')}<div class="crm-workspace"><header class="crm-topbar"><span>Wallet orders</span><form class="crm-mobile-signout" action="/admin/logout" method="post"><button class="text-link">Sign out</button></form></header><main class="operations cash-operations"><h1>Offerings</h1>${body}</main></div></body></html>`, {status,headers});
+  const response = (body,status=200) => new Response(request.method === 'HEAD' ? null : `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Offerings | Gridacre</title><link rel="stylesheet" href="/style.css"><link rel="stylesheet" href="/theme.css">${moneyDisplayHead}${pageLoaderHead}${adminWorkspaceHead}</head>
+  <body class="editor theme-editor crm-shell admin-workspace">${pageLoader}${renderAdminNavigation('offerings')}<div class="crm-workspace"><main class="operations cash-operations"><h1>Offerings</h1>${body}</main></div></body></html>`, {status,headers});
   if (!enabled) return response('<p>Enable wallet orders in Netlify after applying the wallet-orders migration.</p>',503);
   if (!['GET','POST','HEAD'].includes(request.method)) return response('Method not allowed.',405);
   const params = new URL(request.url).searchParams;
@@ -255,11 +256,22 @@ export async function adminOrders(request, client, enabled) {
   for (const item of [portfolios,offerings,orders]) if (item.error) throw item.error;
   const known = mergedOffers(portfolios.data.map(p=>({id:p.id,title:p.name})));
   const selection = known.find(p => p.id === id);
-  const row = offerings.data.find(p => p.portfolio_id === id);
-  return response(`${notice ? `<p role="alert">${escape(notice)}</p>` : params.has('saved') ? '<p role="status">Saved.</p>' : ''}
-  <form action="${adminOrdersPath}" method="get"><label>Portfolio<select name="portfolio" required><option value="">Choose a portfolio</option>${known.map(p=>`<option value="${p.id}"${p.id===id?' selected':''}>${escape(p.offer?.title || p.title)}</option>`).join('')}</select></label><button class="cta pale">Open offering</button></form>
-  ${selection ? `<section><h2>${escape(selection.offer?.title || selection.title)}</h2><form action="${adminOrdersPath}" method="post">
-  <input type="hidden" name="portfolio" value="${id}"><input type="hidden" name="revision" value="${row?.revision || ''}"><input type="hidden" name="previous" value="${row?.inventory_micros ?? ''}">
+  const byPortfolio = new Map(offerings.data.map(offering => [offering.portfolio_id, offering]));
+  const row = byPortfolio.get(id);
+  const cards = known.map(item => {
+    const offering = byPortfolio.get(item.id);
+    return adminCard({
+      href: adminOrdersPath + '?portfolio=' + encodeURIComponent(item.id), icon: 'layers', title: item.offer?.title || item.title,
+      detail: (item.group === 'private' || offering?.private_access) ? 'Individual eligibility' : 'Wallet investment',
+      value: offering ? dollars(offering.minimum_cents) + ' minimum' : '',
+      status: offering?.enabled ? 'Accepting purchases' : offering ? 'Purchases paused' : 'Not configured',
+      tone: offering?.enabled ? 'good' : offering ? 'pending' : 'neutral'
+    });
+  }).join('');
+  const modal = selection ? adminModal({ title: selection.offer?.title || selection.title, back: adminOrdersPath, content: `
+  ${notice ? `<p role="alert">${escape(notice)}</p>` : params.has('saved') ? '<p role="status">Saved.</p>' : ''}
+  <form class="operations-form" action="${adminOrdersPath}" method="post">
+  <input type="hidden" name="portfolio" value="${escape(id)}"><input type="hidden" name="revision" value="${row?.revision || ''}"><input type="hidden" name="previous" value="${row?.inventory_micros ?? ''}">
   <label>Minimum investment (USD)<input name="minimum" inputmode="decimal" value="${row ? formatted(row.minimum_cents,2) : '100.00'}" required></label>
   <label>Share price (USD)<input name="price" inputmode="decimal" value="${row ? formatted(row.price_micros,6) : ''}" required></label>
   <label>Shares available<input name="stock" inputmode="decimal" value="${row ? formatted(row.inventory_micros,6) : ''}" required></label>
@@ -267,12 +279,16 @@ export async function adminOrders(request, client, enabled) {
   ${selection.group === 'private' ? '<p>Purchases require investor eligibility.</p>' : `<label class="cash-confirm"><input type="checkbox" name="private" value="yes"${row?.private_access?' checked':''}> Require individual eligibility</label>`}
   <label class="cash-confirm"><input type="checkbox" name="enabled" value="yes"${row?.enabled?' checked':''}> Accept wallet purchases</label>
   <label class="cash-confirm"><input type="checkbox" name="ready" value="yes" required> I verified the offering terms, share price and inventory available to sell.</label>
-  <button type="submit" class="cta green">Save offering</button></form></section>
-  ${row?.private_access ? `<section><h2>Investor eligibility</h2><form action="${adminOrdersPath}" method="post">
-  <input type="hidden" name="operation" value="access"><input type="hidden" name="portfolio" value="${id}">
-  <label>Investor user ID<input name="investor" maxlength="36" required></label><label>Access<select name="allowed"><option value="true">Approve eligible investor</option><option value="false">Remove access</option></select></label>
-  <button class="cta green">Save access</button></form></section>` : ''}` : ''}
-  <section><h2>Recent wallet purchases</h2>${orders.data.length ? orders.data.map(row=>`<p>${dollars(row.total_cents)} · ${day(row.purchased_at.slice(0,10))} · <a href="/admin/investors?view=accounts&amp;investor=${row.user_id}">View investor</a></p>`).join('') : '<p>No wallet orders yet.</p>'}</section>`,notice?400:200);
+  <button type="submit" class="cta green">Save offering</button></form>
+  ${row?.private_access ? `<section><h2>Investor eligibility</h2><form class="operations-form" action="${adminOrdersPath}" method="post">
+  <input type="hidden" name="operation" value="access"><input type="hidden" name="portfolio" value="${escape(id)}">
+  <label>Investor user ID<input name="investor" maxlength="36" required></label>
+  <fieldset><legend>Investor access</legend><label class="admin-choice"><input name="allowed" type="radio" value="true" required> Approve eligible investor</label><label class="admin-choice"><input name="allowed" type="radio" value="false" required> Remove access</label></fieldset>
+  <button class="cta green">Save access</button></form></section>` : ''}` }) : '';
+  return response(`${notice && !modal ? `<p role="alert">${escape(notice)}</p>` : ''}
+  <p class="admin-section-note">Select an offering to manage the purchase minimum, share price, inventory, and eligibility.</p>
+  ${cards ? `<div class="admin-grid">${cards}</div>` : '<p>No offerings are available.</p>'}
+  <section><h2>Recent wallet purchases</h2>${orders.data.length ? `<ul class="operations-list">${orders.data.map(row=>`<li><a href="/admin/investors?view=accounts&amp;investor=${row.user_id}"><strong>${dollars(row.total_cents)}</strong><span>${day(row.purchased_at.slice(0,10))} · View investor</span></a></li>`).join('')}</ul>` : '<p>No wallet orders yet.</p>'}</section>${modal}`,notice?400:200);
 }
 
 export function walletOrderPreview(view = 'renewable') {

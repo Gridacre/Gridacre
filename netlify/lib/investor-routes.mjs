@@ -225,7 +225,7 @@ export function createInvestorRoutes(url, key, { cryptoEnabled = false, earnings
       const form = new URLSearchParams(body);
       const email = form.get('email')?.trim().toLowerCase();
       const password = form.get('password');
-      const failure = () => reply(request, investorLoginPage({ error: 'Check your email and password and try again.', signup: signupEnabled }), 401);
+      const failure = () => reply(request, investorLoginPage({ error: 'Check your email and password and try again.', email: email?.slice(0, 254), signup: signupEnabled }), 401);
       if (!email || email.length > 254 || !password || password.length > 512) return failure();
       const { data } = await auth.signInWithPassword({ email, password });
       if (!data.session || !data.user?.email_confirmed_at) return failure();

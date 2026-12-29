@@ -1,5 +1,6 @@
 import { accountEmblem, pairedEmblem, checkIcon } from './investor-brand.mjs';
 import { randomUUID } from 'node:crypto';
+import { adminCard, adminModal, adminWorkspaceHead } from './admin-workspace.mjs';
 import { renderAdminNavigation } from '../../src/admin-shell.js';
 import { cryptoDestinations, depositAmountPattern, validateWithdrawalDestination } from './crypto-destinations.mjs';
 import { icon } from './investor-navigation.mjs';
@@ -137,15 +138,15 @@ const adminHeaders = {
   'x-content-type-options': 'nosniff',
   'referrer-policy': 'same-origin',
   'x-robots-tag': 'noindex, nofollow',
-  'content-security-policy': "default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'"
+  'content-security-policy': "default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self'; connect-src 'self'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'"
 };
 
 function adminPage(request, content, status = 200) {
   return new Response(request.method === 'HEAD' ? null : `<!doctype html><html lang="en"><head><meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1"><title>Earnings operations | Gridacre</title>
-  <link rel="stylesheet" href="/style.css"><link rel="stylesheet" href="/theme.css">${moneyDisplayHead}${pageLoaderHead}</head>
-  <body class="editor theme-editor crm-shell">${pageLoader}${renderAdminNavigation('earnings')}
-  <div class="crm-workspace"><header class="crm-topbar"><span>Earnings operations</span><form class="crm-mobile-signout" action="/admin/logout" method="post"><button class="text-link">Sign out</button></form></header>
+  <link rel="stylesheet" href="/style.css"><link rel="stylesheet" href="/theme.css">${moneyDisplayHead}${pageLoaderHead}${adminWorkspaceHead}</head>
+  <body class="editor theme-editor crm-shell admin-workspace">${pageLoader}${renderAdminNavigation('earnings')}
+  <div class="crm-workspace">
   <main class="operations cash-operations">${content}</main></div></body></html>`, { status, headers: adminHeaders });
 }
 
@@ -182,25 +183,27 @@ async function adminChange(form, client) {
   return '';
 }
 
-function decision(row, next, caption, confirmation) {
-  return `<details><summary>${caption}</summary>
-  <form method="post" action="${adminEarningsPath}">
+function decision(row, next, caption, confirmation, action) {
+  return `<form class="operations-form" method="post" action="${escape(action)}">
   <input type="hidden" name="action" value="review"><input type="hidden" name="id" value="${row.id}"><input type="hidden" name="status" value="${next}">
   ${next === 'sent' ? `<label>Crypto amount sent<input name="sent" inputmode="decimal" required></label><label>Transaction hash<input name="transaction" maxlength="66" required></label>` : ''}
   <label>Private review note<textarea name="note" required maxlength="1000"></textarea></label>
   <label class="cash-confirm"><input type="checkbox" name="checked" value="yes" required> ${confirmation}</label>
-  <button class="cta green" type="submit">${caption}</button></form></details>`;
+  <button class="cta green" type="submit">${caption}</button></form>`;
 }
 
 export async function adminEarnings(request, client, enabled) {
   if (!enabled) return adminPage(request, '<h1>Earnings operations</h1><p>Apply the manual earnings migration and enable the Netlify setting to use this section.</p>', 503);
   if (!['GET','HEAD','POST'].includes(request.method)) return adminPage(request, 'Method not allowed.', 405);
   let notice = '';
+  let previousForm;
   if (request.method === 'POST') {
-    notice = await adminChange(await readForm(request), client);
+    previousForm = await readForm(request);
+    notice = await adminChange(previousForm, client);
     if (!notice) return new Response(null, { status: 303, headers: { ...adminHeaders, location: adminEarningsPath + '?saved=1' } });
   }
   const params = new URL(request.url).searchParams;
+  const submitted = request.method === 'POST' && notice ? previousForm : null;
   const history = params.get('view') === 'history';
   const pageNumber = Number(params.get('page'));
   const page = Number.isInteger(pageNumber) && pageNumber > 0 && pageNumber < 10001 ? pageNumber : 1;
@@ -221,33 +224,65 @@ export async function adminEarnings(request, client, enabled) {
   }
   const scheduled = rates.filter(row => row.effective_on > today).reverse();
   const displayRate = row => `<li>${escape(portfolios.find(p => p.id === row.portfolio_id)?.name)} · ${amountString(BigInt(row.annual_bps),2)}% · ${day(row.effective_on)}</li>`;
-  const nav = n => `${adminEarningsPath}?view=${history ? 'history' : 'queue'}&amp;page=${n}`;
-  return adminPage(request, `<h1>Earnings operations</h1>
-  ${notice ? `<p role="alert">${escape(notice)}</p>` : params.has('saved') ? '<p role="status">Saved.</p>' : ''}
-  <section><h2>Annual earning rates</h2>
-  <form method="post" action="${adminEarningsPath}">
-  <input type="hidden" name="action" value="rate">
-  <label>Portfolio<select name="portfolio" required><option value="">Choose a portfolio</option>${portfolios.map(p => `<option value="${escape(p.id)}">${escape(p.name)}</option>`).join('')}</select></label>
-  <label>Annual rate (%)<input name="rate" type="number" min="0" max="100" step="0.01" required></label>
-  <label>Effective date (UTC)<input name="effective" type="date" min="${today}" value="${today}" required></label>
-  <button class="cta green" type="submit">Save rate</button></form>
-  <p>New rates apply from the chosen date. Earlier accrued earnings keep their original rate.</p>
-  ${latest.size ? '<h3>Current rates</h3><ul>' + [...latest.values()].map(displayRate).join('') + '</ul>' : '<p>No current rates are configured.</p>'}
-  ${scheduled.length ? '<h3>Scheduled rates</h3><ul>' + scheduled.map(displayRate).join('') + '</ul>' : ''}
-  </section>
-  <section><h2>Cash requests</h2><nav class="theme-editor-nav"><a href="${adminEarningsPath}"${history ? '' : ' aria-current="page"'}>Review queue</a>
+  const listUrl = (pageIndex, extra = {}) => {
+    const query = new URLSearchParams({ view: history ? 'history' : 'queue', page: String(pageIndex), ...extra });
+    return adminEarningsPath + '?' + query;
+  };
+  const selectedPortfolio = portfolios.find(item => item.id === (submitted?.get('portfolio') || params.get('portfolio')));
+  const selectedRequest = requests.slice(0,25).find(item => item.id === (submitted?.get('id') || params.get('request')));
+  let modal = '';
+  if (selectedPortfolio) {
+    const current = latest.get(selectedPortfolio.id);
+    const scheduledRates = scheduled.filter(row => row.portfolio_id === selectedPortfolio.id);
+    modal = adminModal({ title: selectedPortfolio.name, back: listUrl(page), content: `
+      ${notice ? `<p role="alert">${escape(notice)}</p>` : ''}
+      <p class="admin-section-note">${current ? `Current annual rate · ${amountString(BigInt(current.annual_bps),2)}% since ${day(current.effective_on)}` : 'No annual rate is configured.'}</p>
+      <form class="operations-form" method="post" action="${adminEarningsPath}">
+        <input type="hidden" name="action" value="rate"><input type="hidden" name="portfolio" value="${escape(selectedPortfolio.id)}">
+        <label>Annual rate (%)<input name="rate" type="number" min="0" max="100" step="0.01" value="${escape(submitted?.get('rate') ?? (current ? amountString(BigInt(current.annual_bps),2) : ''))}" required></label>
+        <label>Effective date (UTC)<input name="effective" type="date" min="${today}" value="${escape(submitted?.get('effective') ?? today)}" required></label>
+        <p class="admin-section-note">New rates apply from the chosen date. Earlier accrued earnings keep their original rate.</p>
+        <button class="cta green" type="submit">Save rate</button>
+      </form>
+      ${scheduledRates.length ? `<h3>Scheduled rates</h3><ul>${scheduledRates.map(displayRate).join('')}</ul>` : ''}`
+    });
+  } else if (selectedRequest) {
+    const row = selectedRequest;
+    const choices = [];
+    if (row.status === 'pending' && row.kind === 'payout') choices.push(['approved', 'Approve and credit wallet', 'I verified that this payout is funded.']);
+    if (row.status === 'pending' && row.kind === 'withdrawal') choices.push(['sending', 'Mark ready for manual send', 'I verified the network, destination and requested amount.']);
+    if (row.status === 'sending') choices.push(['sent', 'Record completed transfer', 'I sent this transfer and verified the transaction.']);
+    if (['pending','sending'].includes(row.status)) choices.push(['rejected', 'Decline request', 'I confirm no transfer or credit was made for this request.']);
+    const selected = choices.find(option => option[0] === (submitted?.get('status') || params.get('decision')));
+    modal = adminModal({ title: label(row.kind), back: listUrl(page), content: `
+      ${notice ? `<p role="alert">${escape(notice)}</p>` : ''}
+      <section class="operations-card"><h2>${dollars(row.usd_cents)}</h2>
+      <p>${state(row.status)} · ${dateOf(row.created_at)} · <a href="/admin/investors?view=accounts&amp;investor=${row.user_id}">View investor</a></p>
+      ${row.asset ? `<p>${escape(assetLabel(row.asset))} <strong class="cash-address">${escape(row.destination)}</strong></p>` : ''}
+      ${row.txid ? `<p class="cash-address">Sent ${escape(row.sent_amount)} · Transaction ${escape(row.txid)}</p>` : ''}
+      ${row.review_note ? `<p>${escape(row.review_note)}</p>` : ''}</section>
+      ${selected ? `<p><a href="${escape(listUrl(page, { request: row.id }))}" data-admin-open>Back to request</a></p>${decision(row, ...selected, listUrl(page, { request: row.id, decision: selected[0] }))}` : `<div class="operations-actions">${choices.map(([next, caption], index) => `<a class="cta ${index ? 'pale' : 'green'}" href="${escape(listUrl(page,{ request: row.id, decision: next }))}" data-admin-open>${caption}</a>`).join('')}</div>`}`
+    });
+  }
+  const portfolioCards = portfolios.map(portfolio => {
+    const rate = latest.get(portfolio.id);
+    return adminCard({ href: listUrl(page,{ portfolio: portfolio.id }), icon: 'trend', title: portfolio.name,
+      detail: rate ? `Effective ${day(rate.effective_on)}` : 'Set an annual earning rate',
+      value: rate ? amountString(BigInt(rate.annual_bps),2) + '% annually' : '',
+      status: rate ? 'Current rate' : 'No rate', tone: rate ? 'good' : 'neutral' });
+  }).join('');
+  const requestCards = requests.slice(0,25).map(row => adminCard({
+    href: listUrl(page,{ request: row.id }),
+    icon: 'wallet', title: label(row.kind), detail: dateOf(row.created_at), value: dollars(row.usd_cents),
+    status: state(row.status), tone: ['pending','sending'].includes(row.status) ? 'pending' : row.status === 'rejected' ? 'closed' : 'good'
+  })).join('');
+  return adminPage(request, `<h1>Earnings</h1>
+  ${notice && !modal ? `<p role="alert">${escape(notice)}</p>` : params.has('saved') ? '<p role="status">Saved.</p>' : ''}
+  <section><h2>Annual earning rates</h2><p class="admin-section-note">Select a portfolio to review its rate or schedule a change.</p>
+  ${portfolioCards ? `<div class="admin-grid">${portfolioCards}</div>` : '<p>No portfolios are configured.</p>'}</section>
+  <section><h2>Cash requests</h2><nav class="theme-editor-nav" aria-label="Cash request status"><a href="${adminEarningsPath}"${history ? '' : ' aria-current="page"'}>Review queue</a>
   <a href="${adminEarningsPath}?view=history"${history ? ' aria-current="page"' : ''}>Request history</a></nav>
-  ${requests.length ? requests.slice(0,25).map(row => `<article class="cash-card">
-    <h3>${label(row.kind)} · ${dollars(row.usd_cents)}</h3>
-    <p>${state(row.status)} · ${dateOf(row.created_at)} · <a href="/admin/investors?view=accounts&amp;investor=${row.user_id}">View investor</a></p>
-    ${row.asset ? `<p>${assetLabel(row.asset)} <strong class="cash-address">${escape(row.destination)}</strong></p>` : ''}
-    ${row.txid ? `<p class="cash-address">Sent ${escape(row.sent_amount)} · Transaction ${escape(row.txid)}</p>` : ''}
-    ${row.review_note ? `<p>${escape(row.review_note)}</p>` : ''}
-    ${row.status === 'pending' && row.kind === 'payout' ? decision(row, 'approved', 'Approve and credit wallet', 'I verified that this payout is funded.') : ''}
-    ${row.status === 'pending' && row.kind === 'withdrawal' ? decision(row, 'sending', 'Mark ready for manual send', 'I verified the network, destination and requested amount.') : ''}
-    ${row.status === 'sending' ? decision(row, 'sent', 'Record completed transfer', 'I sent this transfer and verified the transaction.') : ''}
-    ${['pending', 'sending'].includes(row.status) ? decision(row, 'rejected', 'Decline request', 'I confirm no transfer or credit was made for this request.') : ''}
-  </article>`).join('') : '<p>No requests to display.</p>'}
-  ${page > 1 ? `<a href="${nav(page - 1)}">Previous</a> ` : ''}${requests.length > 25 ? `<a href="${nav(page + 1)}">Next</a>` : ''}
-  </section>`, notice ? 400 : 200);
+  ${requestCards ? `<div class="admin-grid">${requestCards}</div>` : '<p>No requests to display.</p>'}
+  <nav class="operations-pages" aria-label="Cash request pages">${page > 1 ? `<a href="${escape(listUrl(page - 1))}">Previous page</a>` : ''}${requests.length > 25 ? `<a href="${escape(listUrl(page + 1))}">Next page</a>` : ''}</nav>
+  </section>${modal}`, notice ? 400 : 200);
 }

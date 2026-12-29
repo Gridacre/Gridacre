@@ -98,3 +98,54 @@
 .visual-pages button[data-page] img { width: 54px; height: 36px; object-fit: cover; border-radius: 7px; flex: none }
 
 .visual-inline-help { margin:0 0 8px; color:var(--workbench-muted); font-size:.9rem }
+
+/* Page selection sits in the workspace. The editable site opens in a dialog. */
+.admin-workspace .visual-header { margin-bottom: 20px; }
+.admin-workspace .visual-pages { display: block; padding: 0; border: 0; background: transparent; overflow: visible; }
+.admin-workspace .visual-pages h2 { margin: 18px 0 9px; font-size: 1.16rem; color: var(--admin-ink); }
+.admin-workspace .visual-pages > .visual-page-grid {
+  display: grid; grid-template-columns: repeat(auto-fit,minmax(min(100%,180px),1fr));
+  gap: 12px; margin: 0 0 28px;
+}
+.admin-workspace .visual-page-grid button[data-page] {
+  display: grid; gap: 0; width: 100%; min-height: 0; overflow: hidden; padding: 0; border: 1px solid var(--admin-rule);
+  background: #fff; border-radius: var(--admin-radius); color: var(--admin-ink); white-space: normal;
+  transition: transform 160ms ease, border-color 160ms ease;
+}
+.admin-workspace .visual-page-grid button[data-page] img, .visual-card-symbol { width: 100%; height: 108px; object-fit: cover; border-radius: 0; }
+.visual-card-symbol { display: grid; place-items: center; background: #e7f0e4; color: #285743; font-size: 1.4rem; }
+.visual-card-caption { display: flex; align-items: center; min-height: 48px; padding: 8px 12px; font-weight: 600; overflow-wrap: anywhere; }
+.visual-canvas-dialog {
+  position: fixed; inset: 0; margin: auto; width: min(1320px, calc(100% - 24px)); height: min(900px, calc(100dvh - 24px));
+  max-width: none; max-height: calc(100dvh - 24px); overflow: hidden; border-radius: 20px; border-color: #d8e5d9;
+  padding: 9px; background: #f4f7f1; color: #182d23;
+}
+.visual-canvas-dialog[open] { display: grid; grid-template-rows: auto auto minmax(0,1fr); animation: admin-enter 240ms cubic-bezier(.22,1,.36,1) both; }
+.visual-canvas-dialog::backdrop { background: #152c2470; backdrop-filter: blur(3px); }
+.visual-canvas-dialog .visual-canvas-toolbar { display: grid; gap: 8px; padding: 2px 4px 7px; }
+.visual-canvas-heading, .visual-canvas-actions { display: flex; justify-content: space-between; align-items: center; gap: 7px; }
+.visual-canvas-actions { justify-content: flex-start; flex-wrap: wrap; }
+.visual-canvas-heading > div { min-width: 0; }
+.visual-canvas-heading h2 { overflow-wrap: anywhere; }
+.visual-canvas-heading .visual-secondary { flex: none; }
+.visual-canvas-dialog .visual-frame-window { height: 100%; min-height: 0; }
+.visual-canvas-dialog .visual-inline-help { margin-inline: 4px; font-size: .8rem; line-height: 1.3; }
+#visual-canvas-status { margin-inline-start: .6rem; }
+.visual-canvas-dialog :is(.visual-devices,.cta,.visual-secondary) button,
+.visual-canvas-dialog .visual-devices button { min-height: 44px; }
+@media (hover:hover) {
+  .admin-workspace .visual-page-grid button[data-page]:hover { border-color: #8eae9a; transform: translateY(-2px); }
+}
+@media (max-width: 520px) {
+  .admin-workspace .visual-pages > .visual-page-grid { grid-template-columns: repeat(2,minmax(0,1fr)); gap: 9px; }
+  .admin-workspace .visual-page-grid button[data-page] img, .visual-card-symbol { height: 74px; }
+  .visual-card-caption { font-size: .8rem; min-height: 46px; }
+  .visual-canvas-dialog { width: calc(100% - 12px); height: calc(100dvh - 12px); max-height: calc(100dvh - 12px); border-radius: 14px; padding: 5px; }
+  .visual-canvas-actions .visual-devices { flex: 1 1 100%; justify-content: center; }
+  .visual-canvas-actions .visual-devices button { flex: 1 1 auto; }
+  .visual-canvas-actions > button { flex: 1 1 35%; min-width: 0; padding-inline: 6px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .visual-canvas-dialog[open] { animation: none; }
+  .admin-workspace .visual-page-grid button[data-page]:hover { transform: none; transition: none; }
+}

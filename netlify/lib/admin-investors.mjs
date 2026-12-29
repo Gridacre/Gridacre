@@ -1,4 +1,5 @@
 import { renderAdminNavigation } from '../../src/admin-shell.js';
+import { adminCard, adminModal, adminWorkspaceHead } from './admin-workspace.mjs';
 import { cryptoDestinations } from './crypto-destinations.mjs';
 import { escape, money, moneyDisplayHead, pageLoaderHead, pageLoader } from './investor-dashboard-view.mjs';
 
@@ -13,20 +14,20 @@ const headers = {
   'x-content-type-options': 'nosniff',
   'referrer-policy': 'same-origin',
   'x-robots-tag': 'noindex, nofollow',
-  'content-security-policy': "default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'"
+  'content-security-policy': "default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self'; connect-src 'self'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'"
 };
 
 function page(request, body, status = 200) {
   const params = new URL(request.url).searchParams;
   const accounts = params.get('view') === 'accounts';
   const html = `<!doctype html><html lang="en"><head><meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1"><title>Investor operations | Gridacre</title>
-<link rel="stylesheet" href="/style.css"><link rel="stylesheet" href="/theme.css">${moneyDisplayHead}${pageLoaderHead}</head>
-<body class="editor theme-editor crm-shell${accounts && params.has('investor') ? ' crm-account-selected' : ''}">${pageLoader}${renderAdminNavigation(accounts ? 'investors' : 'deposits')}
-<div class="crm-workspace"><header class="crm-topbar">
+<meta name="viewport" content="width=device-width,initial-scale=1"><title>${accounts ? 'Investors' : 'Deposits'} | Gridacre</title>
+<link rel="stylesheet" href="/style.css"><link rel="stylesheet" href="/theme.css">${moneyDisplayHead}${pageLoaderHead}${adminWorkspaceHead}</head>
+<body class="editor theme-editor crm-shell admin-workspace">${pageLoader}${renderAdminNavigation(accounts ? 'investors' : 'deposits')}
+<div class="crm-workspace">${accounts ? `<header class="crm-topbar">
 <form action="${adminInvestorsPath}" method="get" role="search">
 <input type="hidden" name="view" value="accounts"><input type="search" name="q" maxlength="254" aria-label="Search investors" placeholder="Search investors" value="${escape(params.get('q') || '')}">
-<button>Search</button></form><form class="crm-mobile-signout" action="/admin/logout" method="post"><button class="text-link">Sign out</button></form></header>
+<button>Search</button></form></header>` : ''}
 <main class="operations">${body}</main></div></body></html>`;
   return new Response(request.method === 'HEAD' ? null : html, { status, headers });
 }
@@ -69,8 +70,7 @@ function decisions(row, values = {}) {
 
 function detail(row, account, values) {
   const asset = cryptoDestinations.find(item => item.id === row.asset);
-  return `<p><a href="${adminInvestorsPath}">Back to deposits</a></p>
-<section class="operations-card"><h2>${escape(asset?.asset)} deposit <small>${statuses[row.status]}</small></h2>
+  return `<section class="operations-card"><h2>${escape(asset?.asset)} deposit <small>${statuses[row.status]}</small></h2>
 <dl class="operations-details">
 <div><dt>Investor</dt><dd><a href="${adminInvestorsPath}?view=accounts&amp;tab=deposits&amp;investor=${row.user_id}">${escape(account?.email || row.user_id)}</a></dd></div>
 <div><dt>Network</dt><dd>${escape(asset?.network)}</dd></div><div><dt>Reported amount</dt><dd>${row.reported_amount ? escape(row.reported_amount) + ' ' + escape(asset?.asset) : '—'}</dd></div>
@@ -102,13 +102,18 @@ async function accountById(client, id) {
   return data.user;
 }
 
-async function depositDetail(request, client, id) {
+async function depositDetail(request, client, id, url, index) {
   const find = () => run(client.from('gridacre_crypto_deposits').select(depositColumns).eq('id', id).maybeSingle());
   const row = await find();
   if (!row) return page(request, '<p>Deposit claim not found.</p>', 404);
   const account = await accountById(client, row.user_id);
-  if (request.method !== 'POST') return page(request, detail(row, account));
-  if (row.status !== 'pending') return page(request, '<p role="alert">This deposit has already been reviewed.</p>' + detail(row, account), 409);
+  const back = new URL(url);
+  back.searchParams.delete('deposit');
+  const render = (notice = '', values, status) => deposits(request, client, back, index, adminModal({
+    title: 'Deposit review', back: back.pathname + back.search, content: notice + detail(row, account, values)
+  }), status);
+  if (request.method !== 'POST') return render();
+  if (row.status !== 'pending') return render('<p role="alert">This deposit has already been reviewed.</p>', undefined, 409);
 
   const form = await formData(request);
   const note = form?.get('note')?.trim() ?? '';
@@ -116,8 +121,7 @@ async function depositDetail(request, client, id) {
   const decision = form?.get('decision');
   const cents = decision === 'approve' ? creditCents(credit) : null;
   if (note.length < 12 || note.length > 1000 || (decision === 'approve' ? cents === null : decision !== 'reject' || credit !== '')) {
-    return page(request, '<p class="operations-alert" role="alert">Enter a verification note and a valid USD amount to approve, or clear the amount to reject.</p>' +
-      detail(row, account, { credit, note }), 400);
+    return render('<p class="operations-alert" role="alert">Enter a verification note and a valid USD amount to approve, or clear the amount to reject.</p>', { credit, note }, 400);
   }
 
   const { error } = await client.rpc('gridacre_review_crypto_deposit', {
@@ -125,8 +129,7 @@ async function depositDetail(request, client, id) {
   });
   if (!error) return redirect(adminInvestorsPath + '?deposit=' + id);
   if (error.code === '23505') {
-    return page(request, '<p class="operations-alert" role="alert">This transaction has already been credited. Review the claim before taking another action.</p>' +
-      detail(row, account, { credit, note }), 409);
+    return render('<p class="operations-alert" role="alert">This transaction has already been credited. Review the claim before taking another action.</p>', { credit, note }, 409);
   }
   if (error.code === 'P0001') {
     const latest = await find();
@@ -135,18 +138,29 @@ async function depositDetail(request, client, id) {
   throw error;
 }
 
-async function deposits(request, client, url, index) {
+async function deposits(request, client, url, index, modal = '', status = 200) {
   const tab = Object.hasOwn(statuses, url.searchParams.get('status')) ? url.searchParams.get('status') : 'pending';
   const offset = (index - 1) * pageSize;
   const rows = await run(client.from('gridacre_crypto_deposits')
     .select('id,user_id,asset,reported_amount,created_at,reviewed_at,credited_cents').eq('status', tab)
     .order(tab === 'pending' ? 'created_at' : 'reviewed_at', { ascending: tab === 'pending' }).order('id')
     .range(offset, offset + pageSize));
-  const list = rows.slice(0, pageSize).map(row => `<li><a href="${adminInvestorsPath}?deposit=${row.id}"><strong>${escape(row.asset.toUpperCase())}${row.reported_amount ? ' · ' + escape(row.reported_amount) : ''}</strong>
-<span>Investor ${escape(row.user_id)}</span><span>${date(tab === 'pending' ? row.created_at : row.reviewed_at)}${row.credited_cents == null ? '' : ' · ' + money(BigInt(row.credited_cents))}</span></a></li>`).join('');
-  return page(request, `<h2>Crypto deposits</h2><nav class="theme-editor-nav" aria-label="Deposit status">
+  const list = rows.slice(0, pageSize).map(row => {
+    const asset = cryptoDestinations.find(item => item.id === row.asset);
+    const query = new URLSearchParams(url.search);
+    query.set('deposit', row.id);
+    return adminCard({
+      href: adminInvestorsPath + '?' + query, icon: 'wallet',
+      title: `${row.reported_amount ? row.reported_amount + ' ' : ''}${asset?.asset || row.asset.toUpperCase()}`,
+      detail: `${asset?.network || 'Crypto deposit'} · ${date(tab === 'pending' ? row.created_at : row.reviewed_at)}`,
+      value: row.credited_cents == null ? 'Open claim' : money(BigInt(row.credited_cents)),
+      status: statuses[tab], tone: tab === 'pending' ? 'pending' : tab === 'approved' ? 'good' : 'closed'
+    });
+  }).join('');
+  return page(request, `<h1>Deposits</h1><p class="admin-section-note">Open a claim to verify the transfer or review its outcome.</p>
+<nav class="theme-editor-nav" aria-label="Deposit status">
 ${Object.entries(statuses).map(([key, label]) => `<a href="${adminInvestorsPath}?status=${key}"${tab === key ? ' aria-current="page"' : ''}>${label}</a>`).join('')}</nav>
-<ol class="operations-list">${list}</ol>${list ? '' : '<p>No deposits in this view.</p>'}${paging(url, index, rows)}`);
+${list ? `<div class="admin-grid">${list}</div>` : '<p>No deposits in this view.</p>'}${paging(url, index, rows)}${modal}`, status);
 }
 
 function initials(name) {
@@ -213,12 +227,11 @@ ${!profile && account.email_confirmed_at ? `<form action="${escape(accountUrl(ur
     return escape(next.pathname + next.search);
   };
   const content = !profile && tab !== 'overview' ? `<p class="crm-empty"><a href="${escape(accountUrl(url, { tab: 'overview' }))}">Open account details to manage enrollment</a></p>` : '';
-  return `<article class="crm-profile"><a class="crm-profile-back" href="${escape(accountUrl(url, { investor: null, tab: null }))}">‹ Investors</a>
-<header class="crm-identity"><span class="crm-avatar crm-profile-avatar" aria-hidden="true">${initials(name)}</span>
-<div><h1>${escape(name)}</h1>${account.email && name !== account.email ? `<p>${escape(account.email)}</p>` : ''}</div>
+  return `<article class="crm-profile"><header class="crm-identity"><span class="crm-avatar crm-profile-avatar" aria-hidden="true">${initials(name)}</span>
+<div><h2>${escape(name)}</h2>${account.email && name !== account.email ? `<p>${escape(account.email)}</p>` : ''}</div>
 <span class="crm-badge crm-${profile ? 'approved' : 'pending'}">${profile ? 'Enrolled' : 'Enrollment required'}</span></header>
 <nav class="crm-segmented" aria-label="Investor profile">${Object.entries(tabs).map(([key, label]) =>
-    `<a href="${escape(accountUrl(url, { tab: key }))}"${tab === key ? ' aria-current="page"' : ''}>${label}</a>`).join('')}</nav>
+    `<a href="${escape(accountUrl(url, { tab: key }))}"${tab === key ? ' aria-current="page"' : ''} data-admin-open>${label}</a>`).join('')}</nav>
 ${content}${records}<nav class="operations-pages" aria-label="Account record pagination">
 ${index > 1 ? `<a href="${recordPage(index - 1)}">Previous page</a>` : ''}
 ${items.length > pageSize ? `<a href="${recordPage(index + 1)}">Next page</a>` : ''}</nav></article>`;
@@ -231,17 +244,16 @@ async function investors(request, client, url, index, id) {
     id ? investorDetail(request, client, id, url) : ''
   ]);
   if (profile instanceof Response) return profile;
-  const list = rows.slice(0, pageSize).map(row => `<li><a href="${escape(accountUrl(url, {
-    investor: row.user_id, tab: row.enrolled ? 'deposits' : 'overview'
-  }))}"${id === row.user_id ? ' aria-current="true"' : ''}>
-<span class="crm-avatar" aria-hidden="true">${initials(row.display_name)}</span><span><strong>${escape(row.display_name)}</strong>
-${row.email && row.email !== row.display_name ? `<small>${escape(row.email)}</small>` : ''}</span><span aria-hidden="true">›</span></a></li>`).join('');
+  const list = rows.slice(0, pageSize).map(row => adminCard({
+    href: accountUrl(url, { investor: row.user_id, tab: 'overview' }), icon: 'user', title: row.display_name,
+    detail: row.email !== row.display_name ? row.email : '', value: 'Open account',
+    status: row.enrolled ? 'Enrolled' : 'Enrollment required', tone: row.enrolled ? 'good' : 'pending'
+  })).join('');
   const listUrl = new URL(accountUrl(url, { investor: null, tab: null }), url.origin);
-  return page(request, `<div class="crm-directory${profile ? ' crm-profile-open' : ''}">
-<section class="crm-directory-list"><h1>Investors</h1><ol>${list}</ol>
-${list ? '' : '<p class="crm-empty">No matching investors.</p>'}
-${paging(listUrl, index, rows)}</section>
-${profile || '<section class="crm-profile crm-profile-placeholder"><h2>Select an investor</h2><p>Open an account to see deposits and activity.</p></section>'}</div>`);
+  return page(request, `<h1>Investors</h1><p class="admin-section-note">Open an account to see its details, deposits, and activity.</p>
+${list ? `<div class="admin-grid">${list}</div>` : '<p class="crm-empty">No matching investors.</p>'}
+${paging(listUrl,index,rows)}${profile ? adminModal({ title: 'Investor account', back: listUrl.pathname + listUrl.search, content: profile }) : ''}`);
+
 }
 
 export async function adminInvestors(request, client) {
@@ -257,7 +269,7 @@ export async function adminInvestors(request, client) {
   if (!read && (request.method !== 'POST' || !id)) return page(request, '<p>Method not allowed.</p>', 405);
   try {
     if (accountView) return read ? await investors(request, client, url, index, account) : await investorDetail(request, client, account, url);
-    return deposit ? await depositDetail(request, client, deposit) : await deposits(request, client, url, index);
+    return deposit ? await depositDetail(request, client, deposit, url, index) : await deposits(request, client, url, index);
   } catch (error) {
     if (['42P01', '42703', 'PGRST202', 'PGRST204', 'PGRST205'].includes(error.code)) {
       const migration = accountView && error.code === 'PGRST202'

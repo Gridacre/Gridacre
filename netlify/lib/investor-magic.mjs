@@ -2,6 +2,7 @@ import { createHmac, timingSafeEqual } from 'node:crypto';
 import { cryptoDestinations } from './crypto-destinations.mjs';
 import { createSessionClient } from './session.mjs';
 import { escape, investorAccountFrame } from './investor-dashboard-view.mjs';
+import { signInButton, signInEmail, signInFrame } from './sign-in-view.mjs';
 
 export const magicConfirmPath = '/investor/confirm';
 export const manageSessionsPath = '/investor/sessions';
@@ -63,36 +64,37 @@ export function magicRequestPage({ signup = false, showSignup = false, message =
   if (signup && !message) {
     return investorAccountFrame('Create an account', signupWizard({ email, error, adultConfirmed, accountType, funding, preview }));
   }
-  const title = message ? 'Check your email' : 'Investor sign-in';
   const action = signup ? '/investor/signup' : '/investor/login';
-  return investorAccountFrame(title, `<section class="login magic-login">
-<h1>${title}</h1>
-${message ? `${statusText(message, '')}<p><a href="${action}">Use a different email</a></p>` : `
-<p>We’ll send you a one-time code to open your account.</p>
-${statusText('', error)}
-<form action="${action}" method="post">
-<label>Email address <input name="email" type="email" autocomplete="email" spellcheck="false" required maxlength="254" value="${escape(email)}"></label>
-<button class="action primary" type="submit">Email me a code</button></form>
-${showSignup ? '<p>New to Gridacre? <a href="/investor/signup">Create an account</a></p>' : ''}`}
-</section>`);
+  return signInFrame({
+    title: message ? 'Check your email' : 'Investor sign-in',
+    description: message ? '' : 'We’ll email you a one-time code to open your account.',
+    message, error,
+    form: message ? '' : `<form class="signin-form" action="${action}" method="post" data-signin-form>
+      <div class="signin-field">${signInEmail(email, 'email')}</div>${signInButton('Email me a code', 'Sending code…')}</form>`,
+    links: message ? `<a href="${action}">Use a different email</a>` :
+      showSignup ? 'New to Gridacre? <a href="/investor/signup">Create an account</a>' : ''
+  });
 }
 
-function confirmPage({ intent = '', email = '', signup = false, error = '', message = '', remembered = false, accountType = '', funding = '' } = {}) {
+export function confirmPage({ intent = '', email = '', signup = false, error = '', message = '', remembered = false, accountType = '', funding = '' } = {}) {
   const action = signup ? '/investor/signup' : '/investor/login';
-  return investorAccountFrame('Check your email', `<section class="login magic-login">
-<h1>Check your email</h1>
-${statusText(message, error)}
-${intent ? `<form action="${magicConfirmPath}" method="post">
-<input type="hidden" name="intent" value="${escape(intent)}">
-<input type="hidden" name="email" value="${escape(email)}">
-<input type="hidden" name="account_type" value="${escape(accountType)}">
-<input type="hidden" name="funding_method" value="${escape(funding)}">
-<label>Email code <input name="code" type="text" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6,10}" maxlength="10" required></label>
-<label class="login-remember"><input type="checkbox" name="remember" value="yes"${remembered ? ' checked' : ''}> Keep me signed in on this device</label>
-<button class="action primary" type="submit">Verify code</button>
-<button class="text-link" type="submit" name="resend" value="yes" formnovalidate>Resend code</button>
-</form>` : ''}
-<p><a href="${action}">${intent ? 'Change email' : 'Request a new code'}</a></p></section>`);
+  return signInFrame({
+    title: 'Check your email',
+    description: intent ? 'Enter your one-time sign-in code.' : '',
+    message, error,
+    form: intent ? `<form class="signin-form" action="${magicConfirmPath}" method="post" data-signin-form>
+      <input type="hidden" name="intent" value="${escape(intent)}">
+      <input type="hidden" name="email" value="${escape(email)}">
+      <input type="hidden" name="account_type" value="${escape(accountType)}">
+      <input type="hidden" name="funding_method" value="${escape(funding)}">
+      <div class="signin-field"><label for="signin-code">Email code</label>
+      <input id="signin-code" name="code" type="text" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6,10}" maxlength="10" required></div>
+      <label class="signin-remember"><input type="checkbox" name="remember" value="yes"${remembered ? ' checked' : ''}> Keep me signed in on this device</label>
+      ${signInButton('Verify code', 'Verifying…')}
+      <button class="signin-resend" type="submit" name="resend" value="yes" data-signin-resend="Resending code…" formnovalidate>Resend code</button>
+      </form>` : '',
+    links: `<a href="${action}">${intent ? 'Change email' : 'Request a new code'}</a>`
+  });
 }
 
 export function sessionsPage({ managed, signedOut, remembered, preview = false }) {

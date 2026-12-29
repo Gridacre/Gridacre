@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto';
+import { adminCard, adminModal, adminWorkspaceHead } from './admin-workspace.mjs';
 import { renderAdminNavigation } from '../../src/admin-shell.js';
 import { escape, investorAccountFrame } from './investor-dashboard-view.mjs';
 
@@ -16,6 +17,12 @@ const headers = {
   'content-security-policy': "default-src 'none'; style-src 'self'; img-src 'self'; font-src 'self'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'"
 };
 const label = { pending: 'Under review', approved: 'Verified', resubmit: 'New upload requested' };
+const setupCodes = new Set(['PGRST205', '42P01', '42501']);
+
+function needsIdentitySetup(error) {
+  return setupCodes.has(error?.code) ||
+    (String(error?.status ?? error?.statusCode) === '404' && /\bbucket not found\b/i.test(error?.message ?? ''));
+}
 
 async function run(query) {
   const { data, error } = await query;
@@ -62,6 +69,19 @@ function investorPage(review, notice = '') {
 }
 
 export async function investorIdentity(request, service, userId) {
+  try {
+    return await handleInvestorIdentity(request, service, userId);
+  } catch (error) {
+    if (!needsIdentitySetup(error)) throw error;
+    const html = investorAccountFrame('Identity verification', `<section class="login session-screen">
+      <h1>Identity verification</h1><div class="session-card"><h2>ID uploads are unavailable</h2>
+      <p role="status">Gridacre needs to finish setting up identity verification. You can return to your dashboard in the meantime.</p></div>
+      <p><a href="/dashboard">Back to dashboard</a></p></section>`, { footer: true });
+    return { html, status: 503 };
+  }
+}
+
+async function handleInvestorIdentity(request, service, userId) {
   const review = await run(service.from(table).select('status,review_note').eq('user_id', userId)
     .order('created_at', { ascending: false }).limit(1).maybeSingle());
   if (request.method !== 'POST') return { html: investorPage(review), status: 200 };
@@ -92,6 +112,33 @@ export async function investorIdentity(request, service, userId) {
 }
 
 export async function adminIdentity(request, service) {
+  try {
+    return await handleAdminIdentity(request, service);
+  } catch (error) {
+    if (!needsIdentitySetup(error)) throw error;
+    const html = identityAdminPage(`<section><h2>Finish setting up identity reviews</h2>
+      <p role="status">The identity review table or private document storage is unavailable to Gridacre.</p>
+      <p>Run <code>supabase/investor-identity.sql</code> in the SQL Editor for the Supabase project connected to this Netlify site. Apply <code>supabase/investor-dashboard.sql</code> first if investor accounts are new to that project.</p>
+      <p><a href="${adminIdentityPath}">Reload identity reviews</a></p></section>`);
+    return adminIdentityResponse(request, html, 503);
+  }
+}
+
+function identityAdminPage(content) {
+  return `<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Identity reviews | Gridacre</title>
+    <link rel="stylesheet" href="/style.css"><link rel="stylesheet" href="/theme.css">${adminWorkspaceHead}
+    <body class="editor theme-editor crm-shell admin-workspace">${renderAdminNavigation('identity')}<div class="crm-workspace"><main class="operations"><h1>Identity reviews</h1>
+    ${content}</main></div></body></html>`;
+}
+
+function adminIdentityResponse(request, html, status = 200) {
+  return new Response(request.method === 'HEAD' ? null : html, { status, headers: {
+    ...headers, 'content-type': 'text/html; charset=utf-8',
+    'content-security-policy': headers['content-security-policy'] + "; script-src 'self'; connect-src 'self'"
+  } });
+}
+
+async function handleAdminIdentity(request, service) {
   const url = new URL(request.url);
   const document = url.searchParams.get('document');
   if (document && ['GET','HEAD'].includes(request.method)) {
@@ -119,19 +166,27 @@ export async function adminIdentity(request, service) {
   const reviewStatus = url.searchParams.get('status') === 'approved' ? 'approved' : url.searchParams.get('status') === 'resubmit' ? 'resubmit' : 'pending';
   const rows = await run(service.from(table).select('id,user_id,status,created_at,review_note').eq('status', reviewStatus)
     .order('created_at', { ascending: false }).range(page * 25, page * 25 + 25));
-  const body = rows.slice(0,25).map(row => `<section>
-      <h2>${label[row.status]}</h2>
-      <p>${escape(row.created_at.slice(0,10))} · <a href="/admin/investors?view=accounts&amp;investor=${row.user_id}">View investor</a></p>
-      <p><a href="${adminIdentityPath}?document=${row.id}">Download ID photo</a></p>
-      ${row.review_note ? `<p>${escape(row.review_note)}</p>` : ''}
-      ${row.status === 'pending' ? `<form method="post" action="${adminIdentityPath}">
-      <input type="hidden" name="id" value="${row.id}"><label>Note to investor <textarea name="note" maxlength="500"></textarea></label>
-      <button name="status" value="approved">Approve</button><button name="status" value="resubmit">Request new upload</button></form>` : ''}
-    </section>`).join('') || '<p>No submissions in this view.</p>';
-  const paging = `<p>${page ? `<a href="?status=${reviewStatus}&amp;page=${page - 1}">Previous page</a>` : ''} ${rows.length > 25 ? `<a href="?status=${reviewStatus}&amp;page=${page + 1}">Next page</a>` : ''}</p>`;
-  const html = `<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Identity reviews | Gridacre</title>
-    <link rel="stylesheet" href="/style.css"><link rel="stylesheet" href="/theme.css">
-    <body class="editor theme-editor crm-shell">${renderAdminNavigation('identity')}<div class="crm-workspace"><main class="operations"><h1>Identity reviews</h1>
-    <p><a href="?status=pending">Under review</a> · <a href="?status=approved">Verified</a> · <a href="?status=resubmit">New upload requested</a></p>${body}${paging}</main></div></body></html>`;
-  return new Response(request.method === 'HEAD' ? null : html, { headers: { ...headers, 'content-type': 'text/html; charset=utf-8' } });
+  const list = rows.slice(0, 25);
+  const reviewUrl = (extra = {}) => adminIdentityPath + '?' + new URLSearchParams({
+    status: reviewStatus, page: String(page), ...extra
+  });
+  const selected = list.find(row => row.id === url.searchParams.get('review'));
+  const cards = list.map(row => adminCard({
+    href: reviewUrl({ review: row.id }), icon: 'document', title: 'Identity submission',
+    detail: 'Submitted ' + row.created_at.slice(0, 10), value: 'Open review',
+    status: label[row.status], tone: row.status === 'approved' ? 'good' : 'pending'
+  })).join('');
+  const modal = selected ? adminModal({ title: 'Identity submission', back: reviewUrl(), content: `
+    <section class="operations-card"><h2>${label[selected.status]}</h2>
+    <p>${escape(selected.created_at.slice(0,10))} · <a href="/admin/investors?view=accounts&amp;investor=${selected.user_id}">View investor</a></p>
+    <p><a href="${adminIdentityPath}?document=${selected.id}">Download ID photo</a></p>
+    ${selected.review_note ? `<p>${escape(selected.review_note)}</p>` : ''}</section>
+    ${selected.status === 'pending' ? `<form class="operations-form" method="post" action="${adminIdentityPath}">
+      <input type="hidden" name="id" value="${selected.id}"><label>Note to investor <textarea name="note" maxlength="500"></textarea></label>
+      <div class="operations-actions"><button class="cta green" name="status" value="approved">Approve</button><button class="cta pale" name="status" value="resubmit">Request new upload</button></div></form>` : ''}`
+  }) : '';
+  const paging = `<nav class="operations-pages" aria-label="Identity review pages">${page ? `<a href="${escape(reviewUrl({ page: String(page - 1) }))}">Previous page</a>` : ''} ${rows.length > 25 ? `<a href="${escape(reviewUrl({ page: String(page + 1) }))}">Next page</a>` : ''}</nav>`;
+  return adminIdentityResponse(request, identityAdminPage(`<nav class="theme-editor-nav" aria-label="Identity review status">
+    ${Object.entries(label).map(([key,title]) => `<a href="?status=${key}"${reviewStatus === key ? ' aria-current="page"' : ''}>${title}</a>`).join('')}</nav>
+    ${cards ? `<div class="admin-grid">${cards}</div>` : '<p>No submissions in this view.</p>'}${paging}${modal}`));
 }

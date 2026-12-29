@@ -193,12 +193,12 @@ The visual editor changes published portfolio descriptions. Configure actual ord
 
 ## Visual website editor
 
-Open **Visual website editor** in `/admin` and select the Homepage, Open Portfolios, a portfolio, Annual Reports, Careers, or Reviews. Click a highlighted value on the page or use **Edit this section**. Apply changes to the draft, review them, and use **Publish changes** when ready.
+Open **Website editor** in the admin navigation and select a page card. The actual page opens in a dialog. Click a highlighted value, choose **Done** to update the draft, and use **Publish changes** when ready. **Close page** returns to the page grid.
 
 - Open portfolios controls which published portfolio cards appear in public listings. The public count follows the list. Actual offering availability and eligibility are controlled in **Offerings**.
 - Portfolio return and invested figures share their published values between the public cards and portfolio details. Calculated targets, actual investor holdings, and earnings use their own data.
 - Upload a PDF in **Annual Reports** and apply the draft to see its cover card before publishing.
-- Run [supabase/career-applications.sql](supabase/career-applications.sql) once in Supabase SQL Editor to accept name-only applications. **Careers → Edit this section → Latest applications** shows the most recent submissions to signed-in editors.
+- Run [supabase/career-applications.sql](supabase/career-applications.sql) once in Supabase SQL Editor to accept name-only applications. In the Careers preview, open the job posting section and use **Latest applications** to see recent submissions.
 - Add or remove reviews under **Reviews**. Published reviews are served by Gridacre.
 
 **Portfolio returns.** In the Homepage preview, use **Edit portfolio returns** to change a published portfolio IRR. You can also click a highlighted IRR directly on an Open Portfolios card. Both edit the same portfolio detail record. Clear an override to restore the supplied figure.
