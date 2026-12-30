@@ -3,6 +3,7 @@ import { renderSiteIcons } from '../src/site-icons.js';
 import { productionBars } from '../netlify/lib/investor-catalog.mjs';
 import referenceCatalog from '../netlify/lib/investor-catalog-data.mjs';
 import { dashboardRedirects } from '../netlify/lib/dashboard-paths.mjs';
+import { canIndexPublicPages, preservePublicPageDiscovery, publicGuides, renderGuide, robotsTxt, sitemapXml, updateHomepageMetadataInBundle } from './public-discovery.mjs';
 import { cp, mkdir, readFile, readdir, rename, rm, writeFile } from 'node:fs/promises';
 import { createHash } from 'node:crypto';
 import { gzipSync } from 'node:zlib';
@@ -11,6 +12,7 @@ const root = new URL('../', import.meta.url);
 const file = relative => new URL(relative, root);
 const read = relative => readFile(file(relative), 'utf8');
 const netlify = process.argv.includes('--netlify');
+const indexPublicPages = netlify && canIndexPublicPages(process.env.CONTEXT, process.env.URL);
 const maintenanceMode = netlify && process.env.GRIDACRE_MAINTENANCE_MODE === 'true';
 const digest = bytes => createHash('sha256').update(bytes).digest('hex').slice(0, 20);
 
@@ -27,9 +29,14 @@ await cp(file('public-handoff/'), file('dist/public/'), {
 // The handoff HTML references the original hashed bundle name. Re-fingerprint the
 // locally patched entry so browsers fetch the updated loader after a deployment.
 const handoffEntry = 'index_143a2918edc47b158957.js';
-const handoffEntryHash = digest(await readFile(file('dist/public/' + handoffEntry))).slice(0, 16);
+const handoffEntryPath = file('dist/public/' + handoffEntry);
+if (indexPublicPages) {
+  const entry = await readFile(handoffEntryPath, 'utf8');
+  await writeFile(handoffEntryPath, updateHomepageMetadataInBundle(entry));
+}
+const handoffEntryHash = digest(await readFile(handoffEntryPath)).slice(0, 16);
 const versionedHandoffEntry = 'index_gridacre_' + handoffEntryHash + '.js';
-await rename(file('dist/public/' + handoffEntry), file('dist/public/' + versionedHandoffEntry));
+await rename(handoffEntryPath, file('dist/public/' + versionedHandoffEntry));
 // Fingerprint locally changed webpack chunks and the runtime that points to them.
 const patchedChunks = {
   77: '774c0cfde83f1f809574',
@@ -62,6 +69,7 @@ const handoffPages = (await readdir(file('public-handoff/'), { recursive: true }
 await Promise.all(handoffPages.map(async path => {
   const html = await read('dist/public/' + path);
   let updated = html.replaceAll(handoffEntry, versionedHandoffEntry).replaceAll(handoffRuntime, versionedRuntime);
+  updated = preservePublicPageDiscovery(path, updated, { indexPublicPages });
   // The navigation can mount before the article loads. Keep the static
   // content and its anchors until the client has rendered an article title.
   if (updated.includes('id="article-post-static-fallback"')) {
@@ -80,6 +88,10 @@ for (const row of publicFixtureRows) {
 await mkdir(file('dist/public/public-queries/'), { recursive: true });
 await Promise.all([...fixturesByOperation].map(([name, rows]) =>
   writeFile(file('dist/public/public-queries/' + name + '.json'), JSON.stringify(rows))));
+const handoffSupport = await read('dist/public/private-site.js');
+await writeFile(file('dist/public/private-site.js'), handoffSupport.replace(
+  'const fixtureNames = null;', 'const fixtureNames = new Set(' + JSON.stringify([...fixturesByOperation.keys()]) + ');'
+));
 await writeFile(file('dist/public/public-portfolio-returns.json'), JSON.stringify(Object.fromEntries(
   (publicFixtureRows.find(row => row.response?.data?.allPublicNonClosedPortfolios)?.response.data.allPublicNonClosedPortfolios ?? [])
     .map(({ id, realizedIRR }) => [id, realizedIRR])
@@ -93,7 +105,20 @@ await writeFile(file('dist/public/_headers'), `/${versionedHandoffEntry}
 `);
 await cp(file('public/support/'), file('dist/public/support/'), { recursive: true });
 await cp(file('public/dashboard-design/'), file('dist/public/dashboard-design/'), { recursive: true });
+await cp(file('public/seo-guide.css'), file('dist/public/seo-guide.css'));
+await Promise.all(publicGuides.map(async guide => {
+  const path = file('dist/public' + guide.path);
+  await mkdir(path, { recursive: true });
+  await writeFile(new URL('index.html', path), renderGuide(guide, { preview: !indexPublicPages }));
+}));
 if (netlify) {
+  if (indexPublicPages) {
+    await writeFile(file('dist/public/robots.txt'), robotsTxt);
+    await writeFile(file('dist/public/sitemap.xml'), sitemapXml);
+  } else {
+    await rm(file('dist/public/robots.txt'), { force: true });
+    await rm(file('dist/public/sitemap.xml'), { force: true });
+  }
   await writeFile(file('dist/public/_redirects'), [...dashboardRedirects]
     .map(([from, to]) => `${from} ${to} 302!`).join('\n') + '\n');
 }

@@ -1,0 +1,16 @@
+:root { color-scheme: light; }
+* { box-sizing: border-box; }
+body { margin: 0; background: #fff; color: #17251f; font: 16px/1.62 system-ui, sans-serif; }
+.guide-shell { width: min(100% - 36px, 668px); margin-inline: auto; }
+header.guide-shell { padding-block: 22px 14px; }
+header img { display: block; object-fit: contain; }
+main.guide-shell { padding-bottom: 48px; }
+h1 { font-size: clamp(27px, 5vw, 43px); line-height: 1.13; letter-spacing: -.035em; margin: 18px 0 14px; }
+h2 { font-size: 1.24rem; line-height: 1.3; margin: 28px 0 8px; }
+p { margin: 0 0 12px; }
+.guide-intro { color: #4a5d53; font-size: 1.08rem; }
+ul { margin: 0 0 16px; padding-left: 20px; }
+li { margin: 5px 0; }
+a { color: #1d5841; text-underline-offset: 3px; }
+a:focus-visible { outline: 2px solid #286848; outline-offset: 4px; }
+.guide-cta { display: inline-flex; min-height: 44px; align-items: center; padding: 0 15px; border-radius: 8px; background: #12362a; color: #fff; text-decoration: none; }

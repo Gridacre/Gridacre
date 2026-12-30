@@ -27,6 +27,8 @@
   document.head.append(managedScript);
 
   const localFetch = window.fetch.bind(window);
+  // The build replaces null with the names of the fixture files it emitted.
+  const fixtureNames = null;
   const originalHosts = new Set(['energea.com', 'www.energea.com']);
   const canonicalize = value => {
     if (Array.isArray(value)) return value.map(canonicalize);
@@ -251,6 +253,7 @@
 
   function fixtures(query) {
     const name = /^\s*query\s+([_A-Za-z]\w*)/.exec(query)?.[1] || 'anonymous';
+    if (fixtureNames && !fixtureNames.has(name)) return new Map();
     if (!fixtureRequests.has(name)) {
       const request = localFetch('/public-queries/' + name + '.json', { signal: AbortSignal.timeout(8000) })
         .then(response => response.ok ? response.json() : [])
@@ -275,6 +278,11 @@
     if (raw.startsWith('#') || /^(mailto:|tel:|data:|blob:)/i.test(raw)) return;
     let url;
     try { url = new URL(raw, document.baseURI); } catch { return; }
+    if (url.origin === location.origin && /^\/cdn-cgi\/l\/email-protection\/?$/.test(url.pathname)) {
+      anchor.setAttribute('href', 'mailto:support@gridacre.xyz');
+      if (anchor.textContent.trim() === '[email protected]') anchor.textContent = 'support@gridacre.xyz';
+      return;
+    }
     if (originalHosts.has(url.hostname) || url.origin === location.origin) {
       const href = sitePath(url);
       if (href !== raw) anchor.setAttribute('href', href);

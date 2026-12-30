@@ -302,6 +302,14 @@ test('signup requires age confirmation, accepts an email code, and opens the cry
   assert.equal(rejected.headers.get('x-gridacre-form-confirmed'), null);
 
   const cookies = opened.headers.getSetCookie().map(cookie => cookie.split(';')[0]).join('; ');
+  const signedOutReceipt = await get('/dashboard/deposits?asset=usdc&receipt=1');
+  assert.equal(signedOutReceipt.headers.get('location'), '/investor/login');
+  const depositCookie = signedOutReceipt.headers.getSetCookie()
+    .find(cookie => cookie.startsWith('__Host-gridacre-deposit-receipt='));
+  assert.match(depositCookie, /^__Host-gridacre-deposit-receipt=usdc;.*HttpOnly; Secure/);
+  const resumed = await get('/investor/login', { cookie: cookies + '; ' + depositCookie.split(';')[0] });
+  assert.equal(resumed.headers.get('location'), '/dashboard/deposits?asset=usdc&receipt=1#crypto-history-title');
+  assert.ok(resumed.headers.getSetCookie().some(cookie => cookie.startsWith('__Host-gridacre-deposit-receipt=; Max-Age=0')));
   const dashboard = await get('/dashboard', { cookie: cookies });
   assert.equal(dashboard.status, 200);
   assert.equal((await get('/investor/login', { cookie: cookies })).headers.get('location'), '/dashboard');

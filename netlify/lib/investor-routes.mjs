@@ -12,12 +12,14 @@ import { createSessionClient, readCookie, cookieSecurity } from './session.mjs';
 import { cryptoDepositBody } from './investor-crypto-view.mjs';
 import { cryptoDestinations } from './crypto-destinations.mjs';
 import { submitCryptoDeposit } from './crypto-deposit-request.mjs';
+import { depositReceiptPath } from './deposit-email.mjs';
 import { investorLightPage, lightInvestorRoutes } from './investor-light-view.mjs';
 import { investorActivityCsv, investorLoginPage, investorSignupPage, investorVerifyPage, recentAccountActivity } from './investor-dashboard-view.mjs';
 
 const accessName = '__Host-gridacre-investor-access';
 const refreshName = '__Host-gridacre-investor-refresh';
 const withdrawalReceiptName = '__Host-gridacre-withdrawal-receipt';
+const depositReceiptName = '__Host-gridacre-deposit-receipt';
 const receiptId = /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i;
 const routes = new Set([...Object.keys(lightInvestorRoutes), identityPath, earningsPath, '/api/investor-session', '/dashboard/activity.csv', '/investor/login', '/investor/logout', '/investor/signup', '/investor/verify-email', magicConfirmPath, manageSessionsPath]);
 const magicRoutes = new Set(['/investor/signup', '/investor/login', magicConfirmPath]);
@@ -55,8 +57,12 @@ function redirect(request, location, cookies = []) {
 
 function redirectAfterSignIn(request, cookies) {
   const id = readCookie(request,withdrawalReceiptName);
-  const location = receiptId.test(id || '') ? earningsPath + '?view=withdraw&request=' + id : '/dashboard';
-  const session = location === '/dashboard' ? cookies : [...cookies, withdrawalReceiptName + '=; Max-Age=0' + cookieSecurity];
+  const asset = readCookie(request,depositReceiptName);
+  const location = receiptId.test(id || '') ? earningsPath + '?view=withdraw&request=' + id :
+    cryptoDestinations.some(item => item.id === asset) ? depositReceiptPath(asset) : '/dashboard';
+  const session = [...cookies];
+  if (id) session.push(withdrawalReceiptName + '=; Max-Age=0' + cookieSecurity);
+  if (asset) session.push(depositReceiptName + '=; Max-Age=0' + cookieSecurity);
   return wantsFormFeedback(request)
     ? reply(request, JSON.stringify({ location }), 200, 'application/json; charset=utf-8', formConfirmed, session)
     : redirect(request, location, session);
@@ -317,6 +323,15 @@ export function createInvestorRoutes(url, key, { cryptoEnabled = false, earnings
         const id = params.get('request');
         if (params.get('view') === 'withdraw' && receiptId.test(id || '')) {
           cookies.push(withdrawalReceiptName + '=' + id + '; Max-Age=1800' + cookieSecurity);
+          cookies.push(depositReceiptName + '=; Max-Age=0' + cookieSecurity);
+        }
+      }
+      if (method === 'GET' && depositRoute && cryptoEnabled) {
+        const params = new URL(request.url).searchParams;
+        const asset = params.get('asset');
+        if (params.get('receipt') === '1' && cryptoDestinations.some(item => item.id === asset)) {
+          cookies.push(depositReceiptName + '=' + asset + '; Max-Age=1800' + cookieSecurity);
+          cookies.push(withdrawalReceiptName + '=; Max-Age=0' + cookieSecurity);
         }
       }
       return redirect(request,'/investor/login',cookies);
