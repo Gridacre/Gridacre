@@ -2,8 +2,9 @@ import shell from './handoff-shell.mjs';
 import { handoffSolarProjects, measureSolarImpact } from './solar-model.mjs';
 import { measureAccount } from './investor-metrics.mjs';
 import { accountTimeline } from './investor-timeline.mjs';
-import { escape, pageLoader, pageLoaderHead, recentAccountActivity } from './investor-dashboard-view.mjs';
+import { balanceMarkup, escape, pageLoader, pageLoaderHead, recentAccountActivity } from './investor-dashboard-view.mjs';
 import { icon } from './investor-navigation.mjs';
+import { withdrawalHistoryPath } from './manual-earnings.mjs';
 import { dashboardBrandBar, dashboardMenuAssets, renderDashboardMenu } from './dashboard-menu.mjs';
 
 const cents = value => value == null ? null : String(value);
@@ -58,9 +59,18 @@ export function renderHandoffDashboard(snapshot, { features, wallet, account } =
   };
   const name = snapshot.profile?.display_name?.trim().split(/\s+/, 1)[0];
   const activity = recentAccountActivity(snapshot, { limit: 3 }).rows;
+  // The wallet ledger lists crypto withdrawals only once they are marked Sent.
+  const withdrawn = snapshot.cash_activity_unavailable || !Array.isArray(snapshot.cash_activity)
+    ? null
+    : snapshot.cash_activity.reduce((total, event) =>
+      event.kind === 'crypto_withdrawal' ? total - BigInt(event.usd_cents) : total, 0n);
   const slots = {
     greeting: name ? 'Welcome, ' + escape(name) : 'Welcome',
     accountData: JSON.stringify(model).replaceAll('<', '\\u003c'),
+    withdrawnTile: features?.earnings ? `<div class="summary-withdrawn" data-withdrawn-tile${account === 'ira' && ira && !wallet ? ' hidden' : ''}>
+      <dt><a href="${escape(withdrawalHistoryPath)}" aria-describedby="total-withdrawn">Total withdrawn</a></dt>
+      <dd id="total-withdrawn"><span>${balanceMarkup(withdrawn)}</span>${icon('chevron')}</dd>
+    </div>` : '',
     brandBar: dashboardBrandBar(),
     menuAssets: dashboardMenuAssets, loaderHead: pageLoaderHead, loader:pageLoader,
     accountMenu: renderDashboardMenu({ features, activityRows: activity }),

@@ -331,6 +331,14 @@ function openCheckout(dialog, trigger) {
     dialog.querySelector('h2')?.focus({ preventScroll: true });
   } else {
     dialog.showModal();
+    if (!matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      const from = trigger.getBoundingClientRect();
+      const to = dialog.getBoundingClientRect();
+      dialog.animate([{
+        transform:`translateY(${from.top + from.height / 2 - to.top - to.height / 2}px) scale(.91)`,
+        opacity:.5
+      },{transform:'none',opacity:1}],{duration:270,easing:'cubic-bezier(.22,1,.36,1)'});
+    }
   }
 }
 
@@ -401,6 +409,7 @@ if (checkoutSlot) {
     const panels = [...orderForm.querySelectorAll('[data-offering-list]')];
     const initial = orderForm.elements.view.value;
     let current = links.findIndex(link => link.dataset.offeringTab === initial);
+    tabs.dataset.activeTab = String(Math.max(0,current));
     let slide;
     const reduced = matchMedia('(prefers-reduced-motion: reduce)');
 
@@ -429,6 +438,7 @@ if (checkoutSlot) {
         });
       }
       current = next;
+      tabs.dataset.activeTab = String(next);
       updateOrder();
     }
 

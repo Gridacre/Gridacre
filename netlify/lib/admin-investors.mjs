@@ -1,5 +1,5 @@
 import { renderAdminNavigation } from '../../src/admin-shell.js';
-import { adminCard, adminModal, adminWorkspaceHead } from './admin-workspace.mjs';
+import { adminCard, adminModal, adminWorkspaceHead, instantPayoutControl } from './admin-workspace.mjs';
 import { cryptoDestinations } from './crypto-destinations.mjs';
 import { escape, money, moneyDisplayHead, pageLoaderHead, pageLoader } from './investor-dashboard-view.mjs';
 
@@ -60,8 +60,8 @@ function date(value) {
   return value ? new Date(value).toISOString().slice(0, 10) : '—';
 }
 
-function decisions(row, values = {}) {
-  const action = adminInvestorsPath + '?deposit=' + row.id;
+function decisions(url, values = {}) {
+  const action = escape(url.pathname + url.search);
   return `<form class="operations-card operations-form" action="${action}" method="post">
 <h3>Review decision</h3>
 <p>Before approving, confirm the network, receiving address, token, amount, and that the investor sent the transfer.</p>
@@ -72,18 +72,18 @@ function decisions(row, values = {}) {
 <button class="cta pale" name="decision" value="reject">Reject deposit</button></div></form>`;
 }
 
-function detail(row, account, values) {
+function detail(row, account, values, url) {
   const asset = cryptoDestinations.find(item => item.id === row.asset);
-  return `<section class="operations-card"><h2>${escape(asset?.asset)} deposit <small>${statuses[row.status]}</small></h2>
+  return `<section class="operations-card"><h2 class="deposit-review-title">${escape(asset?.asset)} deposit <span class="crm-badge crm-${row.status}">${statuses[row.status]}</span></h2>
 <dl class="operations-details">
-<div><dt>Investor</dt><dd><a href="${adminInvestorsPath}?view=accounts&amp;tab=deposits&amp;investor=${row.user_id}">${escape(account?.email || row.user_id)}</a></dd></div>
+<div><dt>Investor</dt><dd><a data-admin-open href="${adminInvestorsPath}?view=accounts&amp;tab=deposits&amp;investor=${row.user_id}">${escape(account?.email || row.user_id)}</a></dd></div>
 <div><dt>Network</dt><dd>${escape(asset?.network)}</dd></div><div><dt>Reported amount</dt><dd>${row.reported_amount ? escape(row.reported_amount) + ' ' + escape(asset?.asset) : '—'}</dd></div>
 <div><dt>Submitted</dt><dd>${date(row.created_at)}</dd></div>
 <div><dt>Transaction ID</dt><dd><code>${escape(row.txid)}</code></dd></div>
 ${row.status !== 'pending' ? `<div><dt>Reviewed</dt><dd>${date(row.reviewed_at)}</dd></div>
 <div><dt>Approved USD credit</dt><dd>${row.credited_cents == null ? '—' : money(BigInt(row.credited_cents))}</dd></div>
 <div><dt>Review note</dt><dd>${escape(row.verification_note)}</dd></div>` : ''}</dl></section>
-${row.status === 'pending' ? decisions(row, values) : ''}`;
+${row.status === 'pending' ? decisions(url, values) : ''}`;
 }
 
 function creditCents(input) {
@@ -113,9 +113,13 @@ async function depositDetail(request, client, id, url, index) {
   const account = await accountById(client, row.user_id);
   const back = new URL(url);
   back.searchParams.delete('deposit');
-  const render = (notice = '', values, status) => deposits(request, client, back, index, adminModal({
-    title: 'Deposit review', back: back.pathname + back.search, content: notice + detail(row, account, values)
-  }), status);
+  const fromAccount = back.searchParams.get('view') === 'accounts' && back.searchParams.get('investor') === row.user_id;
+  if (fromAccount) back.searchParams.set('tab', 'deposits');
+  const render = (notice = '', values, status) => {
+    const modal = adminModal({title: 'Deposit review', icon: 'wallet',
+      back: back.pathname + back.search, content: notice + detail(row, account, values, url)});
+    return fromAccount ? page(request, `<h1>Investors</h1>${modal}`, status) : deposits(request, client, back, index, modal, status);
+  };
   if (request.method !== 'POST') return render();
   if (row.status !== 'pending') return render('<p role="alert">This deposit has already been reviewed.</p>', undefined, 409);
 
@@ -131,13 +135,13 @@ async function depositDetail(request, client, id, url, index) {
   const { error } = await client.rpc('gridacre_review_crypto_deposit', {
     p_id: id, p_credited_cents: cents, p_verification_note: note
   });
-  if (!error) return redirect(adminInvestorsPath + '?deposit=' + id);
+  if (!error) return redirect(url.pathname + url.search);
   if (error.code === '23505') {
     return render('<p class="operations-alert" role="alert">This transaction has already been credited. Review the claim before taking another action.</p>', { credit, note }, 409);
   }
   if (error.code === 'P0001') {
     const latest = await find();
-    if (!latest || latest.status !== 'pending') return redirect(adminInvestorsPath + '?deposit=' + id);
+    if (!latest || latest.status !== 'pending') return redirect(url.pathname + url.search);
   }
   throw error;
 }
@@ -220,16 +224,28 @@ async function submitPaidDividend(request, client, id, url, form, { dividendOper
   return redirect(back + '&dividend=' + data);
 }
 
+async function investorProfile(client, id) {
+  const result = await client.from('gridacre_investors').select('user_id,instant_payout_paused').eq('user_id', id).maybeSingle();
+  if (result.error?.code === '42703' || result.error?.code === 'PGRST204') {
+    return run(client.from('gridacre_investors').select('user_id').eq('user_id', id).maybeSingle());
+  }
+  return run(result);
+}
+
 async function investorDetail(request, client, id, url, options) {
   const [account, profile] = await Promise.all([
     accountById(client, id),
-    run(client.from('gridacre_investors').select('user_id').eq('user_id', id).maybeSingle())
+    investorProfile(client, id)
   ]);
   if (!account) return page(request, '<p>Investor account not found.</p>', 404);
   if (request.method === 'POST') {
     const form = await formData(request);
     if (form?.get('action') === 'paid-dividend' && profile && options.dividendOperator) {
       return submitPaidDividend(request, client, id, url, form, options);
+    }
+    if (form?.get('action') === 'instant-payout' && profile && ['pause','resume'].includes(form.get('setting'))) {
+      await run(client.rpc('gridacre_set_instant_payout_pause', {p_user:id,p_paused:form.get('setting') === 'pause'}));
+      return redirect(accountUrl(url, {tab:'overview'}));
     }
     if (form?.get('action') !== 'enroll' || !account.email_confirmed_at) {
       return page(request, '<p role="alert">Only a confirmed Supabase account can be enrolled.</p>', 400);
@@ -252,9 +268,9 @@ async function investorDetail(request, client, id, url, options) {
       .eq('user_id', id).order('created_at', { ascending: false }).order('id').range(offset, offset + pageSize));
     records = `<h2 class="crm-record-title">Deposits</h2><ol class="crm-records">${items.slice(0, pageSize).map(item => {
       const asset = item.asset.toUpperCase();
-      return `<li><span class="crm-asset" aria-hidden="true">${escape(asset)}</span><div><strong>${item.reported_amount ? escape(item.reported_amount) + ' ' : ''}${escape(asset)}</strong>
+      return `<li><span class="crm-asset" aria-hidden="true">${asset === 'USDC' ? '$' : asset === 'USDT' ? 'T' : '&#8383;'}</span><div class="crm-deposit-amount"><strong>${item.reported_amount ? escape(item.reported_amount) + ' ' : ''}${escape(asset)}</strong>
 <small>${date(item.created_at)}${item.credited_cents == null ? '' : ' · ' + money(BigInt(item.credited_cents))}</small></div>
-<span class="crm-badge crm-${item.status}">${statuses[item.status]}</span><a class="cta ${item.status === 'pending' ? 'green' : 'pale'}" href="${adminInvestorsPath}?deposit=${item.id}">${item.status === 'pending' ? 'Review deposit' : 'View deposit'}</a></li>`;
+<span class="crm-badge crm-${item.status}">${statuses[item.status]}</span><a class="crm-deposit-action" data-admin-open href="${escape(accountUrl(url, { tab:'deposits' }) + '&deposit=' + item.id)}"><span>${item.status === 'pending' ? 'Review deposit' : 'View deposit'}</span></a></li>`;
     }).join('')}</ol>${items.length ? '' : '<p class="crm-empty">No deposits recorded.</p>'}`;
   } else if (tab === 'activity') {
     if (profile) items = await run(client.from('gridacre_investor_activity').select('source_id,portfolio_id,executed_on,kind,usd_cents')
@@ -267,6 +283,7 @@ async function investorDetail(request, client, id, url, options) {
 <div><dt>Email</dt><dd>${escape(account.email)}</dd></div><div><dt>User UID</dt><dd><code>${id}</code></dd></div>
 <div><dt>Joined</dt><dd>${date(account.created_at)}</dd></div>
 <div><dt>Email status</dt><dd>${account.email_confirmed_at ? 'Confirmed' : 'Awaiting confirmation'}</dd></div></dl>
+${typeof profile?.instant_payout_paused === 'boolean' ? instantPayoutControl(profile.instant_payout_paused, accountUrl(url, {tab:'overview'})) : ''}
 ${!profile && account.email_confirmed_at ? `<form action="${escape(accountUrl(url))}" method="post"><button class="cta green" name="action" value="enroll">Enroll investor</button></form>` : ''}</section>`;
   }
   const recordPage = value => {
@@ -275,14 +292,14 @@ ${!profile && account.email_confirmed_at ? `<form action="${escape(accountUrl(ur
     return escape(next.pathname + next.search);
   };
   const content = !profile && tab !== 'overview' ? `<p class="crm-empty"><a href="${escape(accountUrl(url, { tab: 'overview' }))}">Open account details to manage enrollment</a></p>` : '';
-  return `<article class="crm-profile"><header class="crm-identity"><span class="crm-avatar crm-profile-avatar" aria-hidden="true">${initials(name)}</span>
+  return `<article class="crm-profile" data-investor-profile="${id}"><header class="crm-identity"><span class="crm-avatar crm-profile-avatar" aria-hidden="true">${initials(name)}</span>
 <div><h2>${escape(name)}</h2>${account.email && name !== account.email ? `<p>${escape(account.email)}</p>` : ''}</div>
 <span class="crm-badge crm-${profile ? 'approved' : 'pending'}">${profile ? 'Enrolled' : 'Enrollment required'}</span></header>
-<nav class="crm-segmented" aria-label="Investor profile">${Object.entries(tabs).map(([key, label]) =>
+<nav class="crm-segmented" data-selected-tab="${tab}" aria-label="Investor profile"><span class="crm-tab-highlight" aria-hidden="true"></span>${Object.entries(tabs).map(([key, label]) =>
     `<a href="${escape(accountUrl(url, { tab: key }))}"${tab === key ? ' aria-current="page"' : ''} data-admin-open>${label}</a>`).join('')}</nav>
-${content}${records}<nav class="operations-pages" aria-label="Account record pagination">
-${index > 1 ? `<a href="${recordPage(index - 1)}">Previous page</a>` : ''}
-${items.length > pageSize ? `<a href="${recordPage(index + 1)}">Next page</a>` : ''}</nav></article>`;
+<div class="crm-tab-view"><div class="crm-tab-track"><div class="crm-tab-page">${content}${records}<nav class="operations-pages" aria-label="Account record pagination">
+${index > 1 ? `<a data-admin-open href="${recordPage(index - 1)}">Previous page</a>` : ''}
+${items.length > pageSize ? `<a data-admin-open href="${recordPage(index + 1)}">Next page</a>` : ''}</nav></div></div></div></article>`;
 }
 
 async function investors(request, client, url, index, id, options) {
@@ -311,13 +328,14 @@ export async function adminInvestors(request, client, options = {}) {
   const accountView = url.searchParams.get('view') === 'accounts';
   const index = Number(url.searchParams.get('page') || '1');
   const read = request.method === 'GET' || request.method === 'HEAD';
-  const id = accountView ? account : deposit;
+  const id = deposit ?? (accountView ? account : null);
   if (id !== null && !uuid.test(id)) return page(request, '<p>Enter a valid record ID.</p>', 400);
   if (!Number.isSafeInteger(index) || index < 1 || index > 10000) return page(request, '<p>Invalid page number.</p>', 400);
   if (!read && (request.method !== 'POST' || !id)) return page(request, '<p>Method not allowed.</p>', 405);
   try {
+    if (deposit) return await depositDetail(request, client, deposit, url, index);
     if (accountView) return read ? await investors(request, client, url, index, account, options) : await investorDetail(request, client, account, url, options);
-    return deposit ? await depositDetail(request, client, deposit, url, index) : await deposits(request, client, url, index);
+    return await deposits(request, client, url, index);
   } catch (error) {
     if (['42P01', '42703', 'PGRST202', 'PGRST204', 'PGRST205'].includes(error.code)) {
       const migration = accountView && error.code === 'PGRST202'

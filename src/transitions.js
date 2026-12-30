@@ -19,7 +19,7 @@ if (loader && (isInvestorDashboardLoader || !matchMedia('(prefers-reduced-motion
   function showPendingLoader(event) {
     const link = event.target.closest?.('a[href]');
     if (!link || event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey ||
-        event.shiftKey || event.altKey || link.hasAttribute('download') || (link.target && link.target !== '_self')) return;
+        event.shiftKey || event.altKey || link.hasAttribute('download') || link.hasAttribute('data-no-page-loader') || (link.target && link.target !== '_self')) return;
 
     const next = new URL(link.href, location.href);
     if (next.origin !== location.origin || /^\/(assets|api)\//.test(next.pathname)) return;
@@ -52,7 +52,7 @@ if (loader && (isInvestorDashboardLoader || !matchMedia('(prefers-reduced-motion
     const form = event.target;
     const action = event.submitter?.getAttribute('formaction') || form.getAttribute('action');
     const method = event.submitter?.getAttribute('formmethod') || form.method;
-    if (method?.toLowerCase() !== 'post' || (form.target && form.target !== '_self')) return;
+    if (event.defaultPrevented || form.hasAttribute('data-form-feedback') || method?.toLowerCase() !== 'post' || (form.target && form.target !== '_self')) return;
     if (new URL(action || location.href, location.href).origin === location.origin) queueLoading(event);
   });
   addEventListener('pagehide', reset);
@@ -60,8 +60,16 @@ if (loader && (isInvestorDashboardLoader || !matchMedia('(prefers-reduced-motion
   window.navigation?.addEventListener('navigateerror', reset);
   if (isInvestorDashboardLoader) window.navigation?.addEventListener('navigate', event => {
     const next = new URL(event.destination.url);
-    if (event.destination.sameDocument || event.downloadRequest != null || next.origin !== location.origin) return;
+    if (event.sourceElement?.closest?.('[data-no-page-loader]') || event.destination.sameDocument || event.downloadRequest != null || next.origin !== location.origin) return;
+    if (next.pathname.endsWith('/dashboard/earnings') && next.pathname === location.pathname) return;
     if (!/^\/(?:dashboard|investor)(?:[/?]|$)/.test(next.pathname)) return;
     queueLoading(event, true);
   });
 }
+
+document.addEventListener('invalid', event => {
+  if (event.target.closest?.('[data-form-feedback]') || matchMedia('(prefers-reduced-motion: reduce)').matches || !event.target.animate) return;
+  if (event.target.getAnimations().some(animation => animation.id === 'gridacre-invalid')) return;
+  const shake = event.target.animate([{transform:'translateX(0)'},{transform:'translateX(-3px)'},{transform:'translateX(3px)'},{transform:'translateX(0)'}],{duration:220});
+  shake.id = 'gridacre-invalid';
+}, true);

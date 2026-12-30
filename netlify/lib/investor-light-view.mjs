@@ -1,3 +1,4 @@
+import { formFeedbackHead } from './form-feedback.mjs';
 import { defaultMonthlyRate } from './calculator-settings.mjs';
 import { corePortfolios as core } from '../../src/builder.js';
 import { dashboardBrandBar, dashboardMenuAssets, dashboardMenuStyles, renderDashboardMenu } from './dashboard-menu.mjs';
@@ -325,7 +326,7 @@ function dividends(paths, snapshot) {
     <div class="dividend-icons">${accountMark()}<span>${glyph('stack')}</span></div>
     <h1 class="dividend-received">${dividendHeadline(snapshot, model.dividends)}</h1>
     <div class="dividend-tiles">${[['Automatically reinvested',model.reinvested],['Paid in cash',model.cashDividends]].map(([label,value]) => `<article><div class="impact-glyph">${glyph('bolt')}</div><strong>${balanceMarkup(value)}</strong><span>${label}</span></article>`).join('')}</div>
-    ${snapshot.dividendReinvestmentAvailable ? `<a class="dividend-settings-entry" href="${dividendReinvestmentPath}"><span class="impact-glyph">${icon('repeat')}</span>Auto reinvest dividends${icon('chevron')}</a>` : ''}
+    ${snapshot.dividendReinvestmentAvailable ? `<a class="dividend-settings-entry" href="${dividendReinvestmentPath}"><span class="impact-glyph">${icon('repeat')}</span><strong class="dividend-count">Auto reinvest dividends</strong>${icon('chevron')}</a>` : ''}
     ${snapshot.manual_earnings ? `<p>Earnings payouts credited separately to your wallet: <strong>${balanceMarkup(model.earningsPaid)}</strong>. <a href="/dashboard/earnings">View earnings and withdrawals</a></p>` : ''}
     <p>Dividends are calculated from your portfolio’s project revenue after operating expenses and management fees. The dividend amount is shared among shareholders based on the number of shares held.</p>
     <p>If you reinvest dividends, the amount is used to purchase additional shares. Cash dividends are paid into your account.</p>
@@ -411,11 +412,12 @@ export function investorLightPage(snapshot, { screen = 'home', page = 1, preview
   if (preview || snapshot.manual_earnings) menuLinks.push(['Earnings and withdrawals', preview ? '/dashboard-earnings.html' : '/dashboard/earnings']);
   return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="robots" content="noindex,nofollow"><title>${title} | Gridacre</title>
-  <link rel="stylesheet" href="/support/chat.css"><script type="module" src="/support/chat.js?v=checkout-review"></script><link rel="stylesheet" href="/investor-dashboard.css"><link rel="stylesheet" href="/investor-navigation.css"><link rel="stylesheet" href="/investor-light-dashboard.css?v=light-dividend-settings">
+  ${screen === 'dividends' && snapshot.dividendReinvestment ? '<script src="/dividend-preferences.js?v=1"></script>' : ''}
+  <link rel="stylesheet" href="/support/chat.css"><script type="module" src="/support/chat.js?v=checkout-review"></script><link rel="stylesheet" href="/investor-dashboard.css?v=checkout-scroll"><link rel="stylesheet" href="/investor-navigation.css"><link rel="stylesheet" href="/investor-light-dashboard.css?v=deposit-transfer">
   ${sharedMenu ? dashboardMenuAssets : dashboardMenuStyles}
-  <script src="/investor-navigation.js" defer></script><script src="/investor-dashboard.js" defer></script><script type="module" src="/investor-light-dashboard.js?v=checkout-review"></script>
+  <script src="/investor-navigation.js" defer></script><script src="/investor-dashboard.js" defer></script><script type="module" src="/investor-light-dashboard.js?v=payout-workflow"></script>
   ${screen === 'assets' || screen === 'home' && (!preview || !phone) ? '<script type="module" src="/globe.js"></script>' : ''}
-  ${screen === 'deposits' ? '<script src="/investor-crypto.js" defer></script>' : ''}${moneyDisplayHead}${pageLoaderHead}</head>
+  ${screen === 'deposits' ? '<script src="/investor-crypto.js?v=deposit-transfer" defer></script>' : ''}${screen === 'earnings' || screen === 'deposits' && !preview ? formFeedbackHead : ''}${moneyDisplayHead}${pageLoaderHead}</head>
   <body class="light-dashboard${preview && phone ? ' phone-light-preview' : ''}${screen === 'home' ? ' investor-home' : ' investor-subpage'}${sharedMenu ? ' shared-dashboard-menu' : ''}${dark ? ' dark-dashboard-subpage' : ''}">${pageLoader}<a class="skip" href="#main">Skip to content</a>
     <div class="light-page light-page-${screen}">${sharedMenu ? dashboardBrandBar({ brandReturnsToDashboard: true }) : screen !== 'home' && (!preview || !phone) ? `<div class="desktop-subpage-header">${desktopNavigation(paths, preview, screen)}</div>` : ''}${markup()}${investorFooter({ preview, home: paths.home })}</div>
     ${sharedMenu ? renderDashboardMenu({ features:snapshot.dashboardFeatures ?? { earnings:snapshot.manual_earnings }, activityRows, current:screen === 'earnings' ? '/dashboard/earnings' : paths[screen] }) : ''}

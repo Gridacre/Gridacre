@@ -6,8 +6,8 @@ export default `<!doctype html>
   <meta name="robots" content="noindex">
   <meta name="theme-color" content="#0f100e">
   <title>Investor Dashboard | Gridacre</title>
-  <link rel="stylesheet" href="/dashboard-design/dashboard.css?v=accrued-dividends">
-  <script type="module" src="/dashboard-design/dashboard.js?v=accrued-dividends"></script>
+  <link rel="stylesheet" href="/dashboard-design/dashboard.css?v=total-withdrawn">
+  <script type="module" src="/dashboard-design/dashboard.js?v=total-withdrawn"></script>
   {{menuAssets}}
   {{loaderHead}}
   <link rel="stylesheet" href="/support/chat.css">
@@ -67,6 +67,7 @@ export default `<!doctype html>
             <div><dt>Accrued dividends <button type="button" class="info metric-info" data-modal="accrued" aria-label="About accrued dividends">i</button></dt><dd id="metric-accrued">—</dd></div>
             <div><dt>Dividends reinvested <span class="info" title="Dividends reinvested">i</span></dt><dd id="metric-reinvested">—</dd></div>
             <div><dt>Dividends paid <span class="info" title="Cash distributions">i</span></dt><dd id="metric-paid">—</dd></div>
+            {{withdrawnTile}}
           </dl>
         </section>
       </div>

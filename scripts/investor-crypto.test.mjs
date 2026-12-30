@@ -1,8 +1,10 @@
+import { bech32, bech32m, base58check } from '@scure/base';
+import { sha256 } from '@noble/hashes/sha2.js';
 import { investorActivityCsv, recentAccountActivity } from '../netlify/lib/investor-dashboard-view.mjs';
 import { investorLightPage } from '../netlify/lib/investor-light-view.mjs';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { cryptoDestinations, depositAmountPattern, validateDestination } from '../netlify/lib/crypto-destinations.mjs';
+import { cryptoDestinations, depositAmountPattern, validateDestination, validateWithdrawalDestination } from '../netlify/lib/crypto-destinations.mjs';
 import { cryptoDepositBody } from '../netlify/lib/investor-crypto-view.mjs';
 
 test('configured receiving addresses must pass their network checksum', () => {
@@ -42,9 +44,9 @@ test('deposit amounts use exact asset units and are displayed separately from cr
     });
     assert.ok(page.includes('Amount sent (' + asset + ')'));
     assert.ok(page.includes('pattern="' + pattern + '"'));
-    assert.ok(page.includes(minimum + ' ' + asset + ' reported'));
+    assert.ok(page.includes('Reported amount · ' + minimum + ' ' + asset));
     assert.match(page, /class="wallet-dollar">\$<\/span><span class="wallet-whole">125<\/span><span class="wallet-decimals">\.00/);
-    assert.match(page, /<strong>Credited<\/strong>/);
+    assert.match(page, /<b class="crypto-history-status">Credited<\/b>/);
     assert.doesNotMatch(page, /\b(?:simulation|demo|preview)\b/i);
   }
 });
@@ -65,4 +67,18 @@ test('the wallet renders its unified cash balance and the cash credit appears in
   const rows = recentAccountActivity(snapshot).rows;
   assert.match(rows.replace(/<[^>]+>/g, '').replace(/\s+/g, ' '), /Crypto deposit · USDC.*Credited.*\$2,000\.00.*Solar.*Investment/);
   assert.match(investorActivityCsv(snapshot), /"2026-12-01","","Crypto deposit · USDC","2000.00",""/);
+});
+
+test('withdrawal address validation accepts Bitcoin mainnet formats and rejects another network or an invalid checksum', () => {
+  const segwit = bech32.encode('bc', [0, ...bech32.toWords(new Uint8Array(20).fill(42))]);
+  const taproot = bech32m.encode('bc', [1, ...bech32m.toWords(new Uint8Array(32).fill(42))]);
+  const legacy = base58check(sha256).encode(Uint8Array.from([0, ...new Uint8Array(20).fill(42)]));
+  const testnet = bech32.encode('tb', [0, ...bech32.toWords(new Uint8Array(20).fill(42))]);
+
+  for (const address of [segwit, taproot, legacy]) {
+    assert.equal(validateWithdrawalDestination('btc', address), true);
+    assert.equal(validateWithdrawalDestination('btc', address.slice(0, -1) + (address.endsWith('1') ? '2' : '1')), false);
+    assert.equal(validateWithdrawalDestination('usdt', address), false);
+  }
+  assert.equal(validateWithdrawalDestination('btc', testnet), false);
 });

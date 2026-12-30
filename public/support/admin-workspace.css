@@ -60,16 +60,13 @@
   margin: auto; border: 1px solid var(--admin-rule); border-radius: 22px; padding: 0;
   background: var(--admin-paper); color: var(--admin-ink);
 }
-.admin-dialog:modal { box-shadow: 0 18px 70px #102a2444; animation: admin-enter 250ms cubic-bezier(.22,1,.36,1) both; }
+.admin-dialog:modal { box-shadow: 0 18px 60px #0009; }
 .admin-dialog[open]:not(:modal) { position: static; margin: 14px 0; width: 100%; max-height: none; }
-.admin-dialog::backdrop { background: #192e4674; backdrop-filter: blur(3px); }
-.admin-dialog-header { display: flex; justify-content: space-between; align-items: center; gap: .75rem; padding: 10px 16px 10px 19px; position: sticky; top: 0; z-index: 2; background: #f4f7f1; border-bottom: 1px solid var(--admin-rule); }
+.admin-dialog-header { display: flex; justify-content: space-between; align-items: center; gap: .75rem; padding: 10px 16px 10px 19px; position: sticky; top: 0; z-index: 2; background: var(--admin-paper); border-bottom: 1px solid var(--admin-rule); }
 .admin-workspace .admin-dialog-header h2 { font-size: 1.15rem; line-height: 1.2; letter-spacing: -.02em; font-weight: 600; margin: 0; overflow-wrap: anywhere; }
-.admin-dialog-close { display: inline-grid; place-items: center; min-width: 44px; min-height: 44px; flex: none; border: 1px solid var(--admin-rule); border-radius: 50%; background: #fff; color: var(--admin-ink); }
+.admin-dialog-close { display: inline-grid; place-items: center; min-width: 44px; min-height: 44px; flex: none; border: 1px solid var(--admin-rule); border-radius: 50%; background: #1c1c1c; color: var(--admin-ink); }
 .admin-dialog-content { padding: clamp(14px,4vw,23px); min-inline-size: 0; overflow-wrap: anywhere; }
 .admin-workspace .admin-dialog-content > :first-child { margin-top: 0; }
-.admin-workspace .admin-dialog .operations-card { background: #f6f8f4; }
-.admin-workspace .admin-dialog .operations-form { border: 1px solid var(--admin-rule); background: #fff; padding: 14px; border-radius: 14px; }
 .admin-workspace .admin-dialog .operations-form > :first-child { margin: 0; }
 .admin-dialog .operations-details { grid-template-columns: repeat(auto-fit,minmax(min(100%,145px),1fr)); }
 .admin-dialog .operations-details dt { color: var(--admin-muted); font-size: .82rem; }
@@ -86,7 +83,6 @@
 .admin-workspace .crm-identity h2 { margin: 0; font-size: clamp(1.18rem,4vw,1.65rem); }
 .admin-workspace .crm-records li { background: #f0f5ef; }
 .admin-workspace .admin-record .crm-avatar { color: #234d3e; background: var(--admin-tint); }
-@keyframes admin-enter { from { opacity: .5; transform: translateY(9px) scale(.99); } to { opacity: 1; transform: translateY(0) scale(1); } }
 @media (hover:hover) {
   .admin-record:hover { border-color: #8eae9a; transform: translateY(-2px); background: #fcfdfb; }
 }
@@ -152,15 +148,6 @@
 .admin-workspace h1 { font-size: clamp(1.55rem,3vw,2.35rem); font-weight: 600; letter-spacing: -.035em; }
 .admin-workspace :is(.cta.green,.inbox button[type="submit"]) { color: #172411; background: var(--admin-accent); border-color: transparent; border-radius: 999px; min-height: 44px; }
 .admin-workspace :is(button,a,summary,input,textarea,select):focus-visible { outline: 2px solid #83b94e; outline-offset: 3px; }
-.admin-workspace .admin-dialog {
-  --admin-paper: #fbfcfa; --admin-ink: #18241c; --admin-muted: #536157; --admin-rule: #dfe4dd;
-  --ink: var(--admin-ink); --muted: var(--admin-muted); --paper: var(--admin-paper);
-}
-.admin-workspace .admin-dialog-header { background: var(--admin-paper); }
-.admin-workspace .admin-dialog::backdrop { background: #10140ed6; backdrop-filter: blur(5px); }
-.admin-workspace .admin-dialog .operations-card { color: #18241c; }
-.admin-workspace .admin-dialog :is(input,textarea,select) { color: #18241c; background: #fff; }
-.admin-workspace .admin-dialog .crm-profile .text-link { color: #28523c; }
 .admin-workspace .operations > .operations-form { background: var(--admin-paper); color: var(--admin-ink); border-color: var(--admin-rule); }
 .admin-workspace .operations > .operations-form :is(input,select,textarea) { color: #17241c; background: #f6f8f5; }
 .admin-workspace .studio { color: #18241c; background: #f9fbf7; border-radius: 18px; }
@@ -194,3 +181,234 @@
 .admin-workspace .solar-admin .solar-record small { color: var(--admin-muted); }
 .admin-workspace .solar-admin .solar-record:is(:hover,:focus-visible) { border-color: #83b94e; }
 .admin-workspace .solar-admin .solar-readings li { border-color: var(--admin-rule); }
+
+.admin-workspace .crm-topbar [role="search"] button { background:#a5df67; color:#152413; border:0; border-radius:999px; min-height:44px; }
+.admin-workspace .visual-task-dialog { --admin-paper:#1c1d19; --admin-ink:#f4f6f1; --admin-muted:#c3cbbf; --admin-rule:#3b4338; background:#1c1d19; color:#f4f6f1; }
+.admin-workspace :is(.visual-task-dialog > header,.visual-task-dialog .visual-inspector,.visual-task-dialog .visual-actions) {
+  background:#1c1d19; color:#f4f6f1;
+}
+.admin-workspace .visual-task-dialog .visual-inspector fieldset {
+  background:#272a24; color:#f4f6f1; border:1px solid #3b4338; border-radius:14px;
+}
+.admin-workspace .visual-task-dialog :is(input:not([type="checkbox"]):not([type="radio"]),textarea,select) {
+  background:#151714; color:#f4f6f1; border:1px solid #515c4d; caret-color:#f4f6f1;
+}
+.admin-workspace .visual-task-dialog :is(input,textarea)::placeholder { color:#acb6a8; }
+.admin-workspace .visual-task-dialog > header button { color:#f4f6f1; background:#343b31; border:1px solid #596655; }
+.admin-workspace .admin-dialog-header h2 { display:flex; align-items:center; gap:9px; }
+.admin-workspace .admin-dialog-header h2 .admin-record-icon { width:32px; height:32px; }
+.admin-workspace .admin-dialog .operations-details { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px; }
+.admin-workspace .admin-dialog .operations-details div { min-width:0; padding:10px; border-radius:8px; background:#232323; overflow-wrap:anywhere; }
+.admin-workspace .admin-dialog .operations-details dt { color:var(--admin-muted); }
+.admin-workspace .admin-dialog .operations-details dd { margin:2px 0 0; }
+.admin-payout-toggle { display:flex; align-items:center; justify-content:space-between; gap:12px; margin-top:12px; }
+.admin-payout-toggle button { display:grid; place-items:center; width:48px; height:44px; border:0; padding:0; color:inherit; background:transparent; cursor:pointer; }
+.admin-payout-toggle button span { position:relative; width:34px; height:20px; border-radius:999px; background:#687066; }
+.admin-payout-toggle button span::after { content:""; position:absolute; width:14px; height:14px; top:3px; left:3px; border-radius:50%; background:#fff; transition:transform 160ms ease; }
+.admin-payout-toggle button[aria-checked="true"] span { background:#a5df67; }
+.admin-payout-toggle button[aria-checked="true"] span::after { background:#193320; transform:translateX(14px); }
+@media(max-width:480px) {
+ .admin-workspace .admin-dialog .operations-details { grid-template-columns:1fr; }
+ .admin-workspace .admin-dialog .operations-form :is(.cta,textarea,select) { max-width:100%; }
+}
+@media(prefers-reduced-motion:reduce) {
+ .admin-payout-toggle button span::after { transition:none; }
+}
+
+.admin-workspace .admin-dialog {
+  --admin-paper: #000;
+  --admin-ink: #f5f5f5;
+  --admin-muted: #bcbcbc;
+  --admin-rule: #333;
+  --ink: var(--admin-ink);
+  --muted: var(--admin-muted);
+  --paper: var(--admin-paper);
+  overscroll-behavior: contain;
+}
+.admin-workspace .admin-dialog::backdrop { background: rgb(0 0 0 / .76); }
+.admin-workspace .admin-dialog-header h2:focus { outline: none; }
+.admin-workspace .admin-dialog-header .admin-record-icon { background: #202020; color: #ddd; }
+.admin-workspace .admin-dialog :is(.operations-card,.operations-form,.crm-identity) {
+  background: #141414;
+  color: var(--admin-ink);
+  border: 1px solid var(--admin-rule);
+  border-radius: 14px;
+}
+.admin-workspace .admin-dialog .operations-form { padding: 14px; }
+.admin-workspace .admin-dialog :is(input:not([type="checkbox"],[type="radio"]),textarea,select) {
+  background: #111;
+  color: var(--admin-ink);
+  border: 1px solid #525252;
+}
+.admin-workspace .admin-dialog :is(input,textarea)::placeholder { color: var(--admin-muted); }
+.admin-workspace .admin-dialog .crm-profile {
+  display: grid;
+  gap: 14px;
+  padding: 0;
+  background: transparent;
+  border: 0;
+}
+.admin-workspace .admin-dialog .crm-profile > * { min-width: 0; margin: 0; }
+.admin-workspace .admin-dialog .crm-profile .operations-pages:not(:has(a)) { display: none; }
+.admin-workspace .admin-dialog .crm-identity {
+  min-height: 0;
+  padding: clamp(14px, 4vw, 21px);
+  flex-wrap: wrap;
+}
+.admin-workspace .admin-dialog .crm-identity .crm-badge.crm-approved { background: #303030; color: #f2f2f2; }
+.admin-workspace .admin-dialog .crm-segmented { background: #151515; border: 1px solid var(--admin-rule); }
+.admin-workspace .admin-dialog .crm-segmented a { color: #d0d0d0; text-decoration: none; min-height: 44px; }
+.admin-dialog :is(.admin-dialog-close,.crm-segmented a) { -webkit-tap-highlight-color: transparent; }
+.admin-workspace .admin-dialog .crm-segmented a[aria-current="page"] { background: #2e2e2e; color: #fff; box-shadow: none; }
+.admin-workspace .admin-dialog :is(a,button).cta.green { color: #182613; }
+.admin-workspace .admin-dialog :is(a,button).cta.pale { color: #f4f4f4; background: #282828; border-color: #434343; }
+.admin-workspace .admin-dialog :is(.crm-asset,.crm-profile-avatar) { color: #f5f5f5; background: #303030; }
+.admin-workspace .admin-dialog .crm-records { padding: 0; }
+.admin-workspace .admin-dialog .crm-records li { background: #141414; }
+.admin-workspace .admin-dialog .operations-list li > :is(a,div) {
+  background: #181818;
+  color: var(--admin-ink);
+  border: 1px solid var(--admin-rule);
+}
+.admin-workspace .admin-dialog .operations-list span { color: var(--admin-muted); }
+.admin-workspace .admin-dialog .operations-details a { color: #e5e5e5; }
+.admin-workspace .admin-dialog :is(a,button,summary,input,textarea,select):focus-visible { outline-color: #e5e5e5; outline-offset: 2px; }
+@media (max-width: 960px) {
+  .admin-workspace .crm-rail .admin-nav-mobile { background: transparent; border: 0; margin: 0; padding: 0; }
+  .admin-workspace .admin-nav-mobile summary { background: transparent; border: 0; }
+  .admin-workspace .admin-nav-mobile summary:focus-visible { outline: 2px solid #ddebd5; outline-offset: 0; }
+}
+@media (max-width: 480px) {
+  .admin-workspace .admin-dialog .crm-records li { grid-template-columns: 36px minmax(0,1fr); }
+  .admin-workspace .admin-dialog .crm-records li > .cta { justify-self: start; }
+}
+
+.admin-workspace .deposit-review-title { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+
+/* Only the account panel keeps a fixed shell while its record pages move. */
+.admin-workspace .admin-dialog:has([data-investor-profile]) {
+  --account-accent: #9af664; /* Matches the Gridacre signup button. */
+}
+.admin-workspace .admin-dialog:modal:has([data-investor-profile]) {
+  width: min(664px, calc(100% - 24px));
+  height: min(575px, calc(100dvh - 24px));
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+  overflow: hidden;
+}
+.admin-workspace .admin-dialog:has([data-investor-profile]) .admin-dialog-header h2,
+.admin-workspace .admin-dialog [data-investor-profile] :is(.crm-record-title,.operations-details dt) {
+  color: var(--account-accent);
+}
+.admin-workspace .admin-dialog:has([data-investor-profile]) .admin-dialog-header .admin-record-icon {
+  background: var(--account-accent);
+  color: #142519;
+}
+.admin-workspace .admin-dialog:modal:has([data-investor-profile]) .admin-dialog-content {
+  display: grid;
+  min-height: 0;
+  grid-template-rows: minmax(0, 1fr);
+}
+.admin-workspace .admin-dialog [data-investor-profile] {
+  grid-template-rows: auto auto minmax(0, 1fr);
+}
+.admin-workspace .admin-dialog:modal [data-investor-profile] .crm-tab-view {
+  position: relative;
+  min-height: 0;
+  overflow: hidden;
+}
+.admin-workspace .admin-dialog:modal [data-investor-profile] .crm-tab-track {
+  position: absolute;
+  inset: 0;
+}
+.admin-workspace .admin-dialog:modal [data-investor-profile] .crm-tab-page[data-entering="right"] { inset-inline: 100% -100%; }
+.admin-workspace .admin-dialog:modal [data-investor-profile] .crm-tab-page[data-entering="left"] { inset-inline: -100% 100%; }
+.admin-workspace .admin-dialog:modal [data-investor-profile] .crm-tab-page {
+  position: absolute;
+  inset: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+}
+.admin-workspace .admin-dialog .crm-tab-page > :first-child { margin-top: 0; }
+.admin-workspace .admin-dialog .crm-tab-page > .operations-card:first-child { margin-bottom: 0; }
+.admin-workspace .admin-dialog [data-investor-profile] .crm-segmented {
+  position: relative;
+  isolation: isolate;
+  gap: 0;
+}
+.crm-segmented[data-selected-tab="deposits"] { --account-tab: 1; }
+.crm-segmented[data-selected-tab="activity"] { --account-tab: 2; }
+.admin-workspace .admin-dialog [data-investor-profile] .crm-tab-highlight {
+  position: absolute;
+  z-index: -1;
+  inset-block: 4px;
+  inset-inline-start: 4px;
+  width: calc((100% - 8px) / 3);
+  border-radius: 9px;
+  background: var(--account-accent);
+  transform: translateX(calc(var(--account-tab, 0) * 100%));
+}
+.admin-workspace .admin-dialog [data-investor-profile] .crm-segmented a[aria-current="page"] {
+  background: transparent;
+  color: #172719;
+}
+.admin-workspace .admin-dialog [data-investor-profile] .crm-records li {
+  grid-template-columns: 34px minmax(0, 1fr) auto auto;
+  gap: 8px;
+  min-height: 61px;
+  border: 1px solid var(--admin-rule);
+  border-radius: 12px;
+  padding: 7px 11px;
+}
+.admin-workspace .admin-dialog [data-investor-profile] .crm-records .crm-asset {
+  width: 34px;
+  height: 34px;
+  background: #263929;
+  color: var(--account-accent);
+  font-size: .96rem;
+}
+.crm-deposit-amount strong { font-size: 1rem; line-height: 1.18; }
+.crm-deposit-amount small { display: block; font-size: .76rem; }
+.admin-workspace .admin-dialog [data-investor-profile] .crm-records .crm-badge,
+.crm-deposit-action span {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 30px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  font-size: .75rem;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.admin-workspace .admin-dialog .crm-records a.crm-deposit-action {
+  display: inline-grid;
+  align-items: center;
+  min-height: 44px;
+  color: #eee;
+  text-decoration: none;
+}
+.crm-deposit-action span { background: #242424; border: 1px solid #424242; }
+.crm-pending + .crm-deposit-action span { background: #243923; color: var(--account-accent); border-color: #3c5638; }
+.admin-workspace .admin-dialog [data-investor-profile] .crm-records .crm-pending { background: #3d3122; color: #f2dfbe; }
+.admin-workspace .admin-dialog [data-investor-profile] .crm-records .crm-approved { background: #233624; color: #d6ebcc; }
+@media (max-width: 480px) {
+  .admin-workspace .admin-dialog [data-investor-profile] { gap: 10px; }
+  .admin-workspace .admin-dialog [data-investor-profile] .crm-identity {
+    display: grid;
+    grid-template-columns: 46px minmax(0,1fr);
+    gap: 6px 12px;
+  }
+  .admin-workspace .admin-dialog [data-investor-profile] .crm-profile-avatar { grid-row: span 2; }
+  .admin-workspace .admin-dialog [data-investor-profile] .crm-identity > div { min-width: 0; }
+  .admin-workspace .admin-dialog [data-investor-profile] .crm-identity .crm-badge { margin-left: 0; justify-self: start; }
+  .admin-workspace .admin-dialog [data-investor-profile] .crm-records li {
+    grid-template-columns: 34px minmax(0,1fr) max-content;
+    row-gap: 3px;
+  }
+  .admin-workspace .admin-dialog [data-investor-profile] .crm-records .crm-asset { grid-row: span 2; align-self: start; }
+  .admin-workspace .admin-dialog [data-investor-profile] .crm-deposit-amount { grid-column: 2 / -1; }
+  .admin-workspace .admin-dialog [data-investor-profile] .crm-records .crm-badge { grid-column: 2; }
+  .admin-workspace .admin-dialog [data-investor-profile] .crm-records .crm-deposit-action { grid-column: 3; justify-self: end; }
+}

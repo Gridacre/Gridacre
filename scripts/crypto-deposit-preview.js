@@ -2,20 +2,25 @@ const cryptoPage = document.querySelector('.crypto-deposit-screen');
 
 const demo = cryptoPage?.querySelector('[data-demo-deposit]');
 if (demo) {
-  const choices = cryptoPage.querySelectorAll('[data-demo-asset]');
-  let selected = choices[0];
-  for (const choice of choices) {
-    choice.addEventListener('click', () => {
-      selected = choice;
-      for (const option of choices) option.setAttribute('aria-pressed', String(option === choice));
-      cryptoPage.querySelector('[data-crypto-network]').textContent = choice.dataset.network;
-    });
-  }
+  const select = demo.querySelector('[data-deposit-asset]');
   demo.addEventListener('submit', event => {
     event.preventDefault();
-    const id = new FormData(demo).get('txid');
+    const id = demo.elements.txid.value;
     const row = document.createElement('li');
-    row.textContent = selected.querySelector('b').textContent + ' · ' + id + ' · Pending review';
+    const entry = document.createElement('details');
+    entry.className = 'deposit-activity-item';
+    const summary = document.createElement('summary');
+    summary.className = 'transfer-history-row';
+    const network = document.createElement('strong');
+    network.textContent = select.selectedOptions[0].textContent;
+    const status = document.createElement('b');
+    status.textContent = 'Pending review';
+    const txid = document.createElement('code');
+    txid.className = 'deposit-activity-details';
+    txid.textContent = id;
+    summary.append(network, status);
+    entry.append(summary, txid);
+    row.append(entry);
     cryptoPage.querySelector('[data-no-deposits]')?.remove();
     cryptoPage.querySelector('[data-crypto-history]').prepend(row);
     cryptoPage.querySelector('[data-deposit-message]').textContent = 'Sample submission added to this preview.';

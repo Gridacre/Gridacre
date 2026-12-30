@@ -329,24 +329,24 @@
   .light-wallet-card dd { font-size:1.83rem }
   .light-wallet-actions :is(.light-muted,.light-cta) { min-width:0; padding-inline:11px }
 }
-.crypto-deposit-screen { max-width:490px; margin:auto; padding:10px 16px 36px }
-.crypto-deposit-screen h1 { font-size:1.82rem; text-align:center; margin:14px 0 18px }
-.crypto-deposit-screen h2 { font-size:1.19rem; margin:0 0 9px }
-.crypto-choices { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:6px; margin-bottom:14px }
-.crypto-choices :is(a,button) { display:grid; justify-items:center; gap:2px; min-height:46px; padding:8px 4px; text-align:center; border:0; border-radius:14px; background:transparent; color:inherit; font:inherit; text-decoration:none }
-.crypto-choices :is([aria-current="true"],[aria-pressed="true"]) { background:var(--forest); color:#fff }
-.crypto-choices span { font-size:.72rem }
-.crypto-address-card,.crypto-submission,.crypto-history { margin-top:10px; padding:15px; border-radius:18px; background:#f1f1f4; display:grid; gap:7px }
-.crypto-address-card p,.crypto-history p { font-size:.79rem; color:#465549 }
-.crypto-address-card input,.crypto-submission input { min-width:0; width:100%; color:#17221a; border:1px solid #c9d3c9; background:#fff; font:inherit; padding:9px; border-radius:9px }
-.crypto-address-card input { font-size:.78rem; font-family:monospace }
-.crypto-address-card :is(label,summary),.crypto-submission label { font-size:.8rem; font-weight:600 }
-.crypto-address-card code { overflow-wrap:anywhere }
 .crypto-qr { width:min(100%,184px); margin:4px auto }
 .crypto-qr svg { display:block; width:100%; height:auto }
-.crypto-history ul { padding:0; margin:0; list-style:none; display:grid; gap:5px }
-.crypto-history li { background:white; border-radius:9px; padding:8px; font-size:.78rem; overflow-wrap:anywhere }
-.crypto-history li small { display:block; color:#4b5a4e; overflow-wrap:anywhere }
+.deposit-destination { border:1px solid #566052; border-radius:13px; }
+.deposit-destination > summary {
+  min-height:44px; padding:11px; color:inherit; cursor:pointer; font-size:.86rem;
+}
+.deposit-destination[open] > :not(summary) { margin:0 11px 8px; }
+.deposit-destination[open] > .crypto-qr { margin-inline:auto; }
+.deposit-destination .light-muted { min-height:44px; }
+.deposit-destination :is(code,input) { overflow-wrap:anywhere; font-family:monospace; }
+.deposit-destination p,.deposit-network-links { font-size:.79rem; }
+.deposit-activity-item > summary { cursor:pointer; list-style:none; }
+.deposit-activity-item > summary::-webkit-details-marker { display:none; }
+.deposit-activity-item .transfer-history-row > span { min-width:0; overflow-wrap:anywhere; }
+.deposit-activity-item .crypto-history-status { flex:none; }
+.deposit-activity-details {
+  display:grid; gap:2px; margin:0 0 8px; padding:6px 13px; font-size:.78rem; overflow-wrap:anywhere;
+}
 
 .cash-workspace { width:min(100% - 32px, 860px); margin:20px auto 64px }
 .cash-workspace h1 { margin:12px 0; font-size:clamp(1.45rem,5.6cqi,1.8rem); text-wrap:balance }
@@ -1289,7 +1289,7 @@
 
 /* Shared account spacing and the mint surfaces used for dividend figures. */
 .shared-dashboard-menu .light-page>.dashboard-topbar { margin-bottom:8px }
-.light-page :is(.portfolio-overview,.order-heading,.cash-overview,.transfer-page,.recurring-screen,.core-screen,.returns-screen,.crypto-deposit-screen,.impact-main) .dashboard-heading { margin:0 0 14px }
+.light-page :is(.portfolio-overview,.order-heading,.cash-overview,.transfer-page,.recurring-screen,.core-screen,.returns-screen,.impact-main) .dashboard-heading { margin:0 0 14px }
 .light-page .dashboard-heading h1 { font:600 clamp(20px,5vw,25px)/1.15 Geist,Arial,sans-serif; margin:0 }
 .dark-dashboard-subpage .dashboard-emblem { --emblem-border:#10110e }
 
@@ -1478,22 +1478,98 @@ dialog.schedule-sheet[data-anchored] { position:fixed; inset:auto; top:0; left:0
 .dark-dashboard-subpage .transfer-history-row strong { color: #14271c; font-size: 1.13rem; }
 .transfer-history b { display: inline-flex; align-items: center; gap: 5px; }
 .transfer-history b svg { width: 15px; height: 15px; flex: none; }
-.transfer-confirm .withdrawal-receipt-amount { display: block; font-size: 1.95rem; color: #193428; margin-bottom: 5px; }
+.transfer-confirm .transfer-receipt-amount { display: block; font-size: 1.95rem; color: #193428; margin-bottom: 5px; }
 .transfer-confirm .paired-emblem svg { width: 24px; height: 24px; }
+.deposit-confirm h2 { text-wrap: balance; }
+.deposit-confirm .transfer-receipt-amount { font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.deposit-confirm .transfer-receipt-amount span { font-size: .61em; }
 @media (min-width:1000px) {
   .checkout-picker { width: min(100% - 48px,1040px); max-width: none; }
   .checkout-grid { display: grid; gap: 16px; grid-template-columns: minmax(0,1fr); align-items: start; }
   .checkout-grid:has(.checkout-panel-slot:not([hidden])) { grid-template-columns: repeat(2,minmax(0,1fr)); }
-  .checkout-panel-slot .portfolio-invest-sheet[open] { position: static; width: 100%; max-width: none; max-height: none; margin: 0; }
+  .checkout-panel-slot .portfolio-invest-sheet[open] {
+    position: static;
+    width: 100%;
+    max-width: none;
+    max-height: calc(100dvh - 24px);
+    margin: 0;
+    overflow-y: auto;
+    scrollbar-width: thin;
+  }
 }
-.dark-dashboard-subpage :is(.crypto-address-card,.crypto-submission) { background: #1c1d19; color: #f6f7f4; border-color: #353a32; }
-.dark-dashboard-subpage :is(.crypto-address-card,.crypto-submission) p,
-.dark-dashboard-subpage :is(.crypto-address-card,.crypto-submission) label,
-.dark-dashboard-subpage .crypto-address-card summary { color: #c2ccbe; }
-.dark-dashboard-subpage .crypto-choices :is(a,button) { min-width: 0; min-height: 62px; background: #262c23; color: #e7f0e5; border-color: #353a32; }
-.dark-dashboard-subpage .crypto-choices :is(a,button) span { color: inherit; overflow-wrap: anywhere; }
-.dark-dashboard-subpage .crypto-choices [aria-current] { background: #e8f2df; color: #163425; }
-.dark-dashboard-subpage :is(.crypto-address-card,.crypto-submission) input { background: #f6f8f5; color: #132119; }
-.dark-dashboard-subpage .crypto-history li { background: #eef0ec; color: #163425; }
-.dark-dashboard-subpage .crypto-history li :is(b,strong) { color: #163425; }
-.dark-dashboard-subpage .crypto-history li b { font-size: 1rem; }
+.dark-dashboard-subpage :is(.deposit-destination p,.deposit-activity-details,.crypto-history .deposit-activity-details small) { color:#c3cfc0; }
+
+.order-screen .order-tabs { grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px; }
+.order-screen .order-tabs[data-active-tab] { position:relative; isolation:isolate; border-radius:999px; background:#272a24; }
+.order-screen .order-tabs[data-active-tab]::before {
+  content:""; position:absolute; z-index:-1; inset:0 auto 0 0; width:calc((100% - 8px)/2);
+  border-radius:999px; background:#d9efc8; transition:transform 260ms cubic-bezier(.2,.65,.25,1);
+}
+.order-screen .order-tabs[data-active-tab="1"]::before { transform:translateX(calc(100% + 8px)); }
+.order-screen .order-tabs[data-active-tab] a { background:transparent; }
+.order-screen .order-tabs[data-active-tab] a[aria-current] { background:transparent; }
+.order-screen .order-wallet>span:nth-child(2),.order-screen .order-wallet strong { font-size:inherit; line-height:1.2; }
+.order-screen .order-wallet .light-account-mark { width:28px; height:28px; }
+.performance-sheets dialog .action.quiet,.performance-sheets dialog .sheet-close,.performance-sheets dialog .light-icon {
+  color:#f4f7f0; background:#343b31; border:1px solid #596655;
+}
+.dividend-preference-group summary {
+  display:flex; justify-content:space-between; align-items:center; gap:10px; min-height:44px;
+  padding:8px 0; list-style:none; cursor:pointer; color:#213a32; font-size:.94rem; font-weight:600;
+}
+.dividend-preference-group summary::-webkit-details-marker { display:none }
+.dividend-preference-group summary svg { width:17px; height:17px; transition:transform 180ms ease; }
+.dividend-preference-group[open] summary svg { transform:rotate(90deg); }
+.dividend-preference-group+ .dividend-preference-group { margin-top:6px; }
+.dividend-preference .dividend-portfolio-name { font-size:.85rem; font-weight:450; line-height:1.25; }
+.cash-form .payout-reinvest { width:100%; min-height:44px; justify-content:center; text-align:center; color:#15392e; background:#e8efec; }
+.cash-form label.transfer-field { display:grid; gap:5px; }
+.cash-form select { width:100%; min-height:44px; padding:8px 10px; border-radius:10px; color:#18281c; background:#eef3eb; }
+@media(prefers-reduced-motion:reduce) {
+  .order-screen .order-tabs[data-active-tab]::before,.dividend-preference-group summary svg { transition:none }
+}
+
+.cash-withdraw-entry :is(.cash-withdraw-balance,.light-cta) {
+  width: min(100%, 22rem);
+  margin-inline: auto;
+}
+.cash-withdraw-entry .light-cta { display: flex; }
+.cash-withdraw-entry .cash-withdraw-balance { justify-content: center; }
+.transfer-page .transaction-card { padding: clamp(14px,4vw,26px); }
+.transfer-page .transaction-card form { max-width: 23rem; margin: 0 auto; }
+.transfer-page .withdrawal-back {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  margin-bottom: 6px;
+  color: #cce7ba;
+  font-size: .87rem;
+  text-underline-offset: 4px;
+}
+.transfer-page .transaction-card .transaction-amount { text-align: center; background: transparent; }
+.transfer-page .transaction-card .transfer-field :is(select,input) {
+  color: #edf2ea;
+  background: #242b24;
+  border-color: #505c50;
+  color-scheme: dark;
+}
+.transfer-page .account-balance-pill :is(strong,.wallet-dollar,.wallet-decimals) { color: #172e24; }
+.transfer-page .transfer-history-row :is(.wallet-dollar,.wallet-decimals) { color: inherit; }
+.transfer-page .transfer-history-row b { color: #24543c; }
+.transfer-page .transfer-history-row small { color: #435d50; }
+.dark-dashboard-subpage .transfer-confirm {
+  background: #1e211c;
+  color: #f4f7f1;
+  --emblem-edge: #1e211c;
+  padding: clamp(23px, 6dvh, 42px) 19px 24px;
+}
+.dark-dashboard-subpage .transfer-confirm .transfer-receipt-amount { color: #e1f0d5; }
+.dark-dashboard-subpage .transfer-confirm p { color: #c3cfc0; margin-bottom: 22px; }
+.transfer-history-row[aria-busy="true"] { cursor: progress; }
+
+.dark-dashboard-subpage .transfer-page .cash-message[role="alert"] { background: #fff0e9; color: #713b2f; }
+
+@media (prefers-reduced-motion: no-preference) {
+  .dark-dashboard-subpage .transfer-confirm[open] { animation: withdrawal-receipt-enter 190ms cubic-bezier(.22,1,.36,1); }
+  @keyframes withdrawal-receipt-enter { from { transform: translateY(8px) scale(.985); } to { transform: none; } }
+}

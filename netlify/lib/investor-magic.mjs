@@ -32,7 +32,7 @@ function signupWizard({ email, error, adultConfirmed, accountType, funding, prev
 <img class="signup-mark" src="/assets/gridacre-mark.png" width="48" height="48" alt="">
 <h1>Create an account</h1>
 ${statusText('', error)}
-<form action="${preview ? '/signup-inbox-preview.html' : '/investor/signup'}" method="${preview ? 'get' : 'post'}" data-signup-wizard${error ? ' data-signup-error' : ''}>
+<form action="${preview ? '/signup-inbox-preview.html' : '/investor/signup'}" method="${preview ? 'get' : 'post'}" data-signup-wizard${preview ? '' : ' data-form-feedback="signin"'}${error ? ' data-signup-error' : ''}>
 <fieldset data-signup-step><legend>Are you an individual or a business?</legend>
 <div class="signup-choices">${signupChoices('account_type', signupAccountTypes, accountType)}</div></fieldset>
 <fieldset data-signup-step><legend>First, please confirm the following.</legend>
@@ -55,21 +55,21 @@ ${cryptoDestinations.map(({ id, name, asset, network }) => `<label class="signup
 <label>Email address <input ${preview ? '' : 'name="email" '}type="email" autocomplete="email" spellcheck="false" required maxlength="254" value="${escape(email)}"></label></fieldset>
 <div class="signup-actions"><button class="signup-back" type="button" data-signup-back hidden>Back</button>
 <button class="action primary" type="button" data-signup-next hidden>Continue</button>
-<button class="action primary" type="submit">Send code</button></div></form>
+<button class="action primary" type="submit"${preview ? '' : ' data-confirm-submit="Sending your code"'}><span>Send code</span></button></div></form>
 <p>Already registered? <a href="${preview ? '/dashboard-preview.html' : '/investor/login'}">Sign in</a></p>
 </section><script src="/investor-magic.js" defer></script>`;
 }
 
 export function magicRequestPage({ signup = false, showSignup = false, message = '', error = '', email = '', adultConfirmed = false, accountType = '', funding = '', preview = false } = {}) {
   if (signup && !message) {
-    return investorAccountFrame('Create an account', signupWizard({ email, error, adultConfirmed, accountType, funding, preview }));
+    return investorAccountFrame('Create an account', signupWizard({ email, error, adultConfirmed, accountType, funding, preview }), { feedback:!preview });
   }
   const action = signup ? '/investor/signup' : '/investor/login';
   return signInFrame({
-    title: message ? 'Check your email' : 'Investor sign-in',
+    title: message ? 'Check your email' : 'Sign in to Gridacre',
     description: message ? '' : 'We’ll email you a one-time code to open your account.',
     message, error,
-    form: message ? '' : `<form class="signin-form" action="${action}" method="post" data-signin-form>
+    form: message ? '' : `<form class="signin-form" action="${action}" method="post" data-form-feedback="signin">
       <div class="signin-field">${signInEmail(email, 'email')}</div>${signInButton('Email me a code', 'Sending code…')}</form>`,
     links: message ? `<a href="${action}">Use a different email</a>` :
       showSignup ? 'New to Gridacre? <a href="/investor/signup">Create an account</a>' : ''
@@ -82,7 +82,7 @@ export function confirmPage({ intent = '', email = '', signup = false, error = '
     title: 'Check your email',
     description: intent ? 'Enter your one-time sign-in code.' : '',
     message, error,
-    form: intent ? `<form class="signin-form" action="${magicConfirmPath}" method="post" data-signin-form>
+    form: intent ? `<form class="signin-form" action="${magicConfirmPath}" method="post" data-form-feedback="signin">
       <input type="hidden" name="intent" value="${escape(intent)}">
       <input type="hidden" name="email" value="${escape(email)}">
       <input type="hidden" name="account_type" value="${escape(accountType)}">
@@ -206,7 +206,7 @@ export function createInvestorMagic({ url, key, secretKey, ownerEmail, siteUrl, 
           return { html: render('We could not send a code right now. Try again shortly.'), status: 503 };
         }
       }
-      return { html: confirmPage({
+      return { confirmed:true, html: confirmPage({
         intent: createIntent(email, signingUp, signingUp && adultConfirmed),
         signup: signingUp, email, message: genericSent, remembered, accountType, funding
       }) };

@@ -1,0 +1,187 @@
+button[data-confirm-submit][data-feedback-state] {
+  position: relative;
+  isolation: isolate;
+  background: transparent;
+  border-color: transparent;
+}
+button[data-confirm-submit][data-feedback-state] > :not(.feedback-button-status) { visibility: hidden; }
+button[data-feedback-state="pending"] { cursor: progress; }
+.feedback-button-status {
+  display: grid;
+  position: absolute;
+  /* Use the full button as the containing block for the indicator. */
+  grid-area: auto;
+  inset: 0;
+  place-items: center;
+  pointer-events: none;
+}
+.feedback-button-status::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: #ace36f;
+  clip-path: inset(max(0px, 50% - 22px) max(0px, 50% - 22px) round 999px);
+}
+.feedback-spinner, .feedback-check { position: relative; }
+.feedback-spinner {
+  box-sizing: border-box;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  border: 2px solid currentColor;
+  border-right-color: transparent;
+}
+.feedback-check, [data-feedback-state="done"] .feedback-spinner { display: none; }
+[data-feedback-state="done"] .feedback-check { display: block; }
+.form-feedback-note {
+  margin: 0 0 8px;
+  padding: 9px 12px;
+  border-radius: 10px;
+  background: #fff0e9;
+  color: #713b2f;
+  font-size: .86rem;
+}
+.feedback-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+
+[data-form-feedback="withdrawal"], [data-form-feedback="deposit"] {
+  --feedback-green: #a5e36c;
+  --feedback-ink: #182e22;
+}
+:is([data-form-feedback="withdrawal"], [data-form-feedback="deposit"]) .feedback-button-status {
+  color: var(--feedback-ink);
+}
+:is([data-form-feedback="withdrawal"], [data-form-feedback="deposit"]) .feedback-button-status::before {
+  content: none;
+}
+.feedback-transfer-bubble, .feedback-plane, .feedback-wallet {
+  position: absolute;
+  pointer-events: none;
+}
+.feedback-transfer-bubble {
+  width: 48px;
+  height: 48px;
+  border-radius: 50%;
+  background: var(--feedback-green);
+}
+.feedback-plane, .feedback-wallet {
+  display: none;
+  overflow: visible;
+  stroke: currentColor;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.feedback-plane {
+  width: 53px;
+  height: 39px;
+  translate: -7px 0;
+  transform: rotate(-30deg);
+  stroke-width: 2.1;
+}
+.feedback-plane-trail { opacity: 0; }
+.feedback-wallet { width: 76px; height: 76px; stroke-width: 2.5; }
+.feedback-wallet rect { fill: var(--feedback-green); }
+.feedback-deposit-arrow { opacity: 0; }
+[data-feedback-state="done"] :is(.feedback-plane, .feedback-wallet) { display: block; }
+[data-form-feedback="deposit"] [data-feedback-state="done"] .feedback-transfer-bubble { transform: scale(1.5); }
+
+@media (prefers-reduced-motion: no-preference) {
+  .feedback-button-status::before { animation: feedback-collapse 120ms cubic-bezier(.22,1,.36,1) both; }
+  .feedback-spinner { animation: feedback-first-turn 320ms linear 120ms, feedback-wait-turn 720ms linear 440ms infinite; }
+  [data-feedback-state="done"] .feedback-check path { stroke-dasharray: 1; animation: feedback-draw 440ms ease-out both; }
+  @keyframes feedback-collapse {
+    from { clip-path: inset(0 0 round 999px); }
+    to { clip-path: inset(max(0px, 50% - 22px) max(0px, 50% - 22px) round 999px); }
+  }
+  @keyframes feedback-first-turn { to { transform: rotate(1turn); } }
+  @keyframes feedback-wait-turn { to { transform: rotate(1turn); } }
+  @keyframes feedback-draw { from { stroke-dashoffset: 1; } 38%, to { stroke-dashoffset: 0; } }
+
+  :is([data-form-feedback="withdrawal"], [data-form-feedback="deposit"]) .feedback-spinner {
+    width: 26px;
+    height: 26px;
+    border-width: 2.5px;
+    animation: feedback-transfer-turn 660ms linear 120ms both, feedback-wait-turn 540ms linear 780ms infinite;
+  }
+  [data-feedback-state="pending"] .feedback-transfer-bubble {
+    animation: feedback-transfer-collapse 200ms cubic-bezier(.22,1,.36,1) both;
+  }
+  [data-feedback-state="done"] .feedback-plane { animation: feedback-plane-flight 1200ms linear both; }
+  [data-feedback-state="done"] .feedback-plane-trail { animation: feedback-plane-trail 1200ms linear both; }
+  [data-form-feedback="withdrawal"] [data-feedback-state="done"] .feedback-transfer-bubble {
+    animation: feedback-plane-release 520ms cubic-bezier(.22,1,.36,1) both;
+  }
+  [data-feedback-state="done"] .feedback-wallet { animation: feedback-wallet-settle 1100ms linear both; }
+  [data-feedback-state="done"] .feedback-deposit-arrow { animation: feedback-deposit-drop 660ms linear both; }
+  [data-form-feedback="deposit"] [data-feedback-state="done"] .feedback-transfer-bubble {
+    animation: feedback-wallet-bubble 1100ms linear both;
+  }
+  @keyframes feedback-transfer-collapse {
+    from { transform: scale(var(--feedback-width, 1), var(--feedback-height, 1)); }
+    to { transform: scale(1); }
+  }
+  @keyframes feedback-transfer-turn {
+    from { transform: rotate(-90deg); opacity: 0; }
+    14% { opacity: 1; }
+    to { transform: rotate(1turn); }
+  }
+  @keyframes feedback-plane-flight {
+    0% { transform: rotate(-30deg) scale(.86); opacity: 0; }
+    14%, 23% { transform: rotate(-30deg); opacity: 1; }
+    52% { transform: translate(calc(var(--feedback-flight-x) * .32), calc(var(--feedback-flight-y) * .24)) rotate(-35deg) scale(1.14); color: #c7f3a4; }
+    79% { transform: translate(calc(var(--feedback-flight-x) * .68), calc(var(--feedback-flight-y) * .62)) rotate(-40deg) scale(1.14); opacity: 1; color: #c7f3a4; }
+    100% { transform: translate(var(--feedback-flight-x), var(--feedback-flight-y)) rotate(-43deg); opacity: 0; color: #c7f3a4; }
+  }
+  @keyframes feedback-plane-trail {
+    0%, 23%, 100% { opacity: 0; }
+    45%, 76% { opacity: .6; }
+  }
+  @keyframes feedback-plane-release {
+    0%, 54% { transform: scale(1); opacity: 1; }
+    100% { transform: scale(0); opacity: 0; }
+  }
+  @keyframes feedback-wallet-settle {
+    0% { transform: scale(.86); }
+    24%, 48%, 76%, 100% { transform: scale(1); }
+    63% { transform: scale(1.085); }
+  }
+  @keyframes feedback-wallet-bubble {
+    from { transform: scale(1); }
+    22%, to { transform: scale(1.5); }
+  }
+  @keyframes feedback-deposit-drop {
+    0%, 17% { transform: translateY(-22px); opacity: 1; }
+    26% { transform: translateY(-21px); }
+    80% { transform: translateY(16px); opacity: 1; }
+    100% { transform: translateY(26px); opacity: 0; }
+  }
+}
+
+.signin-logo-loader {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  max-height: none;
+  margin: 0;
+  padding: 16px;
+  border: 0;
+  box-sizing: border-box;
+  background: #080a08;
+  color: #d4dfd7;
+}
+.signin-logo-loader[open] { display: grid; place-items: center; }
+.signin-logo-loader::backdrop { background: #080a08; }
+.signin-logo-stage { display: grid; justify-items: center; gap: 34px; text-align: center; }
+.signin-logo-stage p { margin: 0; font-size: 1rem; }
+.signin-logo-stage svg { overflow: visible; fill: #f5f7f5; }
+.signin-logo-stage rect:nth-child(2) { fill: #9af664; }
+@media (prefers-reduced-motion: no-preference) {
+  .signin-logo-stage svg { animation: signin-logo-pulse 2s ease-in-out both; }
+  .signin-logo-stage rect { animation: signin-logo-tile 480ms cubic-bezier(.22,1,.36,1) both; }
+  .signin-logo-stage rect:nth-child(2) { animation-delay: 65ms; }
+  .signin-logo-stage rect:nth-child(3) { animation-delay: 125ms; }
+  .signin-logo-stage rect:nth-child(4) { animation-delay: 185ms; }
+  @keyframes signin-logo-tile { from { opacity: 0; transform: translateY(7px); } to { opacity: 1; transform: none; } }
+  @keyframes signin-logo-pulse { 0%, 61%, 100% { transform: scale(1); } 31%, 82% { transform: scale(1.08); } }
+}

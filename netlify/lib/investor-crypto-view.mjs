@@ -1,53 +1,76 @@
-import { dashboardHeading } from './investor-brand.mjs';
+import { checkIcon, dashboardHeading, pairedEmblem } from './investor-brand.mjs';
 import { icon } from './investor-navigation.mjs';
 import QRCode from 'qrcode';
 import { cryptoDestinations, depositAmountPattern } from './crypto-destinations.mjs';
-import { balanceMarkup, escape } from './investor-dashboard-view.mjs';
+import { balanceMarkup, day, escape } from './investor-dashboard-view.mjs';
 
-export async function cryptoDepositBody({ selected, enabled = false, preview = false, rows = [], message = '', amount = '', txid = '' } = {}) {
+export async function cryptoDepositBody({ selected, enabled = false, preview = false, sandbox = false,
+  rows = [], message = '', amount = '', txid = '', submitted, submittedDeposit
+} = {}) {
   const route = preview ? '/dashboard-deposits.html' : '/dashboard/deposits';
   const active = cryptoDestinations.find(item => item.id === selected) ?? cryptoDestinations[0];
   const usable = enabled && !preview;
-  const qr = usable ? await QRCode.toString(active.address, { type: 'svg', margin: 3, errorCorrectionLevel: 'M' }) : '';
-  const choices = cryptoDestinations.map(item => preview
-    ? `<button type="button" aria-pressed="${item.id === active.id}" data-demo-asset="${item.id}" data-network="${item.network}"><b>${item.asset}</b><span>${item.network}</span></button>`
-    : `<a href="${route}?asset=${item.id}"${item.id === active.id ? ' aria-current="true"' : ''}><b>${item.asset}</b><span>${item.network}</span></a>`).join('');
+  const showAddress = usable && !sandbox;
+  const qr = showAddress ? await QRCode.toString(active.address, { type: 'svg', margin: 3, errorCorrectionLevel: 'M' }) : '';
+  const networkLabel = item => `${item.asset} · ${item.network}`;
+  const choices = cryptoDestinations.map(item =>
+    `<option value="${item.id}"${item.id === active.id ? ' selected' : ''}>${escape(networkLabel(item))}</option>`).join('');
   const history = rows.map(row => {
     const item = cryptoDestinations.find(candidate => candidate.id === row.asset);
     const status = row.status === 'approved' ? 'Credited' : row.status === 'rejected' ? 'Rejected' : 'Pending review';
-    const reported = row.reported_amount ? `${escape(row.reported_amount)} ${item?.asset ?? ''} reported` : '';
+    const reported = row.reported_amount ? `${escape(row.reported_amount)} ${escape(item?.asset ?? '')}` : '';
     const credited = row.status === 'approved';
-    return `<li><div><b>${credited ? balanceMarkup(BigInt(row.credited_cents)) : reported || escape(item?.asset || '')}</b>
-      ${credited && reported ? `<small>${reported}</small>` : ''}
-      <small>${escape(item?.network || '')}</small><small>${escape(row.txid)}</small></div><strong>${status}</strong></li>`;
+    const timestamp = row.created_at instanceof Date ? row.created_at.toISOString() : row.created_at;
+    return `<li><details class="deposit-activity-item">
+      <summary class="transfer-history-row"><span><strong>${credited ? balanceMarkup(BigInt(row.credited_cents)) : reported || escape(item?.asset || '')}</strong>
+      <small>${escape(item?.network || '')}${timestamp ? ` · ${day(timestamp.slice(0, 10))}` : ''}</small></span>
+      <b class="crypto-history-status">${row.status === 'pending' ? icon('clock') : ''}${status}</b></summary>
+      <div class="deposit-activity-details">${reported ? `<small>Reported amount · ${reported}</small>` : ''}
+      <small>Transaction ID</small><code>${escape(row.txid)}</code></div>
+    </details></li>`;
   }).join('');
-  return `<main id="main" class="crypto-deposit-screen">
+  const submittedRow = submitted && (submittedDeposit || rows.find(row => row.asset === active.id && row.txid === submitted));
+  const title = submittedRow?.status === 'pending' ? 'Your deposit is pending review' :
+    submittedRow?.status === 'approved' ? 'Your deposit was credited' :
+    submittedRow?.status === 'rejected' ? 'Deposit declined' : 'Deposit received';
+  const receiptIcon = submittedRow?.status === 'approved' ? checkIcon :
+    icon(submittedRow?.status === 'rejected' ? 'close' : 'clock');
+  const confirmation = submitted ? `<dialog class="light-sheet transfer-confirm deposit-confirm" aria-labelledby="deposit-confirm-title" data-open-on-load>
+    ${pairedEmblem(receiptIcon)}
+    <h2 id="deposit-confirm-title">${title}</h2>
+    ${submittedRow?.reported_amount ? `<strong class="transfer-receipt-amount">${escape(submittedRow.reported_amount)} <span>${active.asset}</span></strong>
+    <p>Reported deposit amount<br>${escape(active.network)}</p>` : `<p>${escape(active.network)}</p>`}
+    <button class="light-cta" data-deposit-done type="button">Done</button></dialog>` : '';
+  return `<main id="main" class="transfer-page crypto-deposit-screen">
+    <a class="withdrawal-back" data-no-page-loader href="${preview ? '/dashboard-wallet.html' : '/dashboard/wallet'}">Back to wallet</a>
     ${dashboardHeading('Deposit crypto', icon('arrowIn'))}
-    <nav class="crypto-choices" aria-label="Asset and network">${choices}</nav>
-    <section class="crypto-address-card">
-      <h2 data-crypto-network>${active.network}</h2>
-      ${usable ? `<p>Send only ${active.asset} on this network.</p>
-      <div class="crypto-qr" aria-hidden="true">${qr}</div>
-      <label for="crypto-receive-address">Receiving address</label>
-      <input id="crypto-receive-address" class="crypto-address" value="${active.address}" readonly spellcheck="false">
-      <button class="light-muted" type="button" data-copy-crypto>Copy address</button>
-      <p data-copy-status role="status"></p>
-      <p>Compare the full address against the address you verified separately before sending.</p>
-      ${active.contract ? `<details><summary>Supported token contract</summary><code>${active.contract}</code></details>` : ''}`
-      : `<p>${preview ? 'Preview only. Live addresses and payments are disabled.' : 'Crypto deposits are unavailable.'}</p>`}
+    <section class="transaction-card">
+    ${usable || preview ? `<form class="crypto-submission" action="${route}?asset=${active.id}" method="post" ${preview ? 'data-demo-deposit' : 'data-form-feedback="deposit"'}>
+      ${usable ? `<label class="transaction-amount checkout-amount">Amount sent (${active.asset})
+      <span><input name="amount" type="text" inputmode="decimal" autocomplete="off" maxlength="21" placeholder="0.00"
+        required pattern="${depositAmountPattern(active.decimals)}" value="${escape(amount)}"></span></label>` : ''}
+      <label class="transfer-field">Asset and network<select name="asset" data-deposit-asset>${choices}</select></label>
+      ${usable ? `<noscript><p class="deposit-network-links">Load network: ${cryptoDestinations.map(item => `<a href="${route}?asset=${item.id}">${escape(networkLabel(item))}</a>`).join(' ')}</p></noscript>` : ''}
+      <details class="deposit-destination">
+        <summary>Receiving address and QR code</summary>
+        ${showAddress ? `<p>Send only ${active.asset} on ${escape(active.network)}.</p>
+        <div class="crypto-qr" aria-hidden="true">${qr}</div>
+        <label class="transfer-field">Receiving address
+          <input id="crypto-receive-address" value="${active.address}" readonly spellcheck="false"></label>
+        <button class="light-muted" type="button" data-copy-crypto>Copy address</button>
+        <p data-copy-status role="status"></p>
+        <p>Compare the full address against the address you verified separately before sending. Enter the amount after any withdrawal fee.</p>
+        ${active.contract ? `<details><summary>Supported token contract</summary><code>${active.contract}</code></details>` : ''}`
+        : '<p>Live addresses and payments are disabled in this preview.</p>'}
+      </details>
+      <label class="transfer-field">Transaction ID
+        <input name="txid" autocomplete="off" spellcheck="false" maxlength="66" value="${escape(txid)}" required pattern="(?:0[xX])?[A-Fa-f0-9]{64}"></label>
+      <button class="light-cta" type="submit"${usable ? ' data-confirm-submit="Submitting your deposit"' : ''}><span>Submit for review</span></button>
+      ${message || preview ? `<p data-deposit-message role="status">${escape(message)}</p>` : ''}
+    </form>` : '<p>Crypto deposits are unavailable.</p>'}
     </section>
-    ${usable || preview ? `<form class="crypto-submission" action="${route}?asset=${active.id}" method="post"${preview ? ' data-demo-deposit' : ''}>
-      <h2>Submit a transaction</h2>
-      ${usable ? `<label for="deposit-amount">Amount sent (${active.asset})</label>
-      <input id="deposit-amount" name="amount" type="text" inputmode="decimal" autocomplete="off" maxlength="21"
-        required pattern="${depositAmountPattern(active.decimals)}" value="${escape(amount)}" aria-describedby="deposit-amount-hint">
-      <p id="deposit-amount-hint">Enter the amount after any withdrawal fee.</p>` : ''}
-      <label for="deposit-txid">Transaction ID</label><input id="deposit-txid" name="txid" autocomplete="off" spellcheck="false" maxlength="66" value="${escape(txid)}" required pattern="(?:0[xX])?[A-Fa-f0-9]{64}">
-      <button class="light-cta" type="submit">Submit for review</button>
-      <p data-deposit-message role="status">${escape(message)}</p>
-    </form>` : ''}
-    <section class="crypto-history" aria-labelledby="crypto-history-title"><h2 id="crypto-history-title">Deposit history</h2>
+    <section class="transfer-history crypto-history" aria-labelledby="crypto-history-title"><h2 id="crypto-history-title">Deposit activity</h2>
       <ul data-crypto-history>${history}</ul>${history ? '' : '<p data-no-deposits>No deposits recorded.</p>'}
-    </section>
+    </section>${confirmation}
   </main>`;
 }

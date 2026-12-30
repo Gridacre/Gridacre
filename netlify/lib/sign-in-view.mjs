@@ -1,3 +1,4 @@
+import { formFeedbackHead } from './form-feedback.mjs';
 const escape = value => String(value ?? '').replace(/[&<>"']/g, char => ({
   '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
 })[char]);
@@ -5,7 +6,7 @@ const escape = value => String(value ?? '').replace(/[&<>"']/g, char => ({
 const arrow = '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12h15m-6-6 6 6-6 6"/></svg>';
 
 export function signInButton(text, pending) {
-  return `<button class="signin-submit" type="submit" data-signin-pending="${escape(pending)}"><span>${escape(text)}</span><span class="signin-submit-icon" aria-hidden="true">${arrow}</span><span class="signin-spinner" aria-hidden="true"></span></button>`;
+  return `<button class="signin-submit" type="submit" data-confirm-submit="${escape(pending)}"><span>${escape(text)}</span><span class="signin-submit-icon" aria-hidden="true">${arrow}</span></button>`;
 }
 
 export function signInEmail(value = '', autocomplete = 'username') {
@@ -22,7 +23,7 @@ export function signInFrame({ title, description = '', error = '', message = '',
   return `<!doctype html><html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow">
 <title>${escape(title)}${title.endsWith('Gridacre') ? '' : ' | Gridacre'}</title>
-<link rel="icon" href="/assets/gridacre-mark.png"><link rel="stylesheet" href="/support/sign-in.css"><script src="/support/sign-in.js" defer></script>
+<link rel="icon" href="/assets/gridacre-mark.png"><link rel="stylesheet" href="/support/sign-in.css">${formFeedbackHead}<script src="/support/sign-in.js?v=2" defer></script>
 </head><body class="signin">
 <div class="signin-shell">
   <div class="signin-image" aria-hidden="true"><img src="/assets/impact-landscape.webp" alt="" width="1440" height="810" decoding="async"></div>
@@ -34,7 +35,6 @@ export function signInFrame({ title, description = '', error = '', message = '',
       ${message ? `<p class="signin-notice" role="status">${escape(message)}</p>` : ''}
       ${error ? `<p class="signin-notice signin-error" role="alert" tabindex="-1">${escape(error)}</p>` : ''}
       ${form}
-      <p class="signin-visually-hidden" data-signin-progress role="status"></p>
       ${links ? `<div class="signin-links">${links}</div>` : ''}
     </main>
     <nav class="signin-footer" aria-label="Sign-in links"><a href="/">Back to Home Page</a><a href="/privacy-policy">Privacy policy</a></nav>
@@ -48,7 +48,7 @@ export function adminSignInPage({ email = '', error = '' } = {}) {
     title: 'Sign in to Gridacre',
     description: 'Use your admin account to manage Gridacre.',
     error,
-    form: `<form class="signin-form" action="/admin/login" method="post" data-signin-form>
+    form: `<form class="signin-form" action="/admin/login" method="post" data-form-feedback="signin">
       <div class="signin-field">${signInEmail(email)}</div><div class="signin-field">${signInPassword()}</div>
       ${signInButton('Sign in', 'Signing in…')}</form>`
   });

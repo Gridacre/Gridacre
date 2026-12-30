@@ -7,6 +7,7 @@ import { icon } from './investor-navigation.mjs';
 import { amountString, balanceMarkup, day, escape, money, moneyDisplayHead, pageLoaderHead, pageLoader } from './investor-dashboard-view.mjs';
 
 export const earningsPath = '/dashboard/earnings';
+export const withdrawalHistoryPath = earningsPath + '?view=withdraw#withdrawal-history';
 export const adminEarningsPath = '/admin/earnings';
 const uuid = /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i;
 const maxRateBasisPoints = 2147483647n; // PostgreSQL integer storage limit.
@@ -37,13 +38,15 @@ async function readForm(request) {
 export async function submitCashRequest(request, client, service, userId) {
   const form = await readForm(request);
   const key = value(form, 'key');
-  const kind = value(form, 'kind');
+  const kind = value(form, 'action') === 'reinvest' ? 'reinvest' : value(form, 'kind');
   const cents = hundredths(value(form, 'amount'));
   if (!uuid.test(key) || !cents || cents > 1000000000000n) return { error:'Enter a valid USD amount.', kind };
   let result;
-  if (kind === 'payout') {
-    result = await client.rpc('gridacre_request_cash', {
-      p_key: key, p_kind: 'payout', p_cents: String(cents)
+  if (kind === 'payout' || kind === 'reinvest') {
+    const portfolio = value(form, 'portfolio');
+    if (!/^[a-z0-9][a-z0-9-]{0,79}$/.test(portfolio)) return {error:'Choose a portfolio.',kind};
+    result = await service.rpc('gridacre_settle_earnings', {
+      p_user:userId, p_key:key, p_portfolio:portfolio, p_cents:String(cents), p_reinvest:kind === 'reinvest'
     });
   } else if (kind === 'withdrawal') {
     const asset = value(form, 'asset');
@@ -63,45 +66,53 @@ export async function submitCashRequest(request, client, service, userId) {
   return { id:data, kind };
 }
 
-function payoutForm(max, preview) {
+function payoutForm(max, preview, portfolios) {
   if (max == null || BigInt(max) <= 0n) return '<p>No earnings are available to request yet.</p>';
   const maxAmount = amountString(BigInt(max), 2);
   return `<form method="post" action="${preview ? '/dashboard-earnings.html' : earningsPath}" class="cash-form"${preview ? ' data-preview-payout' : ''}>
     <input type="hidden" name="key" value="${randomUUID()}"><input type="hidden" name="kind" value="payout">
+    ${!preview ? `<label class="transfer-field">Portfolio<select name="portfolio" required><option value="">Choose a portfolio</option>${portfolios.map(portfolio => `<option value="${escape(portfolio.id)}">${escape(portfolio.name)}</option>`).join('')}</select></label>` : ''}
     <label class="cash-amount">Payout amount (USD)
       <span><b aria-hidden="true">$</b><input name="amount" type="number" inputmode="decimal" min="0.01" max="${maxAmount}" step="0.01" placeholder="0.00" required></span>
     </label>
     <button class="light-cta" type="submit">Request payout</button>
+    <button class="light-muted payout-reinvest" name="action" value="reinvest" type="submit">Reinvest dividends</button>
     ${preview ? '<p role="status" data-payout-preview-status hidden></p>' : ''}
   </form>`;
 }
 
 export function withdrawalBody(data, { notice, requestId, preview = false } = {}) {
-  const request = data.requests.find(row => row.id === requestId && row.kind === 'withdrawal');
+  const withdrawals = data.requests.filter(row => row.kind === 'withdrawal');
+  const request = withdrawals.find(row => row.id === requestId);
   const completed = request?.status === 'sent';
   const confirmation = (request || preview) ? `<dialog class="light-sheet transfer-confirm" aria-labelledby="transfer-confirm-title" ${request ? 'data-open-on-load' : 'data-preview-transfer-confirm'}>
     ${pairedEmblem(completed ? checkIcon : icon(request?.status === 'rejected' ? 'close' : 'clock'))}
     <h2 id="transfer-confirm-title">${completed ? 'Your withdrawal was sent' : request?.status === 'rejected' ? 'Withdrawal declined' : 'Your withdrawal is processing'}</h2>
-    ${request ? `<strong class="withdrawal-receipt-amount">${balanceMarkup(BigInt(request.usd_cents))}</strong><p>Requested amount<br>${escape(assetLabel(request.asset))}</p>` : '<p data-withdrawal-preview-amount></p>'}
-    <button class="light-cta" data-investor-close type="button">Done</button></dialog>` : '';
+    ${request ? `<strong class="withdrawal-receipt-amount transfer-receipt-amount" role="status">${balanceMarkup(BigInt(request.usd_cents))}</strong><p>Requested amount<br>${escape(assetLabel(request.asset))}</p>` : '<p data-withdrawal-preview-amount></p>'}
+    <button class="light-cta" data-withdrawal-done type="button">Done</button></dialog>` : '';
   const max = data.wallet.cash;
-  return `<main class="transfer-page" id="main">${dashboardHeading('Withdraw crypto', icon('arrowOut'))}
+  return `<main class="transfer-page" id="main">
+    <a class="withdrawal-back" data-no-page-loader href="${preview ? '/dashboard-earnings.html' : earningsPath}">Back to earnings and withdrawals</a>
+    ${dashboardHeading('Withdraw crypto', icon('arrowOut'))}
     ${notice ? `<p class="cash-message" role="alert">${escape(notice)}</p>` : ''}
     <section class="transaction-card">
-    ${data.wallet.reconciled && max != null && BigInt(max) > 0n ? `<form method="post" action="${earningsPath}?view=withdraw" ${preview ? 'data-preview-transfer' : ''}>
+    ${data.wallet.reconciled && max != null && BigInt(max) > 0n ? `<form method="post" action="${earningsPath}?view=withdraw" ${preview ? 'data-preview-transfer' : 'data-form-feedback="withdrawal"'}>
       <input type="hidden" name="key" value="${randomUUID()}"><input type="hidden" name="kind" value="withdrawal">
       <label class="transaction-amount checkout-amount">Enter an amount (USD)<span><b aria-hidden="true">$</b><input name="amount" type="number" inputmode="decimal" min="0.01" max="${amountString(BigInt(max),2)}" step="0.01" placeholder="0.00" required></span></label>
       <span class="account-balance-pill">${accountEmblem()} Balance <strong>${balanceMarkup(max == null ? null : BigInt(max))}</strong></span>
       <label class="transfer-field">Asset and network<select name="asset" required><option value="">Choose a network</option>${cryptoDestinations.map(asset => `<option value="${asset.id}">${assetLabel(asset.id)}</option>`).join('')}</select></label>
       <label class="transfer-field">Receiving wallet address<input name="destination" maxlength="90" autocomplete="off" autocapitalize="off" spellcheck="false" required></label>
-      <button class="light-cta" type="submit">Request withdrawal</button>
+      <button class="light-cta" data-confirm-submit="Requesting withdrawal" type="submit"><span>Request withdrawal</span></button>
     </form>` : `<p>${data.wallet.reconciled ? 'No cash is available to withdraw.' : 'Your wallet balance is being reconciled.'}</p>`}
     </section>
-    ${data.requests.some(row=>row.kind==='withdrawal') ? `<section class="transfer-history"><h2>Withdrawal activity</h2><ul>${data.requests.filter(row=>row.kind==='withdrawal').map(row=>`<li><a class="transfer-history-row" href="${preview ? '/dashboard-transfer.html' : earningsPath+'?view=withdraw&amp;request='+encodeURIComponent(row.id)}"><span><strong>${balanceMarkup(BigInt(row.usd_cents))}</strong><small>${escape(assetLabel(row.asset))} · ${dateOf(row.created_at)}</small></span><b>${withdrawalState(row.status) === 'Processing' ? icon('clock') : ''}${withdrawalState(row.status)}</b></a></li>`).join('')}</ul></section>` : ''}
+    <section class="transfer-history" id="withdrawal-history" aria-labelledby="withdrawal-history-title">
+      <h2 id="withdrawal-history-title">Withdrawal activity</h2>
+      ${withdrawals.length ? `<ul>${withdrawals.map(row=>`<li><a class="transfer-history-row" ${preview ? '' : 'data-withdrawal-details data-no-page-loader'} href="${preview ? '/dashboard-transfer.html' : earningsPath+'?view=withdraw&amp;request='+encodeURIComponent(row.id)}"><span><strong>${balanceMarkup(BigInt(row.usd_cents))}</strong><small>${escape(assetLabel(row.asset))} · ${dateOf(row.created_at)}</small></span><b>${withdrawalState(row.status) === 'Processing' ? icon('clock') : ''}${withdrawalState(row.status)}</b></a></li>`).join('')}</ul>` : '<p>No withdrawals yet.</p>'}
+    </section>
     ${confirmation}</main>`;
 }
 
-export function earningsBody(data, notice, error, { preview = false } = {}) {
+export function earningsBody(data, notice, error, { preview = false, portfolios = [] } = {}) {
   const metricAmount = value => balanceMarkup(value == null ? null : BigInt(value));
   return `<main class="cash-workspace" id="main">
   <header class="cash-overview">
@@ -116,11 +127,11 @@ export function earningsBody(data, notice, error, { preview = false } = {}) {
   ${notice ? `<p class="cash-message" role="${error ? 'alert' : 'status'}">${escape(notice)}</p>` : ''}
   <div class="cash-columns">
     <section class="cash-card cash-action"><h2>${dashboardEmblem(icon('arrowIn'))} Request a payout</h2>
-      <p>Earnings post weekly. Each purchase reaches its first payout checkpoint after 30 days. Approved payouts go to your wallet.</p>
-      ${payoutForm(data.eligible, preview)}</section>
+      <p>Earnings post weekly. Each purchase reaches its first payout checkpoint after 30 days. Eligible earnings can go to your wallet or be reinvested.</p>
+      ${payoutForm(data.eligible, preview, portfolios)}</section>
     <section class="cash-card cash-action cash-withdraw-entry"><h2>${dashboardEmblem(icon('arrowOut'))} Withdraw crypto</h2>
       <div class="cash-withdraw-balance">${accountEmblem()}<div><span>Wallet balance</span><strong>${metricAmount(data.wallet.cash)}</strong></div></div>
-      <a class="light-cta" href="${preview ? '/dashboard-withdraw.html' : earningsPath+'?view=withdraw'}">Withdraw</a>
+      <a class="light-cta" data-no-page-loader href="${preview ? '/dashboard-withdraw.html' : earningsPath+'?view=withdraw'}">Withdraw</a>
     </section>
   </div>
   <section class="cash-card cash-portfolio-earnings"><h2>${dashboardEmblem(icon('chart'))}Portfolio earnings</h2>
@@ -279,7 +290,7 @@ export async function adminEarnings(request, client, enabled, editorEmail) {
       if (error) console.error('Gridacre withdrawal email status unavailable:',error.code);
       emailStatus = { queued:'Email queued', sending:'Email in progress', sent:'Email sent', needs_attention:'Email needs attention' }[data?.state];
     }
-    modal = adminModal({ title: label(row.kind), back: listUrl(page), content: `
+    modal = adminModal({ title: label(row.kind), icon:'arrow-right', back: listUrl(page), content: `
       ${notice ? `<p role="alert">${escape(notice)}</p>` : ''}
       <section class="operations-card"><h2>${dollars(row.usd_cents)}</h2>
       <p>${withdrawalState(row.status) && row.kind === 'withdrawal' ? withdrawalState(row.status) : state(row.status)} · ${dateOf(row.created_at)} · <a href="/admin/investors?view=accounts&amp;investor=${row.user_id}">View investor</a></p>

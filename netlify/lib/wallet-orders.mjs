@@ -14,7 +14,7 @@ const slug = /^[a-z0-9][a-z0-9-]{0,79}$/;
 const dollars = cents => money(cents == null ? null : BigInt(cents));
 const formatted = (value, units) => amountString(BigInt(value), units);
 const offeringGroups = [
-  ['renewable','Energy','bolt'], ['private','Private markets','layers'], ['archive','Past portfolios','archive']
+  ['renewable','Energy','bolt'], ['private','Private markets','layers']
 ];
 const iraPortfolios = new Set(corePortfolios.map(item => item.id));
 const iraOrderUrl = ordersPath + '?funding=ira';
@@ -117,7 +117,7 @@ function orderPage(catalog, { view = 'renewable', selected, amounts, review, rec
   const cash = catalog.wallet?.[account];
   const accountLabel = fundingLabel(account);
   const wallet = `<a class="order-wallet" href="${preview ? '/dashboard-wallet.html' : '/dashboard/wallet' + (ira ? '?account=ira' : '')}">${accountEmblem()}
-  <span>${accountLabel} <small>Available to invest</small></span><strong>${balanceMarkup(cash == null ? null : BigInt(cash))}</strong>${icon('chevron')}</a>`;
+  <span>${accountLabel} · <strong>${balanceMarkup(cash == null ? null : BigInt(cash))}</strong></span>${icon('chevron')}</a>`;
   const formStart = `<form method="post" action="${url}" data-order-form><input type="hidden" name="order" value="${key}">
       <input type="hidden" name="view" value="${view}"><input type="hidden" name="selected-portfolio" value="${escape(selected ?? '')}">`;
   const picker = !review && !receipt;

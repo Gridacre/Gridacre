@@ -209,6 +209,8 @@ test('signup requires age confirmation, accepts an email code, and opens the cry
   let enrolled = false;
   let registeredSession = false;
   let verified = false;
+  const depositTxid = 'a'.repeat(64);
+  const depositRows = [];
   const calls = [];
 
   t.mock.method(globalThis, 'fetch', async (input, options) => {
@@ -249,7 +251,11 @@ test('signup requires age confirmation, accepts an email code, and opens the cry
       case '/rest/v1/rpc/gridacre_wallet_activity':
         return Response.json({ cash: '0', deposits: [], reconciled: true });
       case '/rest/v1/gridacre_crypto_deposits':
-        return Response.json([]);
+        return Response.json(depositRows);
+      case '/rest/v1/rpc/gridacre_submit_crypto_deposit':
+        assert.deepEqual(body, { p_asset: 'btc', p_txid: depositTxid, p_amount: '0.005' });
+        depositRows.push({ asset: 'btc', txid: depositTxid, status: 'pending', reported_amount: '0.005' });
+        return Response.json(null);
       default:
         assert.fail('Unexpected provider request for ' + url.pathname);
     }
@@ -260,8 +266,8 @@ test('signup requires age confirmation, accepts an email code, and opens the cry
     GRIDACRE_SELF_SIGNUP_ENABLED: 'true', GRIDACRE_SITE_URL: origin, GRIDACRE_CRYPTO_DEPOSITS_ENABLED: 'true'
   });
   const get = (path, headers) => handler(new Request(origin + path, { headers }));
-  const post = (path, body) => handler(new Request(origin + path, {
-    method: 'POST', headers: { origin }, body: new URLSearchParams(body)
+  const post = (path, body, enhanced = false) => handler(new Request(origin + path, {
+    method: 'POST', headers: { origin, ...(enhanced ? { 'x-gridacre-form-feedback':'1' } : {}) }, body: new URLSearchParams(body)
   }));
   const signup = await get('/investor/signup');
   assert.equal(signup.status, 200);
@@ -277,19 +283,23 @@ test('signup requires age confirmation, accepts an email code, and opens the cry
   assert.equal((await post('/investor/signup', { email, account_type: 'individual', adult_confirmed: 'yes', funding_method: 'bank' })).status, 400);
   assert.deepEqual(calls, []);
 
-  const sent = await post('/investor/signup', { email, account_type: 'individual', adult_confirmed: 'yes', funding_method: 'usdc' });
+  const sent = await post('/investor/signup', { email, account_type: 'individual', adult_confirmed: 'yes', funding_method: 'usdc' }, true);
   assert.equal(sent.status, 200);
+  assert.equal(sent.headers.get('x-gridacre-form-confirmed'), '1');
   const codePage = await sent.text();
   assert.match(codePage, /Check your email/);
   assert.match(codePage, /autocomplete="one-time-code"/);
   assert.doesNotMatch(codePage, /token_hash/);
   const intent = codePage.match(/name="intent" value="([^"]+)"/)[1];
-  const replay = () => post('/investor/confirm', { intent, email, code: token, remember: 'yes' });
+  const replay = () => post('/investor/confirm', { intent, email, code: token, remember: 'yes' }, true);
   const opened = await replay();
-  assert.equal(opened.status, 303);
-  assert.equal(opened.headers.get('location'), '/dashboard');
+  assert.equal(opened.status, 200);
+  assert.equal(opened.headers.get('x-gridacre-form-confirmed'), '1');
+  assert.deepEqual(await opened.json(), { location:'/dashboard' });
   assert.ok(enrolled && registeredSession);
-  assert.equal((await replay()).status, 400);
+  const rejected = await replay();
+  assert.equal(rejected.status, 400);
+  assert.equal(rejected.headers.get('x-gridacre-form-confirmed'), null);
 
   const cookies = opened.headers.getSetCookie().map(cookie => cookie.split(';')[0]).join('; ');
   const dashboard = await get('/dashboard', { cookie: cookies });
@@ -304,7 +314,33 @@ test('signup requires age confirmation, accepts an email code, and opens the cry
   assert.equal(dashboard.headers.get('cache-control'), 'private, no-store');
   const deposits = await get('/dashboard/deposits', { cookie: cookies });
   assert.equal(deposits.status, 200);
-  assert.match(await deposits.text(), /<h1>Deposit crypto<\/h1>/);
+  const depositPage = await deposits.text();
+  assert.match(depositPage, /<h1>Deposit crypto<\/h1>/);
+  assert.match(depositPage, /data-form-feedback="deposit"/);
+  const deposit = (txid, enhanced = true, asset = 'btc') => handler(new Request(origin + '/dashboard/deposits?asset=btc', {
+    method: 'POST', headers: { origin, cookie: cookies, ...(enhanced ? { 'x-gridacre-form-feedback':'1' } : {}) },
+    body: new URLSearchParams({ amount: '0.005', txid, asset })
+  }));
+  const invalidDeposit = await deposit('invalid');
+  assert.equal(invalidDeposit.status, 400);
+  assert.equal(invalidDeposit.headers.get('x-gridacre-form-confirmed'), null);
+  assert.match(await invalidDeposit.text(), /Enter a valid transaction ID/);
+  const mismatchedDeposit = await deposit(depositTxid, true, 'usdt');
+  assert.equal(mismatchedDeposit.status, 400);
+  assert.match(await mismatchedDeposit.text(), /Load the selected network/);
+  assert.equal(depositRows.length, 0);
+  const acceptedDeposit = await deposit(depositTxid);
+  assert.equal(acceptedDeposit.status, 200);
+  assert.equal(acceptedDeposit.headers.get('x-gridacre-form-confirmed'), '1');
+  assert.equal(acceptedDeposit.headers.get('content-location'), '/dashboard/deposits?asset=btc');
+  const depositReceipt = await acceptedDeposit.text();
+  assert.match(depositReceipt, /<dialog[^>]*deposit-confirm[^>]*data-open-on-load/);
+  assert.match(depositReceipt, /Your deposit is pending review/);
+  assert.match(depositReceipt, /0\.005 <span>BTC<\/span>/);
+  assert.doesNotMatch(depositReceipt, /Deposit submitted/);
+  const plainDeposit = await deposit(depositTxid, false);
+  assert.equal(plainDeposit.status, 303);
+  assert.equal(plainDeposit.headers.get('location'), '/dashboard/deposits?asset=btc#crypto-history-title');
 });
 
 const origin = process.env.GRIDACRE_TEST_URL;

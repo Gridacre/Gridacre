@@ -13,3 +13,6 @@
 :is(.phone-preview,.phone-light-preview) .page-loader { width:min(100%,390px); margin-inline:auto }
 @keyframes loader-pulse { from { opacity:.52; transform:scale(.93) } to { opacity:1; transform:scale(1.07) } }
 @media(prefers-reduced-motion:reduce) { .page-loader.visible img { animation:none } }
+.admin-workspace .page-loader { --page-loader-surface:#10110e }
+.admin-workspace .page-loader.visible { pointer-events:auto }
+.admin-workspace .page-loader img { filter:brightness(1.55) }

@@ -114,21 +114,9 @@
   transition: transform 140ms var(--ease-out), background-color 160ms ease;
 }
 .signin-submit > span:first-child { grid-column: 2; }
-.signin-submit-icon, .signin-spinner { grid-column: 3; grid-row: 1; justify-self: end; }
+.signin-submit-icon { grid-column: 3; grid-row: 1; justify-self: end; }
 .signin-submit-icon { display: grid; place-items: center; transition: transform 180ms var(--ease-out), opacity 150ms ease; }
 .signin-submit:active { transform: scale(.975); }
-.signin-spinner {
-  display: none;
-  inline-size: 19px;
-  block-size: 19px;
-  border: 2px solid #24513a55;
-  border-top-color: #16382a;
-  border-radius: 50%;
-  animation: signin-spin 650ms linear infinite;
-}
-.signin-submit[data-busy] { background: #c4e8a4; cursor: progress; }
-.signin-submit[data-busy] .signin-submit-icon { opacity: 0; transform: translateX(7px); }
-.signin-submit[data-busy] .signin-spinner { display: block; }
 .signin-resend {
   justify-self: center;
   min-height: 44px;
@@ -166,17 +154,9 @@
 .signin-links a { display: inline-flex; align-items: center; min-height: 44px; }
 .signin-footer a { gap: .35rem; font-size: .8rem; }
 .signin :focus-visible { outline: 2px solid #357458; outline-offset: 3px; }
-.signin-visually-hidden {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  overflow: hidden;
-  clip-path: inset(50%);
-  white-space: nowrap;
-}
 @media (hover:hover) {
-  .signin-submit:not([data-busy]):hover { background: #bbed83; }
-  .signin-submit:not([data-busy]):hover .signin-submit-icon { transform: translateX(4px); }
+  .signin-submit:not([data-feedback-state]):hover { background: #bbed83; }
+  .signin-submit:not([data-feedback-state]):hover .signin-submit-icon { transform: translateX(4px); }
   .signin-password button:hover { background: #e7f0e5; }
 }
 @media (min-width: 800px) {
@@ -211,9 +191,10 @@
   from { opacity: 0; transform: translateY(11px); }
   to { opacity: 1; transform: translateY(0); }
 }
-@keyframes signin-spin { to { transform: rotate(360deg); } }
 @media (prefers-reduced-motion: reduce) {
-  .signin-card, .signin-spinner { animation: none; }
+  .signin-card { animation: none; }
   .signin-submit, .signin-submit-icon { transition: none; }
   .signin-submit:active { transform: none; }
 }
+
+.signin-card h1:focus { outline: none; }

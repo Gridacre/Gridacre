@@ -1,15 +1,17 @@
+import { formConfirmed, wantsFormFeedback } from './form-feedback.mjs';
 import { solarCatalog } from './solar-model.mjs';
 import { investorIdentity, identityPath } from './investor-identity.mjs';
 import { handleIraTransfer, iraTransferBody, iraTransferPath } from './ira-wallet.mjs';
 import { renderHandoffDashboard } from './handoff-view.mjs';
 import { recurringPath, recurringRequest } from './recurring-investments.mjs';
-import { dividendReinvestmentRequest, dividendsPath } from './dividend-reinvestment.mjs';
+import { dividendReinvestmentRequest, dividendsPath, isDividendPreferenceSave, saveDividendReinvestment } from './dividend-reinvestment.mjs';
 import { handleOrders, ordersPath } from './wallet-orders.mjs';
 import { earningsBody, earningsPath, submitCashRequest, withdrawalBody } from './manual-earnings.mjs';
 import { createInvestorMagic, magicConfirmPath, magicRequestPage, manageSessionsPath, sessionsPage } from './investor-magic.mjs';
 import { createSessionClient, readCookie, cookieSecurity } from './session.mjs';
 import { cryptoDepositBody } from './investor-crypto-view.mjs';
-import { cryptoDestinations, depositAmountPattern } from './crypto-destinations.mjs';
+import { cryptoDestinations } from './crypto-destinations.mjs';
+import { submitCryptoDeposit } from './crypto-deposit-request.mjs';
 import { investorLightPage, lightInvestorRoutes } from './investor-light-view.mjs';
 import { investorActivityCsv, investorLoginPage, investorSignupPage, investorVerifyPage, recentAccountActivity } from './investor-dashboard-view.mjs';
 
@@ -53,9 +55,11 @@ function redirect(request, location, cookies = []) {
 
 function redirectAfterSignIn(request, cookies) {
   const id = readCookie(request,withdrawalReceiptName);
-  if (!receiptId.test(id || '')) return redirect(request,'/dashboard',cookies);
-  return redirect(request, earningsPath + '?view=withdraw&request=' + id,
-    [...cookies, withdrawalReceiptName + '=; Max-Age=0' + cookieSecurity]);
+  const location = receiptId.test(id || '') ? earningsPath + '?view=withdraw&request=' + id : '/dashboard';
+  const session = location === '/dashboard' ? cookies : [...cookies, withdrawalReceiptName + '=; Max-Age=0' + cookieSecurity];
+  return wantsFormFeedback(request)
+    ? reply(request, JSON.stringify({ location }), 200, 'application/json; charset=utf-8', formConfirmed, session)
+    : redirect(request, location, session);
 }
 
 export function isInvestorRoute(path) {
@@ -146,7 +150,7 @@ export function createInvestorRoutes(url, key, { cryptoEnabled = false, earnings
       }
       if (outcome.location) return redirect(request, outcome.location, outcome.session
         ? sessionCookies(outcome.session, outcome.remembered) : []);
-      return reply(request, outcome.html, outcome.status || 200, undefined, magicPageHeaders);
+      return reply(request, outcome.html, outcome.status || 200, undefined, outcome.confirmed && wantsFormFeedback(request) ? { ...magicPageHeaders, ...formConfirmed } : magicPageHeaders);
     }
     if (path === magicConfirmPath || (magic && path === '/investor/verify-email')) return redirect(request, '/investor/login');
     const { auth } = createSessionClient(url, key);
@@ -170,7 +174,7 @@ export function createInvestorRoutes(url, key, { cryptoEnabled = false, earnings
         ? investorSignupPage({ error, email, name })
         : investorVerifyPage({ error, email }), status);
       if (!validEmail(email)) return pageError('Enter a valid email address.');
-      const sent = () => reply(request, investorVerifyPage({ email, message: sentMessage }), 200);
+      const sent = () => reply(request, investorVerifyPage({ email, message: sentMessage }), 200, undefined, wantsFormFeedback(request) ? formConfirmed : {});
 
       if (signup) {
         const password = form.get('password') || '';
@@ -302,10 +306,12 @@ export function createInvestorRoutes(url, key, { cryptoEnabled = false, earnings
       }), 200, undefined, {}, session.cookies);
     }
     const depositRoute = path === '/dashboard/deposits';
+    const dividendSave = path === dividendsPath && dividendReinvestmentEnabled && isDividendPreferenceSave(request);
     if (!read && (!(depositRoute || path === identityPath || path === earningsPath || path === ordersPath || path === recurringPath || path === iraTransferPath || path === dividendsPath && dividendReinvestmentEnabled) || method !== 'POST')) return reply(request, 'Method not allowed.', 405);
     const session = await authenticate(request, auth, magic);
     if (!session) {
       const cookies = hasInvestorCookie(request) ? forgetSession() : [];
+      if (dividendSave) return reply(request, JSON.stringify({error:'Sign in again to change dividend reinvestment.'}), 401, 'application/json; charset=utf-8', {}, cookies);
       if (read && path === earningsPath) {
         const params = new URL(request.url).searchParams;
         const id = params.get('request');
@@ -314,6 +320,15 @@ export function createInvestorRoutes(url, key, { cryptoEnabled = false, earnings
         }
       }
       return redirect(request,'/investor/login',cookies);
+    }
+    if (dividendSave) {
+      const client = createSessionClient(url, key, session.access);
+      const {data:profile, error} = await client.from('gridacre_investors').select('user_id').eq('user_id', session.userId).maybeSingle();
+      if (error) throw error;
+      const result = profile
+        ? await saveDividendReinvestment(request, createSessionClient(url, secretKey), session.userId, { ira:iraEnabled })
+        : {status:403, body:{error:'This account does not have an investor profile.'}};
+      return reply(request, JSON.stringify(result.body), result.status, 'application/json; charset=utf-8', {}, session.cookies);
     }
     if (path === '/dashboard/performance') return redirect(request, '/dashboard', session.cookies);
     const data = await snapshot(session.access);
@@ -368,23 +383,28 @@ export function createInvestorRoutes(url, key, { cryptoEnabled = false, earnings
       let notice = '';
       const params = new URL(request.url).searchParams;
       let withdraw = params.get('view') === 'withdraw';
+      let confirmedWithdrawal;
       if (method === 'POST') {
         const result = await submitCashRequest(request, client, createSessionClient(url, secretKey), session.userId);
         withdraw = result.kind === 'withdrawal';
-        if (!result.error) return redirect(request, earningsPath + (withdraw ? '?view=withdraw&request=' + result.id : '?submitted=1'), session.cookies);
+        if (!result.error) {
+          if (withdraw && wantsFormFeedback(request)) confirmedWithdrawal = result.id;
+          else return redirect(request, earningsPath + (withdraw ? '?view=withdraw&request=' + result.id : '?submitted=' + result.kind), session.cookies);
+        }
         notice = result.error;
       }
       const { data: earnings, error } = await client.rpc('gridacre_earnings_dashboard');
       if (error) throw error;
-      const id = params.get('request');
+      const id = confirmedWithdrawal || params.get('request');
       if (withdraw && receiptId.test(id || '') && !earnings.requests.some(row => row.id === id)) {
         const receipt = await client.rpc('gridacre_withdrawal_receipt',{ p_id:id });
         if (receipt.error && !missingRpc.has(receipt.error.code)) throw receipt.error;
         if (receipt.data) earnings.requests.push(receipt.data);
       }
-      const message = notice || (params.has('submitted') ? 'Request submitted for review.' : '');
-      const body = withdraw ? withdrawalBody(earnings, { notice, requestId:id }) : earningsBody(earnings, message, Boolean(notice));
-      return reply(request, investorLightPage(data, { screen: 'earnings', earningsBody: body }), notice ? 400 : 200, undefined, {}, session.cookies);
+      const message = notice || (params.get('submitted') === 'payout' ? 'Payout credited to your wallet.' : params.get('submitted') === 'reinvest' ? 'Dividends reinvested.' : '');
+      const body = withdraw ? withdrawalBody(earnings, { notice, requestId:id }) : earningsBody(earnings, message, Boolean(notice), { portfolios:data.portfolios });
+      const feedback = confirmedWithdrawal ? { ...formConfirmed, 'content-location': earningsPath + '?view=withdraw&request=' + id } : {};
+      return reply(request, investorLightPage(data, { screen: 'earnings', earningsBody: body }), notice ? 400 : 200, undefined, feedback, session.cookies);
     }
     data.manual_earnings = earningsEnabled;
     const screen = lightInvestorRoutes[path];
@@ -395,7 +415,7 @@ export function createInvestorRoutes(url, key, { cryptoEnabled = false, earnings
         console.error('Gridacre calculator settings unavailable:', error?.code || error?.name);
       }
     }
-    if (['home', 'wallet', 'portfolio', 'dividends', 'activity'].includes(screen) || path === '/dashboard/activity.csv') {
+    if (['home', 'wallet', 'portfolio', 'dividends', 'activity', 'historical'].includes(screen) || path === '/dashboard/activity.csv') {
       const client = createSessionClient(url, key, session.access);
       const dividendSettings = screen === 'dividends' && dividendReinvestmentEnabled;
       const showDividendSettings = dividendSettings && (!read || new URL(request.url).searchParams.get('view') === 'reinvestment');
@@ -446,34 +466,16 @@ export function createInvestorRoutes(url, key, { cryptoEnabled = false, earnings
       const client = createSessionClient(url, key, session.access);
       const selected = params.get('asset');
       const destination = cryptoDestinations.find(item => item.id === selected);
-      let message = '';
-      let amount = '';
-      let transaction = '';
-      let status = 200;
+      let result = { status: 200 };
+      let location;
       if (!read) {
         if (!cryptoEnabled) return reply(request, 'Crypto deposits are unavailable.', 503);
-        if (!request.headers.get('content-type')?.startsWith('application/x-www-form-urlencoded')) return reply(request, 'Use the deposit form.', 415);
-        const input = await request.text();
-        if (input.length > 400) return reply(request, 'Deposit request is too large.', 413);
-        const form = new URLSearchParams(input);
-        amount = form.get('amount')?.trim() ?? '';
-        transaction = form.get('txid')?.trim() ?? '';
-        const txid = transaction.replace(/^0x/i, '').toLowerCase();
-        if (!destination || !txid || !/^[a-f0-9]{64}$/.test(txid)) {
-          message = 'Enter a valid transaction ID for the selected asset.';
-          status = 400;
-        } else if (!new RegExp('^' + depositAmountPattern(destination.decimals) + '$').test(amount)) {
-          message = 'Enter a positive amount in ' + destination.asset + ', with up to ' + destination.decimals + ' decimal places.';
-          status = 400;
-        } else {
-          const { error } = await client.rpc('gridacre_submit_crypto_deposit', { p_asset: destination.id, p_txid: txid, p_amount: amount });
-          if (!error) return redirect(request, '/dashboard/deposits?asset=' + destination.id + '&submitted=1', session.cookies);
-          if (error.code !== '22023') throw error;
-          message = 'You have too many pending deposits. Wait for review before submitting more.';
-          status = 400;
+        result = await submitCryptoDeposit(request, client, destination);
+        if (result.status === 413 || result.status === 415) return reply(request, result.message, result.status);
+        if (result.submitted) {
+          location = '/dashboard/deposits?asset=' + destination.id;
+          if (!wantsFormFeedback(request)) return redirect(request, location + '#crypto-history-title', session.cookies);
         }
-      } else if (cryptoEnabled && params.has('submitted')) {
-        message = 'Check Deposit history for your submission.';
       }
       let rows = [];
       if (cryptoEnabled) {
@@ -481,9 +483,16 @@ export function createInvestorRoutes(url, key, { cryptoEnabled = false, earnings
           .select('id,asset,txid,status,credited_cents,created_at,reported_amount').order('created_at', { ascending:false }).limit(50);
         if (error) throw error;
         rows = data;
+        if (result.submitted && !rows.some(row => row.asset === selected && row.txid === result.submitted)) {
+          const { data: deposit, error: receiptError } = await client.from('gridacre_crypto_deposits')
+            .select('status,reported_amount').eq('asset', selected).eq('txid', result.submitted).maybeSingle();
+          if (receiptError) throw receiptError;
+          result.submittedDeposit = deposit;
+        }
       }
-      const depositBody = await cryptoDepositBody({ selected, enabled: cryptoEnabled, rows, message, amount, txid: transaction });
-      return reply(request, investorLightPage(data, { screen, depositBody }), status, undefined, {}, session.cookies);
+      const depositBody = await cryptoDepositBody({ selected, enabled: cryptoEnabled, rows, ...result });
+      const feedback = location ? { ...formConfirmed, 'content-location': location } : {};
+      return reply(request, investorLightPage(data, { screen, depositBody }), result.status, undefined, feedback, session.cookies);
     }
     if (['home', 'wallet', 'assets', 'project', 'impact'].includes(screen)) {
       try {

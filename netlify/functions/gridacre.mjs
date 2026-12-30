@@ -1,3 +1,4 @@
+import { formConfirmed, wantsFormFeedback } from '../lib/form-feedback.mjs';
 import { adminCalculator, adminCalculatorPath, calculatorRate } from '../lib/calculator-settings.mjs';
 import { adminSolarProjects, adminSolarProjectsPath, publicSolarProjects, publicSolarProjectsPath, publicSolarProjectPath } from '../lib/solar-admin.mjs';
 import { adminIdentity, adminIdentityPath } from '../lib/investor-identity.mjs';
@@ -71,7 +72,7 @@ function redirect(location, status = 303, cookies = []) {
 function loginPage(error = '', method = 'GET', status = 200, email = '') {
   return new Response(method === 'HEAD' ? null : adminSignInPage({ error, email }), { status, headers: {
     ...privateHeaders, 'content-type': 'text/html; charset=utf-8',
-    'content-security-policy': "default-src 'none'; style-src 'self'; script-src 'self'; img-src 'self'; font-src 'self'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'"
+    'content-security-policy': "default-src 'none'; style-src 'self'; script-src 'self'; img-src 'self'; font-src 'self'; connect-src 'self'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'"
   } });
 }
 
@@ -88,6 +89,12 @@ async function signIn(request, auth, ownerEmail) {
   if (email !== ownerEmail || !password) return loginPage(message, request.method, 401, email?.slice(0, 254));
   const { data } = await auth.signInWithPassword({ email, password });
   if (!data.session || !ownerUser(data.user, ownerEmail)) return loginPage(message, request.method, 401, email?.slice(0, 254));
+  if (wantsFormFeedback(request)) {
+    const response = json({ location: '/admin/visual' });
+    response.headers.set('x-gridacre-form-confirmed', formConfirmed['x-gridacre-form-confirmed']);
+    for (const cookie of sessionCookies(data.session)) response.headers.append('set-cookie', cookie);
+    return response;
+  }
   return redirect('/admin/visual', 303, sessionCookies(data.session));
 }
 

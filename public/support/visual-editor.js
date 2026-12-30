@@ -421,7 +421,8 @@ form.addEventListener('submit', event => {
   }
 });
 
-async function publishDraft() {
+async function publishDraft(event) {
+  const button = event.currentTarget;
   if (!dirty || saving || pendingInputs || uploading) return;
   saving = true;
   updatePublish();
@@ -438,6 +439,13 @@ async function publishDraft() {
     siteDraft = { figures: result.figures, heroCopy: result.heroCopy ?? siteDraft.heroCopy, presentation: result.presentation, reports: result.reports };
     dirty = false;
     setStatus('Changes published.');
+    if (!matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      const label = button.textContent;
+      button.setAttribute('aria-label','Changes published');
+      button.textContent = '✓';
+      button.animate([{transform:'scale(.72) rotate(-22deg)'},{transform:'none'}],{duration:260});
+      setTimeout(() => { button.textContent = label; button.removeAttribute('aria-label'); }, 850);
+    }
     if (canvas.open && Object.hasOwn(pageRoutes, pageId)) showPortfolio(true);
     else if (canvas.open) sendDraft();
   } catch (error) {

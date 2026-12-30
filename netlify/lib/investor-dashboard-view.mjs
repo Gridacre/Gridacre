@@ -1,3 +1,4 @@
+import { formFeedbackHead } from './form-feedback.mjs';
 import { dashboardBrandBar, dashboardMenuAssets, renderDashboardMenu } from './dashboard-menu.mjs';
 import { accountEmblem, dashboardEmblem, wordmark, pairedEmblem } from './investor-brand.mjs';
 import { accountTimeline } from './investor-timeline.mjs';
@@ -44,7 +45,7 @@ export function dividendHeadline(snapshot, dividends) {
   return `You have received <strong class="dividend-count">${count} ${count === 1 ? 'dividend' : 'dividends'}</strong> totalling <strong class="dividend-total">${balanceMarkup(dividends)}</strong>`;
 }
 
-export const pageLoaderHead = '<link rel="icon" href="/assets/gridacre-mark.png"><link rel="stylesheet" href="/page-loader.css?v=4"><script src="/transitions.js?v=4" defer></script>';
+export const pageLoaderHead = '<link rel="icon" href="/assets/gridacre-mark.png"><link rel="stylesheet" href="/page-loader.css?v=admin-dark"><script src="/transitions.js?v=dialog-feedback" defer></script>';
 export const pageLoader = '<div class="page-loader" popover="manual" aria-hidden="true"><img src="/assets/gridacre-mark.png" alt="" width="54" height="54"></div>';
 
 export const moneyDisplayHead = '<link rel="stylesheet" href="/money-display.css"><script src="/money-display.js" defer></script>';
@@ -73,13 +74,13 @@ export function investorFooter({ preview = false, home = preview ? '/dashboard-p
   </footer>`;
 }
 
-export function investorAccountFrame(title, body, { preview = false, signedIn = false, lightLink = '', activityRows, desktopNav = '', footer = signedIn, dashboardNavigation } = {}) {
+export function investorAccountFrame(title, body, { preview = false, signedIn = false, lightLink = '', activityRows, desktopNav = '', footer = signedIn, dashboardNavigation, feedback = false } = {}) {
   const css = preview ? '/dashboard-preview.css' : '/investor-dashboard.css';
   const header = dashboardNavigation ? `<header class="account-shared-header">${dashboardBrandBar({ brandReturnsToDashboard: true })}</header>`
     : signedIn ? '' : '<header class="login-header"><a href="/"><img src="/assets/gridacre-wordmark-dark.webp" width="112" alt="Gridacre"></a></header>';
   return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex,nofollow"><title>${escape(title)} | Gridacre</title>
-<link rel="stylesheet" href="${css}">${desktopNav ? '<link rel="stylesheet" href="/investor-light-dashboard.css">' : ''}<link rel="stylesheet" href="/investor-navigation.css"><script src="/investor-navigation.js" defer></script>${signedIn ? '<script src="/investor-dashboard.js" defer></script>' : ''}${moneyDisplayHead}${pageLoaderHead}${dashboardNavigation ? dashboardMenuAssets : ''}</head>
+<link rel="stylesheet" href="${css}">${desktopNav ? '<link rel="stylesheet" href="/investor-light-dashboard.css">' : ''}<link rel="stylesheet" href="/investor-navigation.css"><script src="/investor-navigation.js" defer></script>${signedIn ? '<script src="/investor-dashboard.js" defer></script>' : ''}${moneyDisplayHead}${pageLoaderHead}${feedback ? '<link rel="stylesheet" href="/support/sign-in.css">' + formFeedbackHead : ''}${dashboardNavigation ? dashboardMenuAssets : ''}</head>
 <body${signedIn ? ' class="dashboard-page"' : dashboardNavigation ? ' class="investor-settings-page investor-security-page"' : footer ? ' class="investor-settings-page"' : ''}>${pageLoader}<a class="skip" href="#main">Skip to content</a>${header}${desktopNav ? `<div class="desktop-subpage-header">${desktopNav}</div>` : ''}
 <main id="main" ${signedIn ? 'class="dashboard-shell"' : ''}>${body}</main>${footer ? investorFooter({ preview, home: lightLink || undefined }) : ''}${dashboardNavigation ? renderDashboardMenu(dashboardNavigation) : ''}${signedIn ? investorOverlays({ preview, dashboard: lightLink || undefined, activityRows, dashboardLinks: [
   ['Portfolio Performance', preview ? '/dashboard-portfolio.html' : '/dashboard/portfolio'],
@@ -216,7 +217,7 @@ export function investorLoginPage({ error = '', email = '', forbidden = false, s
     title: 'Investor sign-in',
     description: 'Sign in with the email on your Gridacre investor account.',
     error,
-    form: forbidden ? '' : `<form class="signin-form" action="/investor/login" method="post" data-signin-form>
+    form: forbidden ? '' : `<form class="signin-form" action="/investor/login" method="post" data-form-feedback="signin">
       <div class="signin-field">${signInEmail(email)}</div><div class="signin-field">${signInPassword()}</div>
       ${signInButton('Sign in', 'Signing in…')}</form>`,
     links: forbidden ? '<a href="/investor/login">Try signing in again</a>' :
@@ -228,13 +229,13 @@ export function investorSignupPage({ error = '', email = '', name = '' } = {}) {
   return investorAccountFrame('Create an account', `<div class="login">
 <h1>Create an account</h1><p>Sign up to access your Gridacre investor dashboard.</p>
 ${error ? '<p class="notice" role="alert">' + escape(error) + '</p>' : ''}
-<form action="/investor/signup" method="post">
+<form action="/investor/signup" method="post" data-form-feedback="signin">
 <label>Full name <input name="name" autocomplete="name" required maxlength="120" value="${escape(name)}"></label>
 <label>Email <input name="email" type="email" autocomplete="email" required maxlength="254" value="${escape(email)}"></label>
 <label>Password <input name="password" type="password" required autocomplete="new-password" minlength="12" maxlength="72"></label>
 <p>Use at least 12 characters.</p>
-<button class="action" type="submit">Create account</button>
-</form><p>Already have an account? <a href="/investor/login">Sign in</a></p></div>`);
+<button class="action" type="submit" data-confirm-submit="Creating your account"><span>Create account</span></button>
+</form><p>Already have an account? <a href="/investor/login">Sign in</a></p></div>`, { feedback:true });
 }
 
 export function investorVerifyPage({ email = '', message = '', error = '' } = {}) {
@@ -242,12 +243,12 @@ export function investorVerifyPage({ email = '', message = '', error = '' } = {}
 <h1>Verify your email</h1><p>Enter the confirmation code sent to your email.</p>
 ${message ? '<p role="status">' + escape(message) + '</p>' : ''}
 ${error ? '<p class="notice" role="alert">' + escape(error) + '</p>' : ''}
-<form action="/investor/verify-email" method="post">
+<form action="/investor/verify-email" method="post" data-form-feedback="signin">
 <label>Email <input name="email" type="email" autocomplete="email" required maxlength="254" value="${escape(email)}"></label>
 <label>Confirmation code <input name="code" inputmode="numeric" autocomplete="one-time-code" maxlength="10" pattern="[0-9]{6,10}"></label>
-<button class="action" type="submit" name="action" value="verify">Verify and open dashboard</button>
+<button class="action" type="submit" name="action" value="verify" data-confirm-submit="Verifying your code"><span>Verify and open dashboard</span></button>
 <button class="text-link" type="submit" name="action" value="resend" formnovalidate>Resend code</button>
-</form><p><a href="/investor/signup">Back to signup</a> · <a href="/investor/login">Sign in</a></p></div>`);
+</form><p><a href="/investor/signup">Back to signup</a> · <a href="/investor/login">Sign in</a></p></div>`, { feedback:true });
 }
 
 function cashLabel(event) {

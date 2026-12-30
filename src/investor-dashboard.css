@@ -248,7 +248,7 @@ button { font-family:inherit; cursor:pointer }
 :is(.dashboard-page,.performance-sheets) #dividend-sheet .sheet-close { background:#ffffff12 }
 :is(.dashboard-page,.performance-sheets) #dividend-sheet dl>div { background:#ffffff13; color:inherit }
 :is(.dashboard-page,.performance-sheets) #dividend-sheet p { color:#d5ded6 }
-body:has(.dashboard-dialog[open],.light-sheet[open]) { overflow:hidden }
+body:has(.dashboard-dialog[open],.light-sheet[open]:not(.checkout-panel-slot > .portfolio-invest-sheet)) { overflow:hidden }
 .session-screen h1 { font-size:1.85rem; margin-bottom:16px }
 .session-screen>p { margin:13px 0; color:#234638 }
 .session-card { border-radius:24px; background:#153630; color:#f3f6f1; padding:20px }

@@ -178,6 +178,8 @@ function renderMoney() {
     ['gauge-value', performance.value]
   ]) $('#' + id).innerHTML = money(amount, true);
   $('#metric-irr').textContent = rate(performance.irr);
+  const withdrawnTile = $('[data-withdrawn-tile]');
+  if (withdrawnTile) withdrawnTile.hidden = state.account === 'ira';
   $('#cash-value').innerHTML = money(cash.individual, true);
   $('#ira-cash-value').innerHTML = money(cash.ira, true);
 }
