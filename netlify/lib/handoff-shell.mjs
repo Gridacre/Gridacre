@@ -6,12 +6,12 @@ export default `<!doctype html>
   <meta name="robots" content="noindex">
   <meta name="theme-color" content="#0f100e">
   <title>Investor Dashboard | Gridacre</title>
-  <link rel="stylesheet" href="/dashboard-design/dashboard.css?v=offering-cards">
-  <script type="module" src="/dashboard-design/dashboard.js?v=action-motion"></script>
+  <link rel="stylesheet" href="/dashboard-design/dashboard.css?v=profile">
+  <script type="module" src="/dashboard-design/dashboard.js?v=navigation"></script>
   {{menuAssets}}
   {{loaderHead}}
   <link rel="stylesheet" href="/support/chat.css">
-  <script type="module" src="/support/chat.js?v=action-motion"></script>
+  <script type="module" src="/support/chat.js?v=navigation"></script>
 </head>
 <body class="handoff-dashboard">
   {{loader}}
@@ -20,8 +20,8 @@ export default `<!doctype html>
   <header class="welcome">
     <div class="shell welcome-inner" data-dashboard-reveal>
       <div class="identity">
-        <button type="button" class="avatar" data-modal="account" aria-label="Account details"><svg aria-hidden="true" focusable="false" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="7" r="4"/><path d="M4 21v-2a5 5 0 0 1 5-5h6a5 5 0 0 1 5 5v2"/></svg><span></span></button>
-        <div><h1>{{greeting}}</h1><p>Investor account</p></div>
+        <button type="button" class="avatar" data-modal="account" aria-label="Account details and profile photo">{{avatar}}<svg aria-hidden="true" focusable="false" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="7" r="4"/><path d="M4 21v-2a5 5 0 0 1 5-5h6a5 5 0 0 1 5 5v2"/></svg><span></span></button>
+        <div><h1>{{greeting}}</h1></div>
       </div>
       <div class="actions">
         <button type="button" class="button primary" data-action="Invest"><span class="icon" aria-hidden="true">trending_up</span> Invest</button>
@@ -95,7 +95,6 @@ export default `<!doctype html>
           </div>
         </section>
 
-        {{openPortfolios}}
         <section class="impact" id="impact" aria-labelledby="impact-title">
           <div class="impact-details">
             <div class="impact-head">

@@ -233,13 +233,16 @@ form.addEventListener('submit', async event => {
   setBusy(true);
   status.textContent = 'Saving…';
   const submittedDraft = draftFingerprint();
+  const finish = window.gridacreFeedback?.(document.querySelector('#save'));
   try {
     const result = await (await send('/api/editor', 'PUT')).json();
     revision = result.revision;
     savedDraft = submittedDraft;
+    await finish?.(true);
     status.textContent = 'Changes saved.';
     void refreshPreview();
   } catch (error) {
+    await finish?.(false);
     status.textContent = error.message;
   } finally {
     setBusy(false);

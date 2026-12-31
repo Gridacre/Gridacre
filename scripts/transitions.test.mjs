@@ -5,131 +5,74 @@ import { runInNewContext } from 'node:vm';
 
 const script = await readFile(new URL('../src/transitions.js', import.meta.url), 'utf8');
 
-function openPage(path = '/dashboard-phone.html', reducedMotion = false, dashboard = false) {
-  const classes = new Set();
-  const documentEvents = new Map();
-  const windowEvents = new Map();
-  const navigationEvents = new Map();
-  const timers = new Map();
-  let nextId = 0;
-  let timesShown = 0;
-
-  runInNewContext(script, {
-    URL,
-    location:new URL(path,'https://preview.test'),
-    document: {
-      body: { matches: () => dashboard },
-      addEventListener: (name, listener) => documentEvents.set(name, listener),
-      querySelector: () => ({ classList: {
-        add(name) { timesShown += 1; classes.add(name); },
-        remove: name => classes.delete(name)
-      } })
-    },
-    addEventListener: (name, listener) => windowEvents.set(name, listener),
-    window: { navigation: { addEventListener: (name, listener) => navigationEvents.set(name, listener) } },
-    matchMedia: () => ({ matches:reducedMotion }),
-    setTimeout(callback, delay) {
-      timers.set(++nextId, { callback, delay });
-      return nextId;
-    },
-    clearTimeout: id => timers.delete(id)
-  });
-
-  return {
-    windowEvents, navigationEvents,
-    get visible() { return classes.has('visible'); },
-    get timesShown() { return timesShown; },
-    click(href, options = {}) {
-      const link = { href, target:options.linkTarget, hasAttribute: name => name === 'download' && options.download };
-      const event = {
-        button:0, defaultPrevented:false, ...options, target:{ closest:() => link },
-        preventDefault() { this.defaultPrevented = true; }
-      };
-      documentEvents.get('click')?.(event);
-      return event;
-    },
-    advance(delay) {
-      for (const [id, timer] of timers) {
-        if (timer.delay !== delay) continue;
-        timers.delete(id);
-        timer.callback();
+function browser() {
+  let now = 5000;
+  const values = new Map();
+  const sessionStorage = {setItem:(k,v)=>values.set(k,v), getItem:k=>values.get(k),removeItem:k=>values.delete(k)};
+  return function open(path, reduce=false) {
+    const events = {}, timers = new Map(), classes = new Set();
+    const layer = {dataset:{},style:{setProperty(){}},classList:{add:key=>classes.add(key),remove:(...keys)=>keys.forEach(k=>classes.delete(k))},
+      querySelector:()=>({}),setAttribute(){}};
+    const listen = (name,cb)=>{events[name]=cb;};
+    const document = {
+      documentElement:{setAttribute(){},removeAttribute(){}},readyState:'loading',
+      querySelector:selector=>selector==='.page-loader'?layer:null,querySelectorAll:()=>[layer],addEventListener:listen
+    };
+    runInNewContext(script,{
+      URL,Date:{now:()=>now},location:new URL(path,'https://gridacre.test'),document,sessionStorage,
+      window:{navigation:{addEventListener:listen}},matchMedia:()=>({matches:reduce}),addEventListener:listen,
+      setTimeout(fn,delay){timers.set(fn,now+delay);return fn;},clearTimeout:fn=>timers.delete(fn),
+      requestAnimationFrame:fn=>fn()
+    });
+    return {
+      events,layer,classes,
+      click(href,options={}) {
+        events.click({button:0,...options,target:{closest:()=>({href,hasAttribute:()=>options.download,closest:()=>options.local})}});
+      },
+      advance(ms){
+        const end=now+ms;
+        for (;;) {
+          const next=[...timers].sort((a,b)=>a[1]-b[1])[0];
+          if (!next || next[1]>end) break;
+          now=next[1];timers.delete(next[0]);next[0]();
+        }
+        now=end;
       }
-    }
+    };
   };
 }
-
-test('a slow link shows one pulse while navigation is pending and the destination stays clear', () => {
-  const origin = openPage();
-  const click = origin.click('/dashboard-wallet.html');
-  assert.equal(click.defaultPrevented, false);
-  assert.equal(origin.visible, false);
-  origin.advance(100);
-  assert.equal(origin.visible, true);
-  assert.equal(origin.timesShown, 1);
-
-  origin.windowEvents.get('pagehide')();
-  assert.equal(origin.visible, false);
-  const destination = openPage('/dashboard-wallet.html');
-  destination.windowEvents.get('pageshow')();
-  destination.advance(100);
-  assert.equal(destination.timesShown, 0);
+test('one 1200 ms budget spans private navigation, including transit time',()=>{
+  const open=browser(),from=open('/');
+  from.click('/dashboard/open-portfolios');
+  assert.equal(from.layer.dataset.surface,'dark');
+  from.advance(750);from.events.pagehide();
+  const to=open('/dashboard/open-portfolios/');
+  to.events.DOMContentLoaded();
+  to.advance(449);assert.ok(to.classes.has('visible')&&!to.classes.has('leaving'));
+  to.advance(1);assert.ok(to.classes.has('leaving'));
+  to.advance(160);assert.ok(!to.classes.has('visible'));
 });
-
-test('a fast navigation cancels the pulse and returning with Back does not replay it', () => {
-  const origin = openPage();
-  origin.click('/dashboard-wallet.html');
-  origin.windowEvents.get('pagehide')();
-  origin.advance(100);
-  origin.windowEvents.get('pageshow')({ persisted:true });
-  assert.equal(origin.timesShown, 0);
+test('slow public navigation uses white and never waits a second minimum',()=>{
+  const open=browser(),from=open('/dashboard');
+  from.click('/');
+  assert.equal(from.layer.dataset.surface,'light');
+  from.advance(3400);from.events.pagehide();
+  const dest=open('/');
+  assert.equal(dest.layer.dataset.surface,'light');
+  dest.events.DOMContentLoaded();dest.advance(0);assert.ok(dest.classes.has('leaving'));
 });
-
-test('cancellation and timeouts release the loader', () => {
-  const origin = openPage();
-  const cancelled = origin.click('/dashboard-wallet.html');
-  cancelled.preventDefault();
-  origin.advance(100);
-  assert.equal(origin.timesShown, 0);
-  origin.click('/dashboard-wallet.html');
-  origin.advance(100);
-  origin.navigationEvents.get('navigateerror')();
-  assert.equal(origin.visible, false);
-
-  origin.click('/dashboard-wallet.html');
-  origin.advance(100);
-  origin.advance(8000);
-  assert.equal(origin.visible, false);
+test('dialogs, anchors, downloads, external links, and modified clicks stay local',()=>{
+  const page=browser()('/dashboard');
+  for(const [link,opts] of [['#info'],['/a.csv'],['/a',{download:true}],['/b',{local:true}],['/a',{ctrlKey:true}],['https://example.test/']]) page.click(link,opts);
+  assert.equal(page.classes.size,0);
 });
-
-test('anchors, downloads, external and modified links, and reduced motion skip the pulse', () => {
-  const page = openPage();
-  for (const [href, options] of [
-    ['#activity', {}], ['/sample-account-activity.csv', {}], ['/dashboard-wallet.html', { download:true }],
-    ['https://elsewhere.test/', {}], ['/dashboard-wallet.html', { ctrlKey:true }], ['/dashboard-wallet.html', { linkTarget:'phone' }]
-  ]) page.click(href, options);
-  page.advance(100);
-  assert.equal(page.timesShown, 0);
-  const reduced = openPage('/dashboard-phone.html', true);
-  reduced.click('/dashboard-wallet.html');
-  reduced.advance(100);
-  assert.equal(reduced.timesShown, 0);
-});
-
-test('dashboard navigation shows once for a slow route and skips same-document portfolio tabs', () => {
-  const page = openPage('/dashboard/build', true, true);
-  const navigate = page.navigationEvents.get('navigate');
-  const tab = page.click('/dashboard/build?view=private');
-  tab.preventDefault();
-  navigate({ destination:{ sameDocument:true, url:'https://preview.test/dashboard/build?view=private' } });
-  page.advance(65);
-  assert.equal(page.timesShown, 0);
-
-  const click = page.click('/dashboard/earnings');
-  click.preventDefault();
-  navigate({ destination:{ sameDocument:false, url:'https://preview.test/dashboard/earnings' } });
-  page.advance(65);
-  assert.equal(page.visible, true);
-  assert.equal(page.timesShown, 1);
-  page.windowEvents.get('pagehide')();
-  assert.equal(page.visible, false);
+test('reduced motion clears on readiness, errors and history restores clear immediately',()=>{
+  const open=browser(),page=open('/');
+  page.click('/dashboard');
+  const to=open('/dashboard',true);
+  to.events.DOMContentLoaded();to.advance(0);
+  assert.equal(to.classes.size,0);
+  to.click('/admin');to.events.navigateerror();assert.equal(to.classes.size,0);
+  to.click('/dashboard/activity');to.events.pageshow({persisted:true});assert.equal(to.classes.size,0);
+  to.click('/dashboard/build');to.advance(30000);assert.equal(to.classes.size,0);
 });

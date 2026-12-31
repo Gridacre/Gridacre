@@ -139,7 +139,7 @@ function orderPage(catalog, { view = 'renewable', selected, amounts, review, rec
   <div><dt>Available after purchase</dt><dd class="checkout-review-amount">${balanceMarkup(BigInt(cash)-review.total)}</dd></div></dl>
   <label class="order-agreement"><input name="agreed" type="checkbox" value="yes" required> <span>I agree to the ${review.lines.length === 1 ? `<a href="${escape(termsLink(review.lines[0].terms))}" rel="noopener noreferrer" target="_blank">offering terms</a>.` : 'offering terms for each portfolio.'}</span></label>
   ${review.lines.length > 1 ? `<ul class="checkout-terms">${review.lines.map(line => `<li><a href="${escape(termsLink(line.terms))}" rel="noopener noreferrer" target="_blank">${escape(line.title)} terms</a></li>`).join('')}</ul>` : ''}
-  <div class="checkout-review-actions"><button type="submit" class="light-cta" name="stage" value="confirm" data-confirm-submit="Confirming purchase"><span>Confirm purchase</span></button><button type="submit" formnovalidate class="light-muted" name="stage" value="edit" data-no-page-loader>Edit amounts</button></div></form></section>` :
+  <div class="checkout-review-actions"><button type="submit" class="light-cta" name="stage" value="confirm" data-confirm-submit="Confirming purchase"><span>Confirm purchase</span></button><button type="submit" formnovalidate class="light-muted" name="stage" value="edit">Edit amounts</button></div></form></section>` :
   `<div class="order-picker">${wallet}
   ${ira ? '' : `<nav class="order-tabs" aria-label="Offering type"${preview ? '' : ' data-offering-tabs'}>${offeringGroups.map(([kind,label]) =>
     `<a href="${offeringListPath(kind,preview)}" data-offering-tab="${kind}"${view === kind ? ' aria-current="page"' : ''}>${label}</a>`).join('')}</nav>`}

@@ -1,3 +1,4 @@
+import { firstName } from './investor-profile.mjs';
 import shell from './handoff-shell.mjs';
 import { renderOpenPortfolios } from './open-portfolios.mjs';
 import { formFeedbackHead } from './form-feedback.mjs';
@@ -30,7 +31,7 @@ function portfolioModel(snapshot, measured, accrued = null) {
   };
 }
 
-export function renderHandoffDashboard(snapshot, { features, wallet, account, portfolioSettings } = {}) {
+export function renderHandoffDashboard(snapshot, { features, wallet, account, profile = {} } = {}) {
   const measured = measureAccount(snapshot);
   const ira = features?.ira ? {
     ...snapshot, cash_activity: [],
@@ -59,7 +60,8 @@ export function renderHandoffDashboard(snapshot, { features, wallet, account, po
     schedules: (snapshot.upcoming_investments ?? []).filter(plan => plan.status === 'active' && plan.next >= snapshot.as_of)
       .slice(0, 3).map(plan => ({ date: plan.next, name: plan.name, amount: cents(plan.amount) }))
   };
-  const name = snapshot.profile?.display_name?.trim().split(/\s+/, 1)[0];
+  const name = firstName(profile.name, snapshot.profile?.display_name);
+  model.firstName = name;
   const activity = recentAccountActivity(snapshot, { limit: 3 }).rows;
   // The wallet ledger lists crypto withdrawals only once they are marked Sent.
   const withdrawn = snapshot.cash_activity_unavailable || !Array.isArray(snapshot.cash_activity)
@@ -73,10 +75,26 @@ export function renderHandoffDashboard(snapshot, { features, wallet, account, po
       <dt><a href="${escape(withdrawalHistoryPath)}" aria-describedby="total-withdrawn">Total withdrawn</a></dt>
       <dd id="total-withdrawn"><span>${balanceMarkup(withdrawn)}</span>${icon('chevron')}</dd>
     </div>` : '',
-    openPortfolios: wallet ? '' : renderOpenPortfolios(portfolioSettings),
-    brandBar: dashboardBrandBar({ brandReturnsToDashboard: true }),
+    avatar: profile.photo ? '<img src="' + escape(profile.photo) + '" alt="">' : '',
+    brandBar: dashboardBrandBar({ showBack: Boolean(wallet) }),
     menuAssets: dashboardMenuAssets, loaderHead: pageLoaderHead + formFeedbackHead, loader:pageLoader,
     accountMenu: renderDashboardMenu({ features, activityRows: activity }),
   };
   return shell.replace(/\{\{(\w+)\}\}/g, (placeholder, key) => slots[key] ?? placeholder);
+}
+
+export function openPortfolioPage(snapshot, settings) {
+  const activityRows = recentAccountActivity(snapshot, {limit:3}).rows;
+  return `<!doctype html><html lang="en"><head><meta charset="utf-8">
+    <meta name="viewport" content="width=device-width,initial-scale=1">
+    <meta name="robots" content="noindex"><meta name="theme-color" content="#10110e">
+    <title>Open Portfolios | Gridacre</title>
+    <link rel="stylesheet" href="/dashboard-design/dashboard.css?v=profile">
+    ${dashboardMenuAssets}${pageLoaderHead}${formFeedbackHead}
+    <link rel="stylesheet" href="/support/chat.css"><script type="module" src="/support/chat.js?v=navigation"></script>
+    </head><body class="handoff-dashboard">${pageLoader}
+    <div class="shell dashboard-brand-bar">${dashboardBrandBar()}</div>
+    <main class="shell offerings-page">${renderOpenPortfolios(settings)}</main>
+    ${renderDashboardMenu({features:snapshot.dashboardFeatures,activityRows,current:'/dashboard/open-portfolios'})}
+    </body></html>`;
 }

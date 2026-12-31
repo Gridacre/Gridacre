@@ -42,7 +42,7 @@ export async function cryptoDepositBody({ selected, enabled = false, preview = f
     <p>Reported deposit amount<br>${escape(active.network)}</p>` : `<p>${escape(active.network)}</p>`}
     <button class="light-cta" data-deposit-done type="button">Done</button></dialog>` : '';
   return `<main id="main" class="transfer-page crypto-deposit-screen">
-    <a class="withdrawal-back" data-no-page-loader href="${preview ? '/dashboard-wallet.html' : '/dashboard/wallet'}">Back to wallet</a>
+    <a class="withdrawal-back" href="${preview ? '/dashboard-wallet.html' : '/dashboard/wallet'}">Back to wallet</a>
     ${dashboardHeading('Deposit crypto', icon('arrowIn'))}
     <section class="transaction-card">
     ${usable || preview ? `<form class="crypto-submission" action="${route}?asset=${active.id}" method="post" ${preview ? 'data-demo-deposit' : 'data-form-feedback="deposit"'}>

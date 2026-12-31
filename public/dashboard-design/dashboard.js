@@ -339,7 +339,7 @@ function openTransaction(action, holdingIndex) {
   const params = new URLSearchParams();
   if (holding) params.set('portfolio', holding.id);
   if (state.account === 'ira') params.set('funding', 'ira');
-  navigateTo('/dashboard/build' + (params.size ? '?' + params : ''), { instant:true });
+  navigateTo('/dashboard/build' + (params.size ? '?' + params : ''));
 }
 
 function openInformation(name) {
@@ -356,7 +356,8 @@ function openInformation(name) {
   } else if (name === 'cash' || name === 'cash-ira') {
     openWallet(name === 'cash-ira' ? 'ira' : 'individual');
   } else if (name === 'account') {
-    openDialog('Account details', '<div class="doc"><a href="/dashboard/wallet">Individual wallet</a></div><div class="doc"><a href="/dashboard/wallet?account=ira">Traditional IRA wallet</a></div>');
+    openDialog('Account details', profileEditor() + '<div class="doc"><a href="/dashboard/wallet">Individual wallet</a></div><div class="doc"><a href="/dashboard/wallet?account=ira">Traditional IRA wallet</a></div>');
+    setupProfile();
   }
 }
 
@@ -469,34 +470,6 @@ projectCards.addEventListener('keydown', event => {
   }
 });
 
-const offeringCards = $('#open-portfolio-cards');
-if (offeringCards) {
-  const carousel = offeringCards.closest('.open-portfolio-carousel');
-  const previous = carousel.querySelector('.open-portfolio-prev');
-  const next = carousel.querySelector('.open-portfolio-next');
-  carousel.dataset.carouselReady = '';
-
-  function syncOfferingArrows() {
-    const scrollLimit = offeringCards.scrollWidth - offeringCards.clientWidth;
-    previous.hidden = next.hidden = scrollLimit <= 1;
-    previous.setAttribute('aria-disabled', String(offeringCards.scrollLeft <= 1));
-    next.setAttribute('aria-disabled', String(offeringCards.scrollLeft >= scrollLimit - 1));
-  }
-
-  for (const [button, direction] of [[previous, -1], [next, 1]]) {
-    button.addEventListener('click', () => {
-      if (button.getAttribute('aria-disabled') === 'true') return;
-      const [first, second] = offeringCards.children;
-      const distance = second.offsetLeft - first.offsetLeft;
-      const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
-      offeringCards.scrollBy({ left: distance * direction, behavior: reduced ? 'instant' : 'smooth' });
-    });
-  }
-  offeringCards.addEventListener('scroll', syncOfferingArrows, { passive:true });
-  new ResizeObserver(syncOfferingArrows).observe(offeringCards);
-  syncOfferingArrows();
-}
-
 const resize = new ResizeObserver(entries => {
   if (entries.some(entry => entry.target === canvas)) chart();
   if (entries.some(entry => entry.target === gauge)) drawAllocation();
@@ -508,3 +481,56 @@ $('#timeline').innerHTML = schedules.length ? timelineMarkup(schedules) :
   `<li>${model.schedulesUnavailable ? 'Investment schedules are temporarily unavailable.' : 'No upcoming investments scheduled.'}</li>`;
 if (model.wallet) openWallet(model.account === 'ira' ? 'ira' : 'individual');
 revealDashboardOnScroll();
+
+function profileEditor() {
+  return `<form class="profile-editor" method="post" action="/dashboard/profile" data-form-feedback="action">
+    <div class="profile-picture"><img alt="" hidden><label>Choose photo
+      <input type="file" accept="image/png,image/jpeg,image/webp" aria-label="Choose profile photo"></label></div>
+    <input type="hidden" name="photo">
+    <label>First name<input type="text" name="name" maxlength="50" autocomplete="given-name" value="${escapeHtml(model.firstName || '')}"></label>
+    <p role="alert" hidden></p>
+    <button class="button primary" data-confirm-submit="Saving profile" type="submit"><span>Save profile</span></button>
+  </form>`;
+}
+
+function setupProfile() {
+  const form = $('.profile-editor');
+  const input = form.querySelector('input[type=file]');
+  const preview = form.querySelector('img');
+  const submit = form.querySelector('button');
+  const alert = form.querySelector('[role=alert]');
+  const current = $('.avatar img');
+  function display(photo) {
+    form.elements.photo.value = photo;
+    preview.hidden = !photo;
+    if (photo) preview.src = photo;
+  }
+  display(current?.src || '');
+  input.onchange = async () => {
+    const file = input.files[0];
+    if (!file) return;
+    submit.disabled = input.disabled = true;
+    alert.hidden = true;
+    try {
+      if (file.size > 12*1024*1024 || !['image/png','image/jpeg','image/webp'].includes(file.type)) throw Error();
+      const image = new Image();
+      image.src = await new Promise((resolve,reject) => {
+        const reader = new FileReader();
+        reader.onload = () => resolve(reader.result);
+        reader.onerror = reject;
+        reader.readAsDataURL(file);
+      });
+      await image.decode();
+      const side = Math.min(image.naturalWidth,image.naturalHeight);
+      const canvas = document.createElement('canvas');
+      canvas.width = canvas.height = 240;
+      canvas.getContext('2d').drawImage(image,(image.naturalWidth-side)/2,(image.naturalHeight-side)/2,side,side,0,0,240,240);
+      display(canvas.toDataURL('image/jpeg', .86));
+    } catch {
+      alert.textContent = 'Choose a JPG, PNG or WebP photo up to 12 MB.';
+      alert.hidden = false;
+    } finally {
+      submit.disabled = input.disabled = false;
+    }
+  };
+}

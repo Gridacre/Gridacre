@@ -1,3 +1,4 @@
+import { indexAllocation, renderOpenPortfolios } from './open-portfolios.mjs';
 import { formFeedbackHead } from './form-feedback.mjs';
 import { defaultMonthlyRate } from './calculator-settings.mjs';
 import { corePortfolios as core } from '../../src/builder.js';
@@ -12,7 +13,7 @@ import referenceCatalog from './investor-catalog-data.mjs';
 import { icon, investorOverlays } from './investor-navigation.mjs';
 
 const routeSlugs = {
-  home: '', portfolio: '/portfolio', build: '/build', recurring: '/recurring', assets: '/assets', project: '/project',
+  home: '', offerings:'/offerings', portfolio: '/portfolio', build: '/build', recurring: '/recurring', assets: '/assets', project: '/project',
   wallet: '/wallet', deposits: '/deposits', dividends: '/dividends', historical: '/historical', calculator: '/calculator', impact: '/impact',
   activity: '/activity', iraTransfer: '/ira-transfer', dark: '/performance'
 };
@@ -257,19 +258,21 @@ function portfolio(paths, snapshot) {
   </main><div class="performance-sheets">${holdings.dialogs}</div>`;
 }
 
-function build(paths, preview, cash) {
+function build(paths, preview, cash, index = false) {
+  const allocations = index ? indexAllocation(core) : core;
+  const estimates = preview || (index && allocations.every(item => item.range));
   const available = preview ? '100000' : cash;
   const max = available != null && BigInt(available) > 0n && BigInt(available) <= 1000000000000n
     ? amountString(BigInt(available),2) : '';
-  return `${logoBar(paths)}<main id="main" class="core-screen" data-core${preview ? ' data-core-estimates' : ''}>
-    <header>${dashboardHeading('Gridacre Core', icon('layers'))}<p>Diversify your portfolio across four core portfolios in a single investment.</p></header>
+  return `${logoBar(paths)}<main id="main" class="core-screen${index ? ' index-builder' : ''}" data-core${index ? ' data-index-builder' : ''}${estimates ? ' data-core-estimates' : ''}>
+    ${index ? `<header><p>Gridacre Index</p><h1>Diversify across<br><strong>four portfolios.</strong></h1></header>` : `<header>${dashboardHeading('Gridacre Core', icon('layers'))}<p>Diversify your portfolio across four core portfolios in a single investment.</p></header>`}
     <div class="core-dial" aria-label="Portfolio allocation">
       <svg viewBox="0 0 360 186" aria-hidden="true"><defs><pattern id="core-hatch" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(26)"><path d="M0 0v6" stroke="#d9ded8" stroke-width="2"/></pattern></defs>
-        ${core.map(({ color }, index) => `<path class="arc-${color}" data-core-arc="${index}" d="M0 0"/><text class="arc-${color}" data-core-arc-label="${index}" text-anchor="middle"></text>`).join('')}
+        ${allocations.map(({ color }, index) => `<path class="arc-${color}" data-core-arc="${index}" d="M0 0"/><text class="arc-${color}" data-core-arc-label="${index}" text-anchor="middle"></text>`).join('')}
       </svg>
       <div class="core-estimate"><output data-core-estimate>${preview ? '10–12%' : '100%'}</output><span data-core-name>${preview ? 'Gridacre Core' : 'Allocated'}</span></div>
     </div>
-    <section class="core-weights" aria-label="Portfolio allocations">${core.map(({ label,color,percent,range },index) => `<article class="core-weight ${color}" data-core-weight${preview ? ` data-min="${range[0]}" data-max="${range[1]}"` : ''}>
+    <section class="core-weights" aria-label="Portfolio allocations">${allocations.map(({ label,color,percent,range },index) => `<article class="core-weight ${color}" data-core-weight${estimates ? ` data-min="${range[0]}" data-max="${range[1]}"` : ''}>
       <img src="/assets/index-${color}.webp" alt="">
       <label for="core-weight-${index}"><output data-core-percent>${percent}%</output><span>${label}</span></label>
       <button type="button" class="core-lock" aria-label="Lock ${label} allocation" aria-pressed="false" data-core-lock>${glyph('lock')}</button>
@@ -277,18 +280,18 @@ function build(paths, preview, cash) {
     </article>`).join('')}</section>
     <button class="light-cta" type="button" data-light-dialog="core-confirm">Build portfolio</button>
     ${preview ? '<p class="light-footnote">Sample allocation and estimated returns</p>' : ''}
-  </main>${sheet('Your portfolio','core-confirm',`<dl class="core-review">${core.map(({label,percent},index) => `<div><dt>${label}</dt><dd data-core-review="${index}">${percent}%</dd></div>`).join('')}</dl>
-  <form method="get" action="${preview ? '/dashboard-choose.html' : paths.build}" class="core-checkout" data-no-page-loader>
+  </main>${sheet('Your portfolio','core-confirm',`<dl class="core-review">${allocations.map(({label,percent},index) => `<div><dt>${label}</dt><dd data-core-review="${index}">${percent}%</dd></div>`).join('')}</dl>
+  <form method="get" action="${preview ? '/dashboard-choose.html' : paths.build}" class="core-checkout">
     <input type="hidden" name="view" value="renewable">
-    ${core.map(({percent},index) => `<input type="hidden" name="weight${index}" value="${percent}" data-core-checkout-weight>`).join('')}
+    ${allocations.map(({percent},index) => `<input type="hidden" name="weight${index}" value="${percent}" data-core-checkout-weight>`).join('')}
     <label class="transaction-amount">Total to invest (USD)<span><b aria-hidden="true">$</b><input name="total" inputmode="decimal" type="number" min="0.01" max="${max || '10000000000'}" step="0.01" placeholder="0.00" required></span></label>
     ${max ? `<button type="button" class="account-balance-pill" data-core-use-balance="${max}">${accountEmblem()} Use available balance · ${money(BigInt(available))}</button>` : ''}
     <button type="submit" class="light-cta">Continue</button>
   </form>`)}
-  <nav class="core-other" data-no-page-loader aria-label="Other ways to invest">
+  ${index ? '' : `<nav class="core-other" aria-label="Other ways to invest">
     <a href="${preview ? '/dashboard-choose.html' : paths.build+'?view=renewable'}">Choose portfolios individually</a>
     <a href="${preview ? '/dashboard-build-private.html' : paths.build+'?view=private'}">Private markets</a>
-  </nav>`;
+  </nav>`}`;
 }
 
 function wallet(paths, balances, selected, preview, reconciliationNeeded, earningsEnabled) {
@@ -383,12 +386,13 @@ function calculator(paths, monthlyRate = defaultMonthlyRate) {
   </main>`;
 }
 
-export function investorLightPage(snapshot, { screen = 'home', page = 1, preview = false, phone = screen === 'home', selected, asset, depositBody = '', earningsBody = '', orderBody = '', recurringBody = '', iraBody = '', assetPortfolio, cryptoEnabled = preview } = {}) {
+export function investorLightPage(snapshot, { screen = 'home', settings, page = 1, preview = false, phone = screen === 'home', selected, asset, depositBody = '', earningsBody = '', orderBody = '', recurringBody = '', iraBody = '', assetPortfolio, cryptoEnabled = preview } = {}) {
   const paths = dashboardPaths(preview, phone);
   const pages = {
     home: ['My Dashboard', () => home(paths,snapshot,preview,assetPortfolio,!preview || !phone,cryptoEnabled)],
     portfolio: ['Portfolio Performance', () => portfolio(paths,snapshot)],
     recurring: ['Recurring investments', () => logoBar(paths,true) + recurringBody],
+    offerings: ['Investment offerings', () => build(paths,false,snapshot.cash_balances?.cash,true) + renderOpenPortfolios(settings,true)],
     build: ['Build Portfolio', () => orderBody ? logoBar(paths,true) + orderBody : build(paths,preview,snapshot.cash_balances?.cash)],
     assets: ['Portfolio Assets', () => logoBar(paths,true) + renderAssets(paths,assetPortfolio,preview,false,snapshot.solarCatalog)],
     project: ['Project Overview', () => renderProject(paths,asset,preview,bellButton + menuButton,snapshot.solarCatalog)],
@@ -407,19 +411,19 @@ export function investorLightPage(snapshot, { screen = 'home', page = 1, preview
   const [title, markup] = pages[screen];
   const activityRows = recentAccountActivity(snapshot, { limit: 3 }).rows;
   const sharedMenu = !preview && screen !== 'home';
-  const dark = sharedMenu && (['portfolio', 'calculator', 'activity', 'earnings', 'recurring', 'deposits'].includes(screen) || screen === 'build' && Boolean(orderBody));
+  const dark = sharedMenu && (['offerings', 'portfolio', 'calculator', 'activity', 'earnings', 'recurring', 'deposits'].includes(screen) || screen === 'build' && Boolean(orderBody));
   const menuLinks = screenLinks(paths);
   if (preview || snapshot.manual_earnings) menuLinks.push(['Earnings and withdrawals', preview ? '/dashboard-earnings.html' : '/dashboard/earnings']);
   return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="robots" content="noindex,nofollow"><title>${title} | Gridacre</title>
   ${screen === 'dividends' && snapshot.dividendReinvestment ? '<script src="/dividend-preferences.js?v=1"></script>' : ''}
-  <link rel="stylesheet" href="/support/chat.css"><script type="module" src="/support/chat.js?v=action-motion"></script><link rel="stylesheet" href="/investor-dashboard.css?v=checkout-scroll"><link rel="stylesheet" href="/investor-navigation.css"><link rel="stylesheet" href="/investor-light-dashboard.css?v=deposit-transfer">
+  <link rel="stylesheet" href="/support/chat.css"><script type="module" src="/support/chat.js?v=action-motion"></script><link rel="stylesheet" href="/investor-dashboard.css?v=checkout-scroll"><link rel="stylesheet" href="/investor-navigation.css"><link rel="stylesheet" href="/investor-light-dashboard.css?v=index">
   ${sharedMenu ? dashboardMenuAssets : dashboardMenuStyles}
-  <script src="/investor-navigation.js" defer></script><script src="/investor-dashboard.js" defer></script><script type="module" src="/investor-light-dashboard.js?v=payout-workflow"></script>
+  <script src="/investor-navigation.js" defer></script><script src="/investor-dashboard.js" defer></script><script type="module" src="/investor-light-dashboard.js?v=index"></script>
   ${screen === 'assets' || screen === 'home' && (!preview || !phone) ? '<script type="module" src="/globe.js"></script>' : ''}
   ${screen === 'deposits' ? '<script src="/investor-crypto.js?v=deposit-transfer" defer></script>' : ''}${!preview ? formFeedbackHead : ''}${moneyDisplayHead}${pageLoaderHead}</head>
   <body class="light-dashboard${preview && phone ? ' phone-light-preview' : ''}${screen === 'home' ? ' investor-home' : ' investor-subpage'}${sharedMenu ? ' shared-dashboard-menu' : ''}${dark ? ' dark-dashboard-subpage' : ''}">${pageLoader}<a class="skip" href="#main">Skip to content</a>
-    <div class="light-page light-page-${screen}">${sharedMenu ? dashboardBrandBar({ brandReturnsToDashboard: true }) : screen !== 'home' && (!preview || !phone) ? `<div class="desktop-subpage-header">${desktopNavigation(paths, preview, screen)}</div>` : ''}${markup()}${investorFooter({ preview, home: paths.home })}</div>
+    <div class="light-page light-page-${screen}">${sharedMenu ? dashboardBrandBar() : screen !== 'home' && (!preview || !phone) ? `<div class="desktop-subpage-header">${desktopNavigation(paths, preview, screen)}</div>` : ''}${markup()}${investorFooter({ preview, home: paths.home })}</div>
     ${sharedMenu ? renderDashboardMenu({ features:snapshot.dashboardFeatures ?? { earnings:snapshot.manual_earnings }, activityRows, current:screen === 'earnings' ? '/dashboard/earnings' : paths[screen] }) : ''}
     ${investorOverlays({ preview, dashboard:paths.home, walletPage:paths.wallet, dashboardLinks:menuLinks, current:screen === 'earnings' ? '/dashboard/earnings' : paths[screen], activityRows, includeMenu:!sharedMenu })}
   </body></html>`;

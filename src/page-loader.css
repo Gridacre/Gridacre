@@ -16,7 +16,8 @@
 .page-loader-mark { display:grid; grid-template-columns:repeat(2,1fr); gap:4px; width:54px; height:54px; }
 .page-loader-mark i { background:#f7f9f4; border-radius:4px; }
 .page-loader-mark i:nth-child(2) { background:#9af664; }
-.page-loader-label { position:absolute; top:calc(50% + 58px); color:#d4dfd7; font:400 15px/1.4 system-ui,sans-serif; }
+/* Announce loading to assistive technology while showing only the brand mark. */
+.page-loader-label {position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
 @media(prefers-reduced-motion:no-preference) {
   .page-loader.visible .page-loader-mark i { animation:loader-tile-in 320ms cubic-bezier(.22,1,.36,1) both; }
   .page-loader.visible .page-loader-mark i:nth-child(2) { animation-delay:35ms; }
@@ -24,3 +25,17 @@
   .page-loader.visible .page-loader-mark i:nth-child(4) { animation-delay:105ms; }
   @keyframes loader-tile-in { from { transform:scale(.68) translateY(3px); opacity:.35; } to { transform:scale(1); opacity:1; } }
 }
+.page-loader[data-surface] {z-index:2147483647;pointer-events:auto;color-scheme:normal}
+.page-loader[data-surface=dark] {--page-loader-surface:#10110e}
+.page-loader[data-surface=light] {--page-loader-surface:#fff}
+.page-loader[data-surface=light] .page-loader-mark i {background:#123629}
+.page-loader[data-surface=light] .page-loader-mark i:nth-child(2) {background:#84ce43}
+.page-loader[data-surface] .page-loader-mark {animation-delay:var(--elapsed)}
+.page-loader[data-surface] .page-loader-mark i {animation-delay:var(--elapsed)}
+.page-loader[data-surface] .page-loader-mark i:nth-child(2) {animation-delay:calc(var(--elapsed) + 35ms)}
+.page-loader[data-surface] .page-loader-mark i:nth-child(3) {animation-delay:calc(var(--elapsed) + 70ms)}
+.page-loader[data-surface] .page-loader-mark i:nth-child(4) {animation-delay:calc(var(--elapsed) + 105ms)}
+.page-loader.visible.leaving {opacity:0;transition:opacity 150ms ease-out;pointer-events:none}
+#root [aria-hidden]:has(> div > .gridacre-loading-mark[width="88"]) {display:none!important}
+.page-loader[data-surface=light].visible {--page-loader-surface:#fff}
+.page-loader[data-surface=dark].visible {--page-loader-surface:#10110e}

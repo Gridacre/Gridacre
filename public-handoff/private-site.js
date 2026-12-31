@@ -9,7 +9,7 @@
   const chatScript = document.createElement('script');
   chatScript.type = 'module';
   chatScript.src = '/support/chat.js';
-  document.head.append(chatScript);
+  document.addEventListener('DOMContentLoaded', () => document.head.append(chatScript), {once:true});
   const isVisualEditor = window.parent !== window && new URLSearchParams(location.search).get('gridacre-edit') === '1';
   if (isVisualEditor) {
     const editStyles = document.createElement('link');
@@ -54,7 +54,8 @@
           !loginLinks.test(label) && !signupLinks.test(label)) continue;
 
       // In a navigation group, keep one dashboard link when the two public auth links coexist.
-      const group = control.closest('nav,[role="menu"],[role="dialog"],.MuiDrawer-paper,header');
+      const group = control.closest('header, [role="banner"], .MuiAppBar-root, .MuiDrawer-paper, [role="menu"], body > nav');
+      if (!group) continue;
       if (group?.querySelector('[data-gridacre-dashboard-entry]')) {
         control.hidden = true;
         control.setAttribute('data-gridacre-signed-in-hidden','');
@@ -370,7 +371,7 @@
         event.button === 0 && !event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey) {
       event.preventDefault();
       event.stopImmediatePropagation();
-      document.dispatchEvent(new Event('gridacre:navigating'));
+      window.gridacreNavigation?.navigate('/dashboard');
       location.assign('/dashboard');
       return;
     }
@@ -395,10 +396,12 @@
     if (/^\/get-started(?:\/|$)/.test(path) || /^(?:create (?:an )?account|get started)$/i.test(label)) {
       event.preventDefault();
       event.stopImmediatePropagation();
+      window.gridacreNavigation?.navigate('/get-started/');
       location.assign('/get-started/');
     } else if (/^log\s*in$/i.test(label)) {
       event.preventDefault();
       event.stopImmediatePropagation();
+      window.gridacreNavigation?.navigate('/login/');
       location.assign('/login/');
     }
   }, true);

@@ -2,7 +2,7 @@ import { dashboardHome } from './dashboard-paths.mjs';
 import { dashboardEmblem } from './investor-brand.mjs';
 import { icon } from './investor-navigation.mjs';
 
-export const dashboardMenuStyles = `<link rel="stylesheet" href="/dashboard-design/account-menu.css?v=3">`;
+export const dashboardMenuStyles = `<link rel="stylesheet" href="/dashboard-design/account-menu.css?v=4">`;
 export const dashboardMenuAssets = `${dashboardMenuStyles}
 <script src="/dashboard-design/account-menu.js?v=3" defer></script>`;
 
@@ -11,9 +11,9 @@ function trigger(panel, label, symbol) {
     aria-label="${label}" aria-haspopup="dialog" aria-controls="dashboard-${panel}" aria-expanded="false">${icon(symbol)}</button>`;
 }
 
-export function dashboardBrandBar({ showBack = false, brandReturnsToDashboard = false } = {}) {
+export function dashboardBrandBar({ showBack = true } = {}) {
   return `<div class="dashboard-topbar">
-  <a class="dashboard-topbar-brand" href="${brandReturnsToDashboard ? dashboardHome : '/'}"${brandReturnsToDashboard ? ' data-page-loader' : ''} aria-label="${brandReturnsToDashboard ? 'Back to dashboard' : 'Gridacre homepage'}"><img src="/assets/gridacre-wordmark-light.webp" alt="" width="112" height="30"></a>
+  <a class="dashboard-topbar-brand" href="/" aria-label="Gridacre homepage"><img src="/assets/gridacre-wordmark-light.webp" alt="" width="112" height="30"></a>
   ${showBack ? `<a class="dashboard-overlay-trigger dashboard-topbar-back" href="${dashboardHome}" aria-label="Back to dashboard" title="Back to dashboard">${icon('home')}</a>` : ''}
   ${trigger('notifications', 'Notifications', 'bell')}
   ${trigger('menu', 'Open dashboard menu', 'menu')}
@@ -23,6 +23,7 @@ export function dashboardBrandBar({ showBack = false, brandReturnsToDashboard = 
 export function renderDashboardMenu({ features = {}, activityRows = '', current = dashboardHome } = {}) {
   const links = [
     [dashboardHome, 'Dashboard', 'home'],
+    ['/dashboard/open-portfolios', 'Open Portfolios', 'layers'],
     ['/dashboard/portfolio', 'Portfolio performance', 'chart'],
     ['/dashboard/calculator', 'Returns calculator', 'settings'],
     ...(features.earnings ? [['/dashboard/earnings', 'Earnings and withdrawals', 'cash']] : []),

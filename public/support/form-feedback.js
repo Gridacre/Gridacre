@@ -1,4 +1,5 @@
 (() => {
+  if (window.gridacreFeedback) return;
   const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
   const inFlight = new WeakSet();
   const selector = 'form[data-form-feedback]';
@@ -145,6 +146,52 @@
     shake(event.target.closest('label') || event.target);
   }, true);
 
+  // Admin review dialogs can be inserted after initial page load.
+  document.addEventListener('submit', event => {
+    if (!document.body.classList.contains('admin-workspace')) return;
+    const form = event.target;
+    const button = event.submitter;
+    if (!button || button.matches('[role=switch]') || form.method !== 'post' || form.hasAttribute('data-form-feedback') ||
+        !location.pathname.startsWith('/admin/') || form.getAttribute('action') === '/admin/logout') return;
+    const url = new URL(form.getAttribute('action') || location.href,location.href);
+    if (url.pathname !== location.pathname || url.origin !== location.origin) return;
+    form.dataset.formFeedback = 'action';
+    for (const submit of form.querySelectorAll('button:not([type]),button[type=submit]')) {
+      submit.dataset.confirmSubmit = 'Saving';
+      wrapLabel(submit);
+    }
+  },true);
+  function wrapLabel(button) {
+    for (const node of Array.from(button.childNodes)) {
+      if (node.nodeType !== 3 || !node.textContent.trim()) continue;
+      const span = document.createElement('span');
+      span.textContent = node.textContent;
+      node.replaceWith(span);
+    }
+  }
+  window.gridacreFeedback = button => {
+    if (!button) return async () => {};
+    wrapLabel(button);
+    button.dataset.confirmSubmit = 'Saving';
+    button.dataset.feedbackState = 'pending';
+    const status = document.createElement('span');
+    status.className = 'feedback-button-status';
+    status.innerHTML = '<span class="feedback-spinner"></span><svg class="feedback-check" width="22" height="22" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="m5 12 4 4L19 6" pathLength="1" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+    status.style.setProperty('--feedback-width', button.offsetWidth / 44);
+    status.style.setProperty('--feedback-height', button.offsetHeight / 44);
+    button.append(status);
+    const first = waitForAnimation(status.firstChild, 'feedback-first-turn');
+    return async ok => {
+      if (ok) {
+        await first;
+        button.dataset.feedbackState = 'done';
+        await waitForAnimation(status.querySelector('path'), 'feedback-draw');
+        if (!reducedMotion.matches) await new Promise(resolve=>setTimeout(resolve,300));
+      } else shake(button);
+      status.remove();
+      delete button.dataset.feedbackState;
+    };
+  };
   document.addEventListener('submit', async event => {
     const form = event.target;
     const button = event.submitter || form.querySelector?.('[data-confirm-submit]');
@@ -223,12 +270,10 @@
       }
       if (next) {
         if (target === 'signin') {
-          document.dispatchEvent(new CustomEvent('gridacre:show-loader', {
-            detail: next.pathname.startsWith('/admin') ? 'Opening Admin…' : 'Opening your dashboard…'
-          }));
-          if (!reducedMotion.matches) await new Promise(resolve => setTimeout(resolve, 2000));
+          window.gridacreNavigation?.navigate(next, next.pathname.startsWith('/admin') ? 'Opening Admin…' : 'Opening your dashboard…');
+        } else {
+          document.dispatchEvent(new Event('gridacre:quiet-navigation'));
         }
-        document.dispatchEvent(new Event('gridacre:quiet-navigation'));
         const restore = () => {
           window.removeEventListener('pageshow', restore);
           window.navigation?.removeEventListener('navigateerror', restore);

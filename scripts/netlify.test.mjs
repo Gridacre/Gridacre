@@ -63,12 +63,28 @@ test('the signed-in dashboard combines holdings, approved earnings, and wallet a
   assert.doesNotMatch(html, /<h3[^>]*>Recent activity/);
   assert.match(html, /id="dashboard-notifications"/);
   assert.match(html, /id="dashboard-menu"/);
-  const openPortfolios = html.match(/<section class="open-portfolios"[\s\S]+?<\/section>/)?.[0];
+  assert.doesNotMatch(html, /<section class="open-portfolios"|<p>Investor account/);
+  assert.match(html, /Welcome, Sample/);
+  assert.match(html, /href="\/dashboard\/open-portfolios"/);
+  assert.equal((await handler(new Request(origin + '/dashboard/open-portfolios'))).headers.get('location'), '/investor/login');
+  const offerings = await (await get('/dashboard/open-portfolios')).text();
+  assert.match(offerings, /class="dashboard-topbar-brand" href="\/"/);
+  assert.match(offerings, /dashboard-topbar-back" href="\/dashboard"/);
+  const openPortfolios = offerings.match(/<section class="open-portfolios"[\s\S]+?<\/section>/)?.[0];
   assert.ok(openPortfolios);
-  assert.match(openPortfolios, /href="\/product\/1"[\s\S]+?5-10<span>%<\/span>/);
-  assert.match(openPortfolios, /href="\/investment\/5"[\s\S]+?6\.7<span>%<\/span>/);
-  assert.match(openPortfolios, /href="\/investment\/7"/);
-  assert.doesNotMatch(openPortfolios, /href="\/investment\/(9|48)"/);
+  assert.doesNotMatch(openPortfolios, /Gridacre Index|Build Portfolio/);
+  assert.match(openPortfolios, /href="\/dashboard\/offerings"/);
+  assert.match(openPortfolios, /portfolio=community-solar-brazil[\s\S]+?6\.7<span>%<\/span>/);
+  assert.match(openPortfolios, /portfolio=solar-usa/);
+  assert.doesNotMatch(openPortfolios, /portfolio=(solarize-africa|latam-energy)/);
+  assert.equal((await handler(new Request(origin + '/dashboard/offerings'))).headers.get('location'), '/investor/login');
+  const indexPage = await (await get('/dashboard/offerings')).text();
+  assert.match(indexPage, /dark-dashboard-subpage/);
+  assert.match(indexPage, /Diversify across/);
+  assert.match(indexPage, /data-index-builder/);
+  assert.equal(indexPage.match(/data-core-slider/g)?.length, 4);
+  assert.match(indexPage, /portfolio=community-solar-brazil/);
+  assert.doesNotMatch(indexPage, /href="\/investments?[/"]/);
   assert.match(home.headers.get('x-robots-tag'), /noindex/);
   assert.equal((await handler(new Request(origin + '/dashboard'))).headers.get('location'), '/investor/login');
 
@@ -546,4 +562,29 @@ test('the replacement public website routes account entry to the existing invest
     assert.equal(response.status, 303);
     assert.equal(response.headers.get('location'), destination);
   }
+});
+
+test('profile photos are scoped to the authenticated account and never saved to public storage',async()=>{
+  const {saveProfile,readProfile,firstName} = await import('../netlify/lib/investor-profile.mjs');
+  let bucket=null;
+  const objects=new Map();
+  const storage={
+    getBucket:async()=>({data:bucket}),
+    createBucket:async(name,options)=>{bucket=options;return {};},
+    from:()=>({
+      upload:async(key,data)=>{objects.set(key,new Blob([data]));return {};},
+      download:async key=>({data:objects.get(key)})
+    })
+  };
+  const form=photo=>new Request('https://gridacre.example/dashboard/profile',{method:'POST',
+    body:new URLSearchParams({name:'Avery Taylor',photo,user_id:'different'})});
+  const photo='data:image/jpeg;base64,/9j/AA==';
+  assert.equal(await saveProfile(form(photo),storage,'owner'),true);
+  assert.equal(bucket.public,false);
+  assert.deepEqual(await readProfile(storage,'owner'),{name:'Avery',photo});
+  assert.deepEqual(await readProfile(storage,'different'),{});
+  assert.equal(firstName('email@example.test'), '');
+  assert.equal(await saveProfile(form('data:image/svg+xml,invalid'),storage,'owner'),false);
+  bucket.public=true;
+  assert.equal(await saveProfile(form(photo),storage,'owner'),false);
 });

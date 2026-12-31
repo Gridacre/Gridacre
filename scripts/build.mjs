@@ -41,6 +41,8 @@ const versionedHandoffEntry = 'index_gridacre_' + handoffEntryHash + '.js';
 await rename(handoffEntryPath, file('dist/public/' + versionedHandoffEntry));
 // Fingerprint locally changed webpack chunks and the runtime that points to them.
 const patchedChunks = {
+  9863: 'd31cd54d50e44795c5ae',
+  8358: 'bf1d5653bc72ffc67aee',
   77: '774c0cfde83f1f809574',
   2707: '98d64d6ec5f6bcdc80c1',
   3794: 'ca4fd8ddac8a69a552f2',
@@ -59,6 +61,33 @@ let runtime = await read('dist/public/' + handoffRuntime);
 for (const [id, hash] of Object.entries(patchedChunks)) {
   const prefix = 'dist/public/' + id + '.' + id + '.';
   const chunk = prefix + hash + '.js';
+  // Keep the Index builder on public Investments. Only the authenticated
+  // editor iframe still needs the original portfolio editing controls.
+  if (['9934','7060','9863'].includes(id)) {
+    const source = await read(chunk);
+    const editor = '(window.parent!==window&&new URLSearchParams(location.search).get("gridacre-edit")==="1")';
+    const anchor = {
+      9934: '(0,C.jsxs)("section",{className:"".concat(d.section," ").concat(d.portfoliosSection)',
+      7060: 'const ee=J}',
+      9863: '(0,L.jsx)("section",{id:"explore",className:a.constrained,ref:ne,'
+    }[id];
+    if (source.split(anchor).length !== 2) throw Error('Public portfolio section changed in ' + chunk);
+    const replacement = id === '7060' ? 'const ee=' + editor + '?J:()=>null}' : editor + '&&' + anchor;
+    await writeFile(file(chunk),source.replace(anchor,replacement));
+  }
+  if (id === '8358') {
+    // Suppress only the energy landing page instance of this shared section.
+    const source = await read(chunk);
+    const signature = ',(0,j.jsx)(o.Ay,{container:!0,justifyContent:"center",className:t.sectionPadding,children:(0,j.jsx)(o.Ay,S(S({item:!0},M),{},{style:{maxWidth:h.A.custom.maxContentWidth},children:(0,j.jsx)(n.Suspense,{fallback:(0,j.jsx)("div",{}),children:(0,j.jsx)(T,{hideDivider:!0})})}))})';
+    if (!source.includes(signature)) throw Error('Energy offerings section changed');
+    await writeFile(file(chunk),source.replace(signature,''));
+  }
+  if (id === '4674'  || id === '8253') {
+    const source = await read(chunk);
+    const clean = source.replace(/return this\.state\.webglNotSupported\?.{1,350}?"Map unavailable".{1,160}?\):\(0,/, 'return this.state.webglNotSupported?null:(0,');
+    if (clean === source) throw new Error('Map placeholder changed in ' + chunk);
+    await writeFile(file(chunk), clean);
+  }
   const versionedHash = digest(await readFile(file(chunk)));
   await rename(file(chunk), file(prefix + versionedHash + '.js'));
   runtime = runtime.replace(id + ':"' + hash + '"', id + ':"' + versionedHash + '"');
@@ -66,11 +95,13 @@ for (const [id, hash] of Object.entries(patchedChunks)) {
 const versionedRuntime = 'runtime_' + digest(runtime) + '.js';
 await writeFile(file('dist/public/' + versionedRuntime), runtime);
 await rm(file('dist/public/' + handoffRuntime));
+const navigationHead = '<link rel="stylesheet" href="/page-loader.css?v=logo-only"><script src="/transitions.js?v=route-motion"></script>';
 const handoffPages = (await readdir(file('public-handoff/'), { recursive: true }))
   .filter(path => path.endsWith('.html') && !retiredHandoffDirectories.has(path.split('/')[0]));
 await Promise.all(handoffPages.map(async path => {
   const html = await read('dist/public/' + path);
   let updated = html.replaceAll(handoffEntry, versionedHandoffEntry).replaceAll(handoffRuntime, versionedRuntime);
+  updated = updated.replace('</head>', navigationHead + '</head>').replace('src="/private-site.js"', 'src="/private-site.js?v=route-motion"');
   updated = preservePublicPageDiscovery(path, updated, { indexPublicPages });
   // The navigation can mount before the article loads. Keep the static
   // content and its anchors until the client has rendered an article title.
@@ -119,7 +150,7 @@ await cp(file('public/seo-guide.css'), file('dist/public/seo-guide.css'));
 await Promise.all(publicGuides.map(async guide => {
   const path = file('dist/public' + guide.path);
   await mkdir(path, { recursive: true });
-  await writeFile(new URL('index.html', path), renderGuide(guide, { preview: !indexPublicPages }));
+  await writeFile(new URL('index.html', path), renderGuide(guide, { preview: !indexPublicPages }).replace('</head>', navigationHead + '</head>'));
 }));
 if (netlify) {
   if (indexPublicPages) {

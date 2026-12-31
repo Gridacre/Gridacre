@@ -161,6 +161,7 @@ document.addEventListener('click', event => {
   } else if (url?.origin === currentDomain && webinarPath.test(url.pathname)) {
     event.preventDefault();
     event.stopImmediatePropagation();
+    window.gridacreNavigation?.navigate('/articles/');
     location.assign('/articles/');
   } else if (url?.origin === currentDomain && routesWithFullNavigation.test(url.pathname) && !control.closest('[data-offering-tabs], [data-withdrawal-details], [data-project-filter]') &&
     event.button === 0 && !event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey && !control.hasAttribute('download')) {

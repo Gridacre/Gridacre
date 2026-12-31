@@ -76,7 +76,7 @@ export function investorFooter({ preview = false, home = preview ? '/dashboard-p
 
 export function investorAccountFrame(title, body, { preview = false, signedIn = false, lightLink = '', activityRows, desktopNav = '', footer = signedIn, dashboardNavigation, feedback = false } = {}) {
   const css = preview ? '/dashboard-preview.css' : '/investor-dashboard.css';
-  const header = dashboardNavigation ? `<header class="account-shared-header">${dashboardBrandBar({ brandReturnsToDashboard: true })}</header>`
+  const header = dashboardNavigation ? `<header class="account-shared-header">${dashboardBrandBar()}</header>`
     : signedIn ? '' : '<header class="login-header"><a href="/"><img src="/assets/gridacre-wordmark-dark.webp" width="112" alt="Gridacre"></a></header>';
   return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex,nofollow"><title>${escape(title)} | Gridacre</title>

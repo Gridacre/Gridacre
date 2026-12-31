@@ -93,6 +93,7 @@ if (core) {
   const checkoutWeights = [...document.querySelectorAll('[data-core-checkout-weight]')];
   const center = core.querySelector('[data-core-estimate]');
   const showEstimates = core.hasAttribute('data-core-estimates');
+  const isIndex = core.hasAttribute('data-index-builder');
   const centerName = core.querySelector('[data-core-name]');
   const locked = inputs.map(() => false);
   let weights = readPortfolioDraft() || inputs.map(input => Number(input.value));
@@ -132,11 +133,11 @@ if (core) {
       arcLabels[index].classList.toggle('is-muted', muted);
       edge = end;
     }
-    const band = active === -1 ? totals.map(Math.round) : [cards[active].dataset.min, cards[active].dataset.max];
+    const band = isIndex || active === -1 ? totals.map(Math.round) : [cards[active].dataset.min, cards[active].dataset.max];
     const allocation = weights[active] ?? weights.reduce((total, weight) => total + weight, 0);
     center.value = (showEstimates ? band.join('–') : allocation) + '%';
     center.textContent = center.value;
-    centerName.textContent = names[active] ?? (showEstimates ? 'Gridacre Core' : 'Allocated');
+    centerName.textContent = isIndex && showEstimates ? 'Blended target' : names[active] ?? (showEstimates ? 'Gridacre Core' : 'Allocated');
   }
   for (const [index, input] of inputs.entries()) {
     input.addEventListener('input', () => { weights = allocateWeights(weights, locked, index, Number(input.value), 10); active = index; render(); });
@@ -697,6 +698,9 @@ if (calendar) {
 
 const requestedOffering = document.querySelector('[data-open-offering]')?.dataset.openOffering;
 if (requestedOffering) {
+  if (new URLSearchParams(location.search).get('details') === '1') {
+    document.getElementById(requestedOffering)?.querySelector('.offering-information')?.setAttribute('open','');
+  }
   const trigger = document.querySelector(`[data-light-dialog="${CSS.escape(requestedOffering)}"]`);
   trigger?.click();
 }

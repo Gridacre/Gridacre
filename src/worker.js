@@ -109,10 +109,8 @@ async function buildPage(path, content, theme, { signedIn, preview } = {}) {
 
 function addInvestorLinks(html, signedIn, navigation, signup) {
   const linked = html.replace(investorLoginMarkup,
-    (_, classes, label) => '<a class="' + classes + '" href="/dashboard">' + (signedIn ? 'My Dashboard' : label) + '</a>')
-    .replace('href="/get-started" data-builder-continue', signedIn ? 'href="/dashboard/build" data-builder-continue' : 'href="/get-started" data-builder-continue')
-    .replace(/<!-- INVESTOR CTA -->(.*?)<!-- \/INVESTOR CTA -->/g,
-      (_, original) => signedIn ? '<a class="cta green" href="/dashboard">My Dashboard <i>' + siteIcon('arrow-right') + '</i></a>' : original);
+    (_, classes, label) => '<a class="' + classes + '" href="/dashboard">' + (signedIn && classes.includes('nav-pill') ? 'My Dashboard' : label) + '</a>')
+    .replace('href="/get-started" data-builder-continue', signedIn ? 'href="/dashboard/build" data-builder-continue' : 'href="/get-started" data-builder-continue');
   const accountLinks = signedIn || signup ? linked.replace(
     /href="\/get-started" data-investor-account>[^<]*<\/a>/g,
     signedIn ? 'href="/dashboard">My Dashboard</a>' : 'href="/investor/signup">Create Account</a>'

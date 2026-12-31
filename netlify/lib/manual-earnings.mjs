@@ -92,7 +92,7 @@ export function withdrawalBody(data, { notice, requestId, preview = false } = {}
     <button class="light-cta" data-withdrawal-done type="button">Done</button></dialog>` : '';
   const max = data.wallet.cash;
   return `<main class="transfer-page" id="main">
-    <a class="withdrawal-back" data-no-page-loader href="${preview ? '/dashboard-earnings.html' : earningsPath}">Back to earnings and withdrawals</a>
+    <a class="withdrawal-back" href="${preview ? '/dashboard-earnings.html' : earningsPath}">Back to earnings and withdrawals</a>
     ${dashboardHeading('Withdraw crypto', icon('arrowOut'))}
     ${notice ? `<p class="cash-message" role="alert">${escape(notice)}</p>` : ''}
     <section class="transaction-card">
@@ -131,7 +131,7 @@ export function earningsBody(data, notice, error, { preview = false, portfolios 
       ${payoutForm(data.eligible, preview, portfolios)}</section>
     <section class="cash-card cash-action cash-withdraw-entry"><h2>${dashboardEmblem(icon('arrowOut'))} Withdraw crypto</h2>
       <div class="cash-withdraw-balance">${accountEmblem()}<div><span>Wallet balance</span><strong>${metricAmount(data.wallet.cash)}</strong></div></div>
-      <a class="light-cta" data-no-page-loader href="${preview ? '/dashboard-withdraw.html' : earningsPath+'?view=withdraw'}">Withdraw</a>
+      <a class="light-cta" href="${preview ? '/dashboard-withdraw.html' : earningsPath+'?view=withdraw'}">Withdraw</a>
     </section>
   </div>
   <section class="cash-card cash-portfolio-earnings"><h2>${dashboardEmblem(icon('chart'))}Portfolio earnings</h2>

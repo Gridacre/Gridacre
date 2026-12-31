@@ -234,6 +234,12 @@ export function createHandler(env = process.env) {
         response = await worker.fetch(request, { ...stores, editorAuthorized: editor.authorized, directUploads: true, investorPortal: true, investorSignup: signupEnabled, investorSignedIn: hasInvestorCookie(request),
           investorNavigation: { controls: investorControls, chat: investorChat, overlays: investorOverlays({ walletPage: '/dashboard/wallet' }) } });
       }
+      if (method === 'POST' && operationsPaths.has(path) && response.status === 303 &&
+          request.headers.get('x-gridacre-form-feedback') === '1' && response.headers.get('location')?.startsWith('/admin')) {
+        response = new Response(JSON.stringify({location:response.headers.get('location')}),{
+          headers:{'content-type':'application/json','cache-control':'no-store','x-gridacre-form-confirmed':'1'}
+        });
+      }
       response = formatPageError(request, response);
       signedMediaPolicy(response, new URL(supabaseUrl).origin, path);
       if (!editor.cookies.length) return response;

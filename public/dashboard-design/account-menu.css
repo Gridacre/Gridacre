@@ -43,3 +43,7 @@ body:has(.dashboard-overlay[open]) { overflow:hidden }
 .dashboard-emblem img,.dashboard-emblem svg { width:47%; height:auto; display:block }
 #dashboard-notifications { background:#10110e }
 #dashboard-notifications .dashboard-emblem { --emblem-size:31px; --emblem-border:#10110e }
+
+body .dashboard-topbar {column-gap:0}
+body .dashboard-topbar .dashboard-overlay-trigger {width:44px;height:44px;background:transparent;border:none;box-shadow:none}
+body .dashboard-topbar .dashboard-overlay-trigger svg {width:23px;height:23px}

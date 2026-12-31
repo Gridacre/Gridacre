@@ -1,6 +1,7 @@
 import { escape } from './investor-dashboard-view.mjs';
 
-export const adminWorkspaceHead = '<link rel="stylesheet" href="/support/admin-workspace.css?v=in-place-tabs"><script src="/support/admin-workspace.js?v=in-place-tabs" defer></script>';
+import { formFeedbackHead } from './form-feedback.mjs';
+export const adminWorkspaceHead = formFeedbackHead + '<link rel="stylesheet" href="/support/admin-workspace.css?v=in-place-tabs"><script src="/support/admin-workspace.js?v=route-motion" defer></script>';
 
 export function adminIcon(symbol) {
   return `<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" focusable="false"><use href="/assets/site-icons.svg#${symbol}"/></svg>`;
