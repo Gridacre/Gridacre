@@ -320,9 +320,10 @@ function openWalletAction(account, action) {
   else openDialog('Withdraw funds', '<p class="dialog-note">Crypto withdrawals are currently unavailable.</p>');
 }
 
-function navigateTo(path) {
-  document.dispatchEvent(new Event('gridacre:navigating'));
-  location.assign(path);
+function navigateTo(path, { instant = false } = {}) {
+  if (document.dispatchEvent(new CustomEvent('gridacre:navigating', {
+    cancelable:true, detail:{ url:path, instant }
+  }))) location.assign(path);
 }
 
 function openTransaction(action, holdingIndex) {
@@ -338,7 +339,7 @@ function openTransaction(action, holdingIndex) {
   const params = new URLSearchParams();
   if (holding) params.set('portfolio', holding.id);
   if (state.account === 'ira') params.set('funding', 'ira');
-  navigateTo('/dashboard/build' + (params.size ? '?' + params : ''));
+  navigateTo('/dashboard/build' + (params.size ? '?' + params : ''), { instant:true });
 }
 
 function openInformation(name) {
@@ -467,6 +468,34 @@ projectCards.addEventListener('keydown', event => {
     projectCards.scrollBy({ left: event.key === 'ArrowRight' ? step : -step });
   }
 });
+
+const offeringCards = $('#open-portfolio-cards');
+if (offeringCards) {
+  const carousel = offeringCards.closest('.open-portfolio-carousel');
+  const previous = carousel.querySelector('.open-portfolio-prev');
+  const next = carousel.querySelector('.open-portfolio-next');
+  carousel.dataset.carouselReady = '';
+
+  function syncOfferingArrows() {
+    const scrollLimit = offeringCards.scrollWidth - offeringCards.clientWidth;
+    previous.hidden = next.hidden = scrollLimit <= 1;
+    previous.setAttribute('aria-disabled', String(offeringCards.scrollLeft <= 1));
+    next.setAttribute('aria-disabled', String(offeringCards.scrollLeft >= scrollLimit - 1));
+  }
+
+  for (const [button, direction] of [[previous, -1], [next, 1]]) {
+    button.addEventListener('click', () => {
+      if (button.getAttribute('aria-disabled') === 'true') return;
+      const [first, second] = offeringCards.children;
+      const distance = second.offsetLeft - first.offsetLeft;
+      const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
+      offeringCards.scrollBy({ left: distance * direction, behavior: reduced ? 'instant' : 'smooth' });
+    });
+  }
+  offeringCards.addEventListener('scroll', syncOfferingArrows, { passive:true });
+  new ResizeObserver(syncOfferingArrows).observe(offeringCards);
+  syncOfferingArrows();
+}
 
 const resize = new ResizeObserver(entries => {
   if (entries.some(entry => entry.target === canvas)) chart();

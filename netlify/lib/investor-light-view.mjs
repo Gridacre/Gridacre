@@ -278,14 +278,14 @@ function build(paths, preview, cash) {
     <button class="light-cta" type="button" data-light-dialog="core-confirm">Build portfolio</button>
     ${preview ? '<p class="light-footnote">Sample allocation and estimated returns</p>' : ''}
   </main>${sheet('Your portfolio','core-confirm',`<dl class="core-review">${core.map(({label,percent},index) => `<div><dt>${label}</dt><dd data-core-review="${index}">${percent}%</dd></div>`).join('')}</dl>
-  <form method="get" action="${preview ? '/dashboard-choose.html' : paths.build}" class="core-checkout">
+  <form method="get" action="${preview ? '/dashboard-choose.html' : paths.build}" class="core-checkout" data-no-page-loader>
     <input type="hidden" name="view" value="renewable">
     ${core.map(({percent},index) => `<input type="hidden" name="weight${index}" value="${percent}" data-core-checkout-weight>`).join('')}
     <label class="transaction-amount">Total to invest (USD)<span><b aria-hidden="true">$</b><input name="total" inputmode="decimal" type="number" min="0.01" max="${max || '10000000000'}" step="0.01" placeholder="0.00" required></span></label>
     ${max ? `<button type="button" class="account-balance-pill" data-core-use-balance="${max}">${accountEmblem()} Use available balance · ${money(BigInt(available))}</button>` : ''}
     <button type="submit" class="light-cta">Continue</button>
   </form>`)}
-  <nav class="core-other" aria-label="Other ways to invest">
+  <nav class="core-other" data-no-page-loader aria-label="Other ways to invest">
     <a href="${preview ? '/dashboard-choose.html' : paths.build+'?view=renewable'}">Choose portfolios individually</a>
     <a href="${preview ? '/dashboard-build-private.html' : paths.build+'?view=private'}">Private markets</a>
   </nav>`;
@@ -413,11 +413,11 @@ export function investorLightPage(snapshot, { screen = 'home', page = 1, preview
   return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="robots" content="noindex,nofollow"><title>${title} | Gridacre</title>
   ${screen === 'dividends' && snapshot.dividendReinvestment ? '<script src="/dividend-preferences.js?v=1"></script>' : ''}
-  <link rel="stylesheet" href="/support/chat.css"><script type="module" src="/support/chat.js?v=checkout-review"></script><link rel="stylesheet" href="/investor-dashboard.css?v=checkout-scroll"><link rel="stylesheet" href="/investor-navigation.css"><link rel="stylesheet" href="/investor-light-dashboard.css?v=deposit-transfer">
+  <link rel="stylesheet" href="/support/chat.css"><script type="module" src="/support/chat.js?v=action-motion"></script><link rel="stylesheet" href="/investor-dashboard.css?v=checkout-scroll"><link rel="stylesheet" href="/investor-navigation.css"><link rel="stylesheet" href="/investor-light-dashboard.css?v=deposit-transfer">
   ${sharedMenu ? dashboardMenuAssets : dashboardMenuStyles}
   <script src="/investor-navigation.js" defer></script><script src="/investor-dashboard.js" defer></script><script type="module" src="/investor-light-dashboard.js?v=payout-workflow"></script>
   ${screen === 'assets' || screen === 'home' && (!preview || !phone) ? '<script type="module" src="/globe.js"></script>' : ''}
-  ${screen === 'deposits' ? '<script src="/investor-crypto.js?v=deposit-transfer" defer></script>' : ''}${screen === 'earnings' || screen === 'deposits' && !preview ? formFeedbackHead : ''}${moneyDisplayHead}${pageLoaderHead}</head>
+  ${screen === 'deposits' ? '<script src="/investor-crypto.js?v=deposit-transfer" defer></script>' : ''}${!preview ? formFeedbackHead : ''}${moneyDisplayHead}${pageLoaderHead}</head>
   <body class="light-dashboard${preview && phone ? ' phone-light-preview' : ''}${screen === 'home' ? ' investor-home' : ' investor-subpage'}${sharedMenu ? ' shared-dashboard-menu' : ''}${dark ? ' dark-dashboard-subpage' : ''}">${pageLoader}<a class="skip" href="#main">Skip to content</a>
     <div class="light-page light-page-${screen}">${sharedMenu ? dashboardBrandBar({ brandReturnsToDashboard: true }) : screen !== 'home' && (!preview || !phone) ? `<div class="desktop-subpage-header">${desktopNavigation(paths, preview, screen)}</div>` : ''}${markup()}${investorFooter({ preview, home: paths.home })}</div>
     ${sharedMenu ? renderDashboardMenu({ features:snapshot.dashboardFeatures ?? { earnings:snapshot.manual_earnings }, activityRows, current:screen === 'earnings' ? '/dashboard/earnings' : paths[screen] }) : ''}

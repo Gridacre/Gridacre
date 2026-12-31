@@ -1,0 +1,2 @@
+export const pageLoaderHead = '<link rel="icon" href="/assets/gridacre-mark.png"><link rel="stylesheet" href="/page-loader.css?v=action-motion"><script src="/transitions.js?v=action-motion" defer></script>';
+export const pageLoader = '<div class="page-loader" popover="manual" aria-hidden="true"><span class="page-loader-mark" aria-hidden="true"><i></i><i></i><i></i><i></i></span><span class="page-loader-label" role="status">Loading…</span></div>';

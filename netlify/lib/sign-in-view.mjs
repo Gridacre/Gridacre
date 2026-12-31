@@ -1,4 +1,5 @@
 import { formFeedbackHead } from './form-feedback.mjs';
+import { pageLoader, pageLoaderHead } from './page-loader.mjs';
 const escape = value => String(value ?? '').replace(/[&<>"']/g, char => ({
   '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
 })[char]);
@@ -23,8 +24,8 @@ export function signInFrame({ title, description = '', error = '', message = '',
   return `<!doctype html><html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow">
 <title>${escape(title)}${title.endsWith('Gridacre') ? '' : ' | Gridacre'}</title>
-<link rel="icon" href="/assets/gridacre-mark.png"><link rel="stylesheet" href="/support/sign-in.css">${formFeedbackHead}<script src="/support/sign-in.js?v=2" defer></script>
-</head><body class="signin">
+${pageLoaderHead}<link rel="stylesheet" href="/support/sign-in.css">${formFeedbackHead}<script src="/support/sign-in.js?v=2" defer></script>
+</head><body class="signin">${pageLoader}
 <div class="signin-shell">
   <div class="signin-image" aria-hidden="true"><img src="/assets/impact-landscape.webp" alt="" width="1440" height="810" decoding="async"></div>
   <div class="signin-side">

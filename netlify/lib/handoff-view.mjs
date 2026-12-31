@@ -1,4 +1,6 @@
 import shell from './handoff-shell.mjs';
+import { renderOpenPortfolios } from './open-portfolios.mjs';
+import { formFeedbackHead } from './form-feedback.mjs';
 import { handoffSolarProjects, measureSolarImpact } from './solar-model.mjs';
 import { measureAccount } from './investor-metrics.mjs';
 import { accountTimeline } from './investor-timeline.mjs';
@@ -28,7 +30,7 @@ function portfolioModel(snapshot, measured, accrued = null) {
   };
 }
 
-export function renderHandoffDashboard(snapshot, { features, wallet, account } = {}) {
+export function renderHandoffDashboard(snapshot, { features, wallet, account, portfolioSettings } = {}) {
   const measured = measureAccount(snapshot);
   const ira = features?.ira ? {
     ...snapshot, cash_activity: [],
@@ -71,8 +73,9 @@ export function renderHandoffDashboard(snapshot, { features, wallet, account } =
       <dt><a href="${escape(withdrawalHistoryPath)}" aria-describedby="total-withdrawn">Total withdrawn</a></dt>
       <dd id="total-withdrawn"><span>${balanceMarkup(withdrawn)}</span>${icon('chevron')}</dd>
     </div>` : '',
-    brandBar: dashboardBrandBar(),
-    menuAssets: dashboardMenuAssets, loaderHead: pageLoaderHead, loader:pageLoader,
+    openPortfolios: wallet ? '' : renderOpenPortfolios(portfolioSettings),
+    brandBar: dashboardBrandBar({ brandReturnsToDashboard: true }),
+    menuAssets: dashboardMenuAssets, loaderHead: pageLoaderHead + formFeedbackHead, loader:pageLoader,
     accountMenu: renderDashboardMenu({ features, activityRows: activity }),
   };
   return shell.replace(/\{\{(\w+)\}\}/g, (placeholder, key) => slots[key] ?? placeholder);

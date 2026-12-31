@@ -6,12 +6,12 @@ export default `<!doctype html>
   <meta name="robots" content="noindex">
   <meta name="theme-color" content="#0f100e">
   <title>Investor Dashboard | Gridacre</title>
-  <link rel="stylesheet" href="/dashboard-design/dashboard.css?v=total-withdrawn">
-  <script type="module" src="/dashboard-design/dashboard.js?v=total-withdrawn"></script>
+  <link rel="stylesheet" href="/dashboard-design/dashboard.css?v=offering-cards">
+  <script type="module" src="/dashboard-design/dashboard.js?v=action-motion"></script>
   {{menuAssets}}
   {{loaderHead}}
   <link rel="stylesheet" href="/support/chat.css">
-  <script type="module" src="/support/chat.js?v=mobile-followup"></script>
+  <script type="module" src="/support/chat.js?v=action-motion"></script>
 </head>
 <body class="handoff-dashboard">
   {{loader}}
@@ -95,6 +95,7 @@ export default `<!doctype html>
           </div>
         </section>
 
+        {{openPortfolios}}
         <section class="impact" id="impact" aria-labelledby="impact-title">
           <div class="impact-details">
             <div class="impact-head">

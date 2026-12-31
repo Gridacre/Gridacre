@@ -62,11 +62,11 @@ function investorPage(review, navigation, notice = '') {
     ${notice ? `<p role="alert">${escape(notice)}</p>` : ''}
     ${review?.review_note ? `<p>${escape(review.review_note)}</p>` : ''}
     ${upload ? `<p>Upload a clear photo of your government-issued ID. A Gridacre reviewer will check it.</p>
-      <form method="post" action="${identityPath}" enctype="multipart/form-data">
+      <form method="post" action="${identityPath}" enctype="multipart/form-data" data-form-feedback="action">
       <label for="identity-photo">ID photo</label>
       <input id="identity-photo" type="file" name="document" accept="image/jpeg,image/png" aria-describedby="identity-photo-formats" required>
       <p id="identity-photo-formats" class="account-security-hint">JPEG or PNG, up to 3 MB.</p>
-      <button class="action primary" type="submit">Submit for review</button></form>` : ''}`, navigation);
+      <button class="action primary" type="submit" data-confirm-submit="Submitting your ID"><span>Submit for review</span></button></form>` : ''}`, navigation);
 }
 
 function identityFrame(content, navigation) {

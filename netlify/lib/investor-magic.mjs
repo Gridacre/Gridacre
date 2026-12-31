@@ -91,7 +91,7 @@ export function confirmPage({ intent = '', email = '', signup = false, error = '
       <input id="signin-code" name="code" type="text" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6,10}" maxlength="10" required></div>
       <label class="signin-remember"><input type="checkbox" name="remember" value="yes"${remembered ? ' checked' : ''}> Keep me signed in on this device</label>
       ${signInButton('Verify code', 'Verifying…')}
-      <button class="signin-resend" type="submit" name="resend" value="yes" data-signin-resend="Resending code…" formnovalidate>Resend code</button>
+      <button class="signin-resend" type="submit" name="resend" value="yes" data-confirm-submit="Resending code" data-feedback-done="Code sent" formnovalidate><span>Resend code</span></button>
       </form>` : '',
     links: `<a href="${action}">${intent ? 'Change email' : 'Request a new code'}</a>`
   });

@@ -30,11 +30,13 @@ await cp(file('public-handoff/'), file('dist/public/'), {
 // locally patched entry so browsers fetch the updated loader after a deployment.
 const handoffEntry = 'index_143a2918edc47b158957.js';
 const handoffEntryPath = file('dist/public/' + handoffEntry);
-if (indexPublicPages) {
-  const entry = await readFile(handoffEntryPath, 'utf8');
-  await writeFile(handoffEntryPath, updateHomepageMetadataInBundle(entry));
-}
-const handoffEntryHash = digest(await readFile(handoffEntryPath)).slice(0, 16);
+const homepageOfferings = '(0,R.jsx)(me,{fallback:(0,R.jsx)("div",{}),children:(0,R.jsx)(u.Ay,{container:!0,justifyContent:"center",style:{background:L.palette.white.main,paddingTop:z?"1rem":"3rem"}';
+const originalHandoffEntry = await readFile(handoffEntryPath, 'utf8');
+if (!originalHandoffEntry.includes(homepageOfferings)) throw new Error('Cannot find the homepage offerings section');
+let handoffSource = originalHandoffEntry.replace(homepageOfferings, 'location.pathname!=="/"&&' + homepageOfferings);
+if (indexPublicPages) handoffSource = updateHomepageMetadataInBundle(handoffSource);
+await writeFile(handoffEntryPath, handoffSource);
+const handoffEntryHash = digest(handoffSource).slice(0, 16);
 const versionedHandoffEntry = 'index_gridacre_' + handoffEntryHash + '.js';
 await rename(handoffEntryPath, file('dist/public/' + versionedHandoffEntry));
 // Fingerprint locally changed webpack chunks and the runtime that points to them.
@@ -79,6 +81,14 @@ await Promise.all(handoffPages.map(async path => {
 }));
 // Keep large captured query results off pages that never request them.
 const publicFixtureRows = JSON.parse(await read('public-handoff/public-data.json'));
+const homepagePortfolioData = publicFixtureRows.find(({ response }) =>
+  response?.data?.getBlendedProduct && Array.isArray(response.data.allHomePagePortfolios))?.response.data;
+if (!homepagePortfolioData) throw new Error('Missing homepage portfolio catalog');
+await writeFile(file('dist/server/open-portfolios.js'), 'export default ' + JSON.stringify({
+  portfolios: homepagePortfolioData.allHomePagePortfolios,
+  indexYield: homepagePortfolioData.getBlendedProduct.projectedCOCYield
+}) + ';\n');
+
 const fixturesByOperation = new Map();
 for (const row of publicFixtureRows) {
   const name = /^\s*query\s+([_A-Za-z]\w*)/.exec(row.query)?.[1] || 'anonymous';

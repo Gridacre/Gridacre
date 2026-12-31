@@ -13,7 +13,7 @@ function trigger(panel, label, symbol) {
 
 export function dashboardBrandBar({ showBack = false, brandReturnsToDashboard = false } = {}) {
   return `<div class="dashboard-topbar">
-  <a class="dashboard-topbar-brand" href="${brandReturnsToDashboard ? dashboardHome : '/'}" aria-label="${brandReturnsToDashboard ? 'Back to dashboard' : 'Gridacre homepage'}"><img src="/assets/gridacre-wordmark-light.webp" alt="" width="112" height="30"></a>
+  <a class="dashboard-topbar-brand" href="${brandReturnsToDashboard ? dashboardHome : '/'}"${brandReturnsToDashboard ? ' data-page-loader' : ''} aria-label="${brandReturnsToDashboard ? 'Back to dashboard' : 'Gridacre homepage'}"><img src="/assets/gridacre-wordmark-light.webp" alt="" width="112" height="30"></a>
   ${showBack ? `<a class="dashboard-overlay-trigger dashboard-topbar-back" href="${dashboardHome}" aria-label="Back to dashboard" title="Back to dashboard">${icon('home')}</a>` : ''}
   ${trigger('notifications', 'Notifications', 'bell')}
   ${trigger('menu', 'Open dashboard menu', 'menu')}
@@ -39,8 +39,8 @@ export function renderDashboardMenu({ features = {}, activityRows = '', current 
       ${links.map(([url, label, symbol]) => `<a href="${url}"${url === current ? ' aria-current="page"' : ''}>
         <span class="dashboard-menu-glyph">${icon(symbol)}</span><span>${label}</span>${icon('chevron')}</a>`).join('')}
     </nav>
-    <form class="dashboard-menu-sign-out" action="/investor/logout" method="post">
-      <button class="dashboard-overlay-link" type="submit">${icon('exit')} Sign out</button>
+    <form class="dashboard-menu-sign-out" action="/investor/logout" method="post" data-form-feedback="action">
+      <button class="dashboard-overlay-link" type="submit" data-confirm-submit="Signing out"><span>${icon('exit')} Sign out</span></button>
     </form>
   </dialog><dialog class="dashboard-overlay" id="dashboard-notifications" aria-labelledby="dashboard-notifications-heading">
     <header><div class="dashboard-heading">${dashboardEmblem(icon('bell'))}<h2 id="dashboard-notifications-heading">Notifications</h2></div>${close}</header>

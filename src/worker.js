@@ -61,6 +61,15 @@ function parsePublicFigures(content) {
   return values;
 }
 
+export async function getPublicSettings(store) {
+  const { content, theme, portfolioDetails, presentation } = await getContent(store);
+  return {
+    portfolioDetails, presentation,
+    figures: parsePublicFigures(content), heroCopy: visualHero(content),
+    reports: theme.pages['/annual-report']?.documents ?? []
+  };
+}
+
 const pages = { '/': home, '/investment/9': portfolio };
 
 function renderPage(template, content) {
@@ -157,12 +166,7 @@ export default {
     if (isEditorPath(path) && !env.editorAuthorized) return respond('Sign in to access the editor.', 'text/plain; charset=utf-8', 403);
     try {
       if (path === '/api/public-settings' && request.method === 'GET') {
-        const { content, theme, portfolioDetails, presentation } = await getContent(env.contentStore);
-        return json({
-          portfolioDetails, presentation,
-          figures: parsePublicFigures(content), heroCopy: visualHero(content),
-          reports: theme.pages['/annual-report']?.documents ?? []
-        });
+        return json(await getPublicSettings(env.contentStore));
       }
       if (path === '/api/editor/portfolio-details' && request.method === 'GET') {
         const { content, theme, portfolioDetails, presentation, revision } = await getContent(env.contentStore);

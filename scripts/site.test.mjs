@@ -34,7 +34,7 @@ test('homepage branding and copy can be previewed and saved through authenticate
   const legacyPressKit = await send('/press-kits/energea');
   assert.equal(legacyPressKit.status, 308);
   assert.equal(legacyPressKit.headers.get('location'), 'https://test.invalid/press-kits/gridacre');
-  assert.match(homepageBefore, /href="\/investment\/9" class="cta green">View Portfolio/);
+  assert.doesNotMatch(homepageBefore, /id="portfolios"|Open Portfolios/);
   const portfolioPage = await send('/investment/9');
   assert.equal(portfolioPage.status, 200);
   assert.match(await portfolioPage.text(), /<h1>Solarize Africa<\/h1>/);

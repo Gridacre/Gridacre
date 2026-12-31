@@ -21,10 +21,10 @@ export function iraTransferBody(wallet, { amount = '', notice = '', entry = null
       </dl>
       ${entry ? `<a class="light-cta" href="/dashboard/build?funding=ira">Invest IRA balance</a>
         <a class="ira-transfer-back" href="/dashboard/wallet?account=ira">Back to IRA wallet</a>` : canTransfer ? `
-      <form method="post" action="${iraTransferPath}">
+      <form method="post" action="${iraTransferPath}" data-form-feedback="action">
         <input type="hidden" name="key" value="${randomUUID()}">
         <label class="transaction-amount reference-field">Amount (USD)<span><b aria-hidden="true">$</b><input name="amount" type="number" inputmode="decimal" min="0.01" step="0.01" max="${amountString(available, 2)}" placeholder="0.00" value="${escape(amount)}" required></span></label>
-        <button class="light-cta" type="submit">Transfer to IRA</button>
+        <button class="light-cta" type="submit" data-confirm-submit="Transferring to your IRA"><span>Transfer to IRA</span></button>
       </form>` : `<p>${available == null || ira == null ? 'Your balances are being reconciled.' : 'There is no available cash to transfer.'}</p>`}
     </section>
     ${entry ? '' : `<a class="ira-transfer-back" href="/dashboard/wallet?account=ira">${accountEmblem()} Back to IRA wallet</a>`}

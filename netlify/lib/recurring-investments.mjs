@@ -40,7 +40,7 @@ function scheduleView(catalog,plans,{selected='',notice='',error=false,saved=fal
       <div class="light-sheet-head">${dashboardEmblem(icon('layers'))}<h2 id="schedule-portfolios-title">Choose a portfolio</h2><button class="light-icon" type="button" data-investor-close aria-label="Close portfolio picker" autofocus>${icon('close')}</button></div>
       <nav class="schedule-options" aria-label="Portfolios for monthly investing">${options}</nav>
     </dialog><noscript><nav class="schedule-options" aria-label="Portfolios for monthly investing">${options}</nav></noscript>` : '<p class="recurring-note">No portfolios currently accept new monthly investments.</p>'}
-    ${offer ? `<form method="post" action="${url}" class="recurring-form transaction-card" ${preview?'data-preview-schedule':''}>
+    ${offer ? `<form method="post" action="${url}" class="recurring-form transaction-card" ${preview?'data-preview-schedule':'data-form-feedback="action"'}>
       <input type="hidden" name="portfolio" value="${escape(offer.id)}">
       <input type="hidden" name="revision" value="${escape(offer.revision || '')}">
       <h2>${escape(offer.title)}</h2>
@@ -60,7 +60,7 @@ function scheduleView(catalog,plans,{selected='',notice='',error=false,saved=fal
       <p class="recurring-note">Minimum ${dollars(offer.minimum)} · Share price $${plain(offer.price,6).replace(/(\.\d\d)0+$/,'$1')}</p>
       <label class="recurring-consent"><input type="checkbox" name="consent" value="yes" required> <span>I authorize this monthly purchase from my wallet.</span></label>
       <p class="recurring-note">The last day is used in shorter months. A month is skipped if your wallet balance is too low.</p>
-      <button name="operation" value="save" class="light-cta" type="submit">Save monthly schedule</button></form>` : ''}
+      <button name="operation" value="save" class="light-cta" type="submit" data-confirm-submit="Saving monthly schedule"><span>Save monthly schedule</span></button></form>` : ''}
     <section class="recurring-list"><h2>Your schedules</h2>
       <p data-preview-schedule-status hidden role="status"></p>
       ${plans.length ? plans.map(row=>`<article class="recurring-plan"><div class="recurring-plan-title">${dashboardEmblem(icon('repeat'))}<h3>${escape(row.name)}</h3></div>
@@ -69,10 +69,10 @@ function scheduleView(catalog,plans,{selected='',notice='',error=false,saved=fal
       ${row.last_result ? `<p>${escape(row.last_result)}${row.last_order ? ` · <a href="/dashboard/build?receipt=${row.last_order}">View purchase</a>`:''}</p>`:''}
       <div class="recurring-plan-actions">
       ${enabled && available.some(item=>item.id===row.portfolio) ? `<a href="${url}?portfolio=${escape(row.portfolio)}">${row.status==='paused' ? 'Edit and restart' : 'Edit schedule'}</a>`:''}
-      <form method="post" action="${url}">
+      <form method="post" action="${url}" data-form-feedback="action">
       <input type="hidden" name="id" value="${row.id}">
-      ${row.status==='active'?'<button name="operation" value="pause">Pause</button>':''}
-      <button name="operation" value="cancel">Cancel</button></form></div></article>`).join(''):'<p class="recurring-note">No monthly schedules yet.</p>'}
+      ${row.status==='active'?'<button name="operation" value="pause" data-confirm-submit="Pausing schedule"><span>Pause</span></button>':''}
+      <button name="operation" value="cancel" data-confirm-submit="Cancelling schedule"><span>Cancel</span></button></form></div></article>`).join(''):'<p class="recurring-note">No monthly schedules yet.</p>'}
     </section>${preview ? '<p class="light-footnote">Preview schedules use sample funds and stay in this browser.</p>' : ''}</main>`;
 }
 

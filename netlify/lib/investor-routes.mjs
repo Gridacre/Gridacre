@@ -55,6 +55,12 @@ function redirect(request, location, cookies = []) {
   return reply(request, null, 303, 'text/plain; charset=utf-8', { location }, cookies);
 }
 
+function confirmedRedirect(request, location, cookies) {
+  return wantsFormFeedback(request)
+    ? reply(request, JSON.stringify({ location }), 200, 'application/json; charset=utf-8', formConfirmed, cookies)
+    : redirect(request, location, cookies);
+}
+
 function redirectAfterSignIn(request, cookies) {
   const id = readCookie(request,withdrawalReceiptName);
   const asset = readCookie(request,depositReceiptName);
@@ -63,9 +69,7 @@ function redirectAfterSignIn(request, cookies) {
   const session = [...cookies];
   if (id) session.push(withdrawalReceiptName + '=; Max-Age=0' + cookieSecurity);
   if (asset) session.push(depositReceiptName + '=; Max-Age=0' + cookieSecurity);
-  return wantsFormFeedback(request)
-    ? reply(request, JSON.stringify({ location }), 200, 'application/json; charset=utf-8', formConfirmed, session)
-    : redirect(request, location, session);
+  return confirmedRedirect(request, location, session);
 }
 
 export function isInvestorRoute(path) {
@@ -102,7 +106,7 @@ function validEmail(email) {
   return email.length <= 254 && emailPattern.test(email);
 }
 
-export function createInvestorRoutes(url, key, { cryptoEnabled = false, earningsEnabled = false, ordersEnabled = false, recurringEnabled = false, dividendReinvestmentEnabled = false, iraEnabled = false, signupEnabled = false, passwordless = false, siteUrl, secretKey, ownerEmail, loadCalculatorRate } = {}) {
+export function createInvestorRoutes(url, key, { cryptoEnabled = false, earningsEnabled = false, ordersEnabled = false, recurringEnabled = false, dividendReinvestmentEnabled = false, iraEnabled = false, signupEnabled = false, passwordless = false, siteUrl, secretKey, ownerEmail, loadCalculatorRate, loadPortfolioSettings } = {}) {
   const dashboardFeatures = { crypto: cryptoEnabled, earnings: earningsEnabled, orders: ordersEnabled, recurring: recurringEnabled, ira: iraEnabled };
 
   function isSelfSignup(user) {
@@ -290,7 +294,7 @@ export function createInvestorRoutes(url, key, { cryptoEnabled = false, earnings
         const client = createSessionClient(url, key, session.access);
         await client.auth.admin.signOut(session.access, 'local');
       }
-      return redirect(request, '/investor/login', [...forgetSession(), withdrawalReceiptName + '=; Max-Age=0' + cookieSecurity]);
+      return confirmedRedirect(request, '/investor/login', [...forgetSession(), withdrawalReceiptName + '=; Max-Age=0' + cookieSecurity]);
     }
     if (path === manageSessionsPath) {
       if (!read && method !== 'POST') return reply(request, 'Method not allowed.', 405);
@@ -302,7 +306,7 @@ export function createInvestorRoutes(url, key, { cryptoEnabled = false, earnings
         const client = createSessionClient(url, key, session.access);
         const { error } = await client.auth.admin.signOut(session.access, 'others');
         if (error) console.error('Gridacre provider session revocation failed:', error.code || error.status);
-        return redirect(request, manageSessionsPath + '?signed-out=1', session.cookies);
+        return confirmedRedirect(request, manageSessionsPath + '?signed-out=1', session.cookies);
       }
       const account = await snapshot(session.access);
       return reply(request, sessionsPage({
@@ -353,7 +357,7 @@ export function createInvestorRoutes(url, key, { cryptoEnabled = false, earnings
     data.dashboardFeatures = dashboardFeatures;
     if (path === identityPath) {
       const result = await investorIdentity(request, createSessionClient(url, secretKey), session.userId, { features: dashboardFeatures, activityRows: recentAccountActivity(data, { limit: 3 }).rows });
-      return result.location ? redirect(request, result.location, session.cookies)
+      return result.location ? confirmedRedirect(request, result.location, session.cookies)
         : reply(request, result.html, result.status, undefined, {}, session.cookies);
     }
     if (path === iraTransferPath) {
@@ -363,7 +367,7 @@ export function createInvestorRoutes(url, key, { cryptoEnabled = false, earnings
       if (error) throw error;
       if (wallet?.ira === undefined) return reply(request, 'IRA transfers are unavailable.', 503, 'text/plain; charset=utf-8', {}, session.cookies);
       const result = await handleIraTransfer(request, client, createSessionClient(url, secretKey), session.userId);
-      if (result.location) return redirect(request, result.location, session.cookies);
+      if (result.location) return confirmedRedirect(request, result.location, session.cookies);
       const body = iraTransferBody(wallet, result);
       return reply(request, investorLightPage(data, { screen:'iraTransfer', iraBody:body }), result.status, undefined, {}, session.cookies);
     }
@@ -371,7 +375,7 @@ export function createInvestorRoutes(url, key, { cryptoEnabled = false, earnings
       const client = createSessionClient(url,key,session.access);
       const service = createSessionClient(url,secretKey);
       const result = await recurringRequest(request,client,service,session.userId,recurringEnabled);
-      if (result.location) return redirect(request,result.location,session.cookies);
+      if (result.location) return confirmedRedirect(request,result.location,session.cookies);
       return reply(request,investorLightPage(data,{screen:'recurring',recurringBody:result.body}),result.status,undefined,{},session.cookies);
     }
     if (path === ordersPath) {
@@ -389,7 +393,7 @@ export function createInvestorRoutes(url, key, { cryptoEnabled = false, earnings
       }
       const client = createSessionClient(url, key, session.access);
       const result = await handleOrders(request, client, createSessionClient(url, secretKey), session.userId, ordersEnabled, iraEnabled);
-      if (result.location) return redirect(request, result.location, session.cookies);
+      if (result.location) return confirmedRedirect(request, result.location, session.cookies);
       return reply(request, investorLightPage(data, { screen: 'build', orderBody: result.body }), result.status || 200, undefined, {}, session.cookies);
     }
     if (path === earningsPath) {
@@ -404,7 +408,7 @@ export function createInvestorRoutes(url, key, { cryptoEnabled = false, earnings
         withdraw = result.kind === 'withdrawal';
         if (!result.error) {
           if (withdraw && wantsFormFeedback(request)) confirmedWithdrawal = result.id;
-          else return redirect(request, earningsPath + (withdraw ? '?view=withdraw&request=' + result.id : '?submitted=' + result.kind), session.cookies);
+          else return confirmedRedirect(request, earningsPath + (withdraw ? '?view=withdraw&request=' + result.id : '?submitted=' + result.kind), session.cookies);
         }
         notice = result.error;
       }
@@ -509,6 +513,12 @@ export function createInvestorRoutes(url, key, { cryptoEnabled = false, earnings
       const feedback = location ? { ...formConfirmed, 'content-location': location } : {};
       return reply(request, investorLightPage(data, { screen, depositBody }), result.status, undefined, feedback, session.cookies);
     }
+    const portfolioSettings = screen === 'home' && loadPortfolioSettings
+      ? loadPortfolioSettings().catch(error => {
+        console.error('Gridacre portfolio settings unavailable:', error?.code || 'unknown');
+        return null;
+      })
+      : undefined;
     if (['home', 'wallet', 'assets', 'project', 'impact'].includes(screen)) {
       try {
         data.solarCatalog = await solarCatalog(createSessionClient(url, secretKey));
@@ -520,7 +530,7 @@ export function createInvestorRoutes(url, key, { cryptoEnabled = false, earnings
       const html = renderHandoffDashboard(data, {
         wallet: screen === 'wallet',
         account: params.get('account'),
-        features: data.dashboardFeatures
+        features: data.dashboardFeatures, portfolioSettings: await portfolioSettings
       });
       const policy = privateHeaders['content-security-policy']
         .replace("img-src 'self'", "img-src 'self' data:");

@@ -162,11 +162,14 @@ document.addEventListener('click', event => {
     event.preventDefault();
     event.stopImmediatePropagation();
     location.assign('/articles/');
-  } else if (url?.origin === currentDomain && routesWithFullNavigation.test(url.pathname) && !control.closest('[data-offering-tabs]') &&
+  } else if (url?.origin === currentDomain && routesWithFullNavigation.test(url.pathname) && !control.closest('[data-offering-tabs], [data-withdrawal-details], [data-project-filter]') &&
     event.button === 0 && !event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey && !control.hasAttribute('download')) {
     event.preventDefault();
     event.stopImmediatePropagation();
-    document.dispatchEvent(new Event('gridacre:navigating'));
-    location.assign(url.pathname + url.search + url.hash);
+    const path = url.pathname + url.search + url.hash;
+    const instant = Boolean(control.closest('[data-no-page-loader]'));
+    if (document.dispatchEvent(new CustomEvent('gridacre:navigating', {
+      cancelable:true, detail:{url:path, instant}
+    }))) location.assign(path);
   }
 }, true);

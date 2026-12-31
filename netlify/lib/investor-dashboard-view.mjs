@@ -1,4 +1,5 @@
 import { formFeedbackHead } from './form-feedback.mjs';
+import { pageLoaderHead, pageLoader } from './page-loader.mjs';
 import { dashboardBrandBar, dashboardMenuAssets, renderDashboardMenu } from './dashboard-menu.mjs';
 import { accountEmblem, dashboardEmblem, wordmark, pairedEmblem } from './investor-brand.mjs';
 import { accountTimeline } from './investor-timeline.mjs';
@@ -45,8 +46,7 @@ export function dividendHeadline(snapshot, dividends) {
   return `You have received <strong class="dividend-count">${count} ${count === 1 ? 'dividend' : 'dividends'}</strong> totalling <strong class="dividend-total">${balanceMarkup(dividends)}</strong>`;
 }
 
-export const pageLoaderHead = '<link rel="icon" href="/assets/gridacre-mark.png"><link rel="stylesheet" href="/page-loader.css?v=admin-dark"><script src="/transitions.js?v=dialog-feedback" defer></script>';
-export const pageLoader = '<div class="page-loader" popover="manual" aria-hidden="true"><img src="/assets/gridacre-mark.png" alt="" width="54" height="54"></div>';
+export { pageLoaderHead, pageLoader };
 
 export const moneyDisplayHead = '<link rel="stylesheet" href="/money-display.css"><script src="/money-display.js" defer></script>';
 
@@ -66,7 +66,7 @@ export function investorFooter({ preview = false, home = preview ? '/dashboard-p
   return `<footer class="investor-footer">
     <div class="investor-footer-surface">
       <div class="investor-footer-inner">
-        <a class="investor-footer-brand" href="/" aria-label="Gridacre homepage">${wordmark(true)}</a>
+        <a class="investor-footer-brand" href="${home}" aria-label="Back to dashboard">${wordmark(true)}</a>
         <nav aria-label="Dashboard footer"><a href="${home}">Dashboard home</a><a href="${link('wallet')}">Wallet</a><a href="${link('assets')}">Portfolio assets</a><a href="/support/live.html?open=1" data-gridacre-chat>Contact support</a></nav>
         <nav class="investor-footer-legal" aria-label="Legal"><a href="${website}/privacy-policy">Privacy policy</a><a href="${website}/terms-of-service">Terms of service</a></nav>
       </div>
@@ -80,8 +80,8 @@ export function investorAccountFrame(title, body, { preview = false, signedIn = 
     : signedIn ? '' : '<header class="login-header"><a href="/"><img src="/assets/gridacre-wordmark-dark.webp" width="112" alt="Gridacre"></a></header>';
   return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex,nofollow"><title>${escape(title)} | Gridacre</title>
-<link rel="stylesheet" href="${css}">${desktopNav ? '<link rel="stylesheet" href="/investor-light-dashboard.css">' : ''}<link rel="stylesheet" href="/investor-navigation.css"><script src="/investor-navigation.js" defer></script>${signedIn ? '<script src="/investor-dashboard.js" defer></script>' : ''}${moneyDisplayHead}${pageLoaderHead}${feedback ? '<link rel="stylesheet" href="/support/sign-in.css">' + formFeedbackHead : ''}${dashboardNavigation ? dashboardMenuAssets : ''}</head>
-<body${signedIn ? ' class="dashboard-page"' : dashboardNavigation ? ' class="investor-settings-page investor-security-page"' : footer ? ' class="investor-settings-page"' : ''}>${pageLoader}<a class="skip" href="#main">Skip to content</a>${header}${desktopNav ? `<div class="desktop-subpage-header">${desktopNav}</div>` : ''}
+<link rel="stylesheet" href="${css}">${desktopNav ? '<link rel="stylesheet" href="/investor-light-dashboard.css">' : ''}<link rel="stylesheet" href="/investor-navigation.css"><script src="/investor-navigation.js" defer></script>${signedIn ? '<script src="/investor-dashboard.js" defer></script>' : ''}${moneyDisplayHead}${pageLoaderHead}${feedback ? '<link rel="stylesheet" href="/support/sign-in.css">' : ''}${feedback || dashboardNavigation ? formFeedbackHead : ''}${dashboardNavigation ? dashboardMenuAssets : ''}</head>
+<body${feedback ? ' class="investor-signin"' : signedIn ? ' class="dashboard-page"' : dashboardNavigation ? ' class="investor-settings-page investor-security-page"' : footer ? ' class="investor-settings-page"' : ''}>${pageLoader}<a class="skip" href="#main">Skip to content</a>${header}${desktopNav ? `<div class="desktop-subpage-header">${desktopNav}</div>` : ''}
 <main id="main" ${signedIn ? 'class="dashboard-shell"' : ''}>${body}</main>${footer ? investorFooter({ preview, home: lightLink || undefined }) : ''}${dashboardNavigation ? renderDashboardMenu(dashboardNavigation) : ''}${signedIn ? investorOverlays({ preview, dashboard: lightLink || undefined, activityRows, dashboardLinks: [
   ['Portfolio Performance', preview ? '/dashboard-portfolio.html' : '/dashboard/portfolio'],
   ['Build Portfolio', preview ? '/dashboard-build.html' : '/dashboard/build'],
@@ -247,7 +247,7 @@ ${error ? '<p class="notice" role="alert">' + escape(error) + '</p>' : ''}
 <label>Email <input name="email" type="email" autocomplete="email" required maxlength="254" value="${escape(email)}"></label>
 <label>Confirmation code <input name="code" inputmode="numeric" autocomplete="one-time-code" maxlength="10" pattern="[0-9]{6,10}"></label>
 <button class="action" type="submit" name="action" value="verify" data-confirm-submit="Verifying your code"><span>Verify and open dashboard</span></button>
-<button class="text-link" type="submit" name="action" value="resend" formnovalidate>Resend code</button>
+<button class="text-link" type="submit" name="action" value="resend" data-confirm-submit="Resending code" data-feedback-done="Code sent" formnovalidate><span>Resend code</span></button>
 </form><p><a href="/investor/signup">Back to signup</a> · <a href="/investor/login">Sign in</a></p></div>`, { feedback:true });
 }
 

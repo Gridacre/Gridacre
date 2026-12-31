@@ -45,17 +45,6 @@
     shake(form);
   }
 
-  function showSignInLoader() {
-    const loader = document.createElement('dialog');
-    loader.className = 'signin-logo-loader';
-    loader.setAttribute('aria-label', 'Opening your dashboard');
-    loader.innerHTML = '<div class="signin-logo-stage"><svg viewBox="0 0 64 64" width="64" height="64" aria-hidden="true"><rect x="1" y="1" width="29" height="29" rx="4"/><rect x="34" y="1" width="29" height="29" rx="4"/><rect x="1" y="34" width="29" height="29" rx="4"/><rect x="34" y="34" width="29" height="29" rx="4"/></svg><p role="status">Opening your dashboard…</p></div>';
-    document.body.append(loader);
-    loader.addEventListener('cancel', event => event.preventDefault());
-    loader.showModal();
-    return loader;
-  }
-
   function targetFor(markup, target) {
     if (target === 'withdrawal') {
       const page = markup.querySelector('.transfer-page');
@@ -66,7 +55,7 @@
       const page = markup.querySelector('.crypto-deposit-screen');
       return page?.querySelector('.deposit-confirm[data-open-on-load]') ? page : null;
     }
-    return markup.querySelector('.signin-shell') || markup.querySelector('main .login');
+    return target === 'signin' ? markup.querySelector('.signin-shell') || markup.querySelector('main .login') : null;
   }
 
   function replacePage(page, response, target) {
@@ -100,7 +89,8 @@
       if (shell) shell.replaceWith(page);
       else {
         document.body.className = 'signin';
-        document.body.replaceChildren(page);
+        const loader = document.querySelector('.page-loader');
+        document.body.replaceChildren(...(loader ? [loader, page] : [page]));
       }
       page.querySelector('h1')?.setAttribute('tabindex', '-1');
       page.querySelector('h1')?.focus();
@@ -160,8 +150,8 @@
     const button = event.submitter || form.querySelector?.('[data-confirm-submit]');
     if (!form.matches(selector) || !button?.hasAttribute('data-confirm-submit') || event.defaultPrevented) return;
     if (!window.fetch || !window.DOMParser) return;
-    const url = new URL(form.action);
-    if (url.origin !== location.origin || form.method !== 'post') return;
+    const url = new URL(button.getAttribute('formaction') || form.getAttribute('action') || location.href, location.href);
+    if (url.origin !== location.origin || (button.getAttribute('formmethod') || form.getAttribute('method'))?.toLowerCase() !== 'post') return;
     event.preventDefault();
     if (inFlight.has(form)) return;
     inFlight.add(form);
@@ -176,20 +166,17 @@
         ? transferIcon
         : '<svg class="feedback-check" width="22" height="22" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="m5 12 4 4L19 6" pathLength="1" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>') +
       '<span class="feedback-label" role="status"></span>';
-    if (transferIcon) {
-      const { width, height } = button.getBoundingClientRect();
-      status.style.setProperty('--feedback-width', width / 48);
-      status.style.setProperty('--feedback-height', height / 48);
-    }
+    const { width, height } = button.getBoundingClientRect();
+    const diameter = transferIcon ? 48 : 44;
+    status.style.setProperty('--feedback-width', width / diameter);
+    status.style.setProperty('--feedback-height', height / diameter);
     const label = status.querySelector('.feedback-label');
     button.append(status);
     button.dataset.feedbackState = 'pending';
     label.textContent = button.dataset.confirmSubmit;
     button.setAttribute('aria-disabled', 'true');
     const firstTurn = waitForAnimation(status.querySelector('.feedback-spinner'), transferIcon ? 'feedback-transfer-turn' : 'feedback-first-turn');
-    let logoLoader;
     function resetButton() {
-      logoLoader?.remove();
       status.remove();
       delete button.dataset.feedbackState;
       button.removeAttribute('aria-disabled');
@@ -197,10 +184,12 @@
     }
     let navigating = false;
     try {
+      const fields = new FormData(form);
+      if (button.name) fields.append(button.name, button.value);
       const response = await fetch(url, {
         method: 'POST', credentials: 'same-origin',
         headers: { 'x-gridacre-form-feedback': '1' },
-        body: new URLSearchParams(new FormData(form, button))
+        body: form.getAttribute('enctype') === 'multipart/form-data' ? fields : new URLSearchParams(fields)
       });
       const type = response.headers.get('content-type') || '';
       const data = type.includes('application/json') ? await response.json() : null;
@@ -223,22 +212,31 @@
         status.style.setProperty('--feedback-flight-y', -Math.max(32, Math.min(flight * 0.76, remainingY)) + 'px');
       }
       button.dataset.feedbackState = 'done';
-      if (!transferIcon) label.textContent = 'Confirmed';
+      if (!transferIcon) label.textContent = button.dataset.feedbackDone || 'Confirmed';
       if (transferIcon) {
         const plane = status.querySelector('.feedback-plane');
         if (plane) await waitForAnimation(plane, 'feedback-plane-flight');
         else await waitForAnimation(status.querySelector('.feedback-wallet'), 'feedback-wallet-settle');
       } else {
         await (waitForAnimation(status.querySelector('.feedback-check path'), 'feedback-draw') ||
-          new Promise(resolve => setTimeout(resolve, 180)));
+          (reducedMotion.matches ? undefined : new Promise(resolve => setTimeout(resolve, 180))));
       }
       if (next) {
-        if (target === 'signin' && window.HTMLDialogElement?.prototype.showModal) {
-          logoLoader = showSignInLoader();
-          await waitForAnimation(logoLoader.querySelector('svg'), 'signin-logo-pulse');
+        if (target === 'signin') {
+          document.dispatchEvent(new CustomEvent('gridacre:show-loader', {
+            detail: next.pathname.startsWith('/admin') ? 'Opening Admin…' : 'Opening your dashboard…'
+          }));
+          if (!reducedMotion.matches) await new Promise(resolve => setTimeout(resolve, 2000));
         }
+        document.dispatchEvent(new Event('gridacre:quiet-navigation'));
+        const restore = () => {
+          window.removeEventListener('pageshow', restore);
+          window.navigation?.removeEventListener('navigateerror', restore);
+          resetButton();
+        };
+        window.addEventListener('pageshow', restore, { once: true });
+        window.navigation?.addEventListener('navigateerror', restore, { once: true });
         location.assign(next);
-        window.addEventListener('pageshow', resetButton, { once: true });
         navigating = true;
       } else replacePage(page, response, target);
     } catch {
@@ -246,7 +244,9 @@
         ? 'We could not confirm your withdrawal. Check Withdrawal activity before trying again.'
         : target === 'deposit'
         ? 'We could not confirm your deposit. Check Deposit history before trying again.'
-        : 'We could not confirm this request. Check your connection and try again.');
+        : target === 'action'
+          ? 'We could not confirm this request. Check your account activity before trying again.'
+          : 'We could not confirm this request. Check your connection and try again.');
     } finally {
       if (!navigating) resetButton();
     }

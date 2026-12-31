@@ -13,7 +13,7 @@ export function sessionsPage({ managed, signedOut, remembered, preview = false, 
   <h2>This device</h2>
   <p>${managed ? (remembered ? 'This device stays signed in for up to seven days of inactivity.' : 'This session lasts up to 30 minutes.') : 'Sign in with an email code to manage trusted devices.'}</p>
   ${signedOut ? '<p role="status">Other devices have been signed out.</p>' : ''}
-  ${managed ? `<form action="${manageSessionsPath}" method="post"><button class="action primary" type="submit"${readOnly ? ' disabled' : ''}>Sign out other devices</button></form>` : ''}
-  <form action="/investor/logout" method="post"><button class="action account-security-sign-out" type="submit"${readOnly ? ' disabled' : ''}>Sign out on this device</button></form>
+  ${managed ? `<form action="${manageSessionsPath}" method="post" data-form-feedback="action"><button class="action primary" type="submit" data-confirm-submit="Signing out other devices"${readOnly ? ' disabled' : ''}><span>Sign out other devices</span></button></form>` : ''}
+  <form action="/investor/logout" method="post" data-form-feedback="action"><button class="action account-security-sign-out" type="submit" data-confirm-submit="Signing out"${readOnly ? ' disabled' : ''}><span>Sign out on this device</span></button></form>
   </div></section>`, { preview, footer: true, lightLink: home, dashboardNavigation: { current: manageSessionsPath, features, activityRows } });
 }

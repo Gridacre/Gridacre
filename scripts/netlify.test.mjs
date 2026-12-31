@@ -27,6 +27,10 @@ test('the signed-in dashboard combines holdings, approved earnings, and wallet a
     switch (url.pathname) {
       case '/auth/v1/user': return Response.json({ id, email_confirmed_at: '2025-01-01' });
       case '/rest/v1/rpc/gridacre_solar_catalog': return Response.json({ projects: [], rules: [] });
+      case '/rest/v1/gridacre_content': return Response.json([{ revision: 2, payload: JSON.stringify({
+        targetIrrLow:'5', targetIrrHigh:'10', presentation:{visiblePortfolioIds:['5','7'], jobs:[], reviews:[]},
+        portfolioDetails:{5:{irr:{value:'6.7%',note:''}}}
+      }) }]);
       case '/rest/v1/rpc/gridacre_investor_snapshot': return Response.json(data);
       case '/rest/v1/rpc/gridacre_wallet_with_earnings': return Response.json({ cash: '2800000', deposits: [payout], reconciled: true });
       case '/rest/v1/rpc/gridacre_earnings_dashboard':
@@ -59,6 +63,15 @@ test('the signed-in dashboard combines holdings, approved earnings, and wallet a
   assert.doesNotMatch(html, /<h3[^>]*>Recent activity/);
   assert.match(html, /id="dashboard-notifications"/);
   assert.match(html, /id="dashboard-menu"/);
+  const openPortfolios = html.match(/<section class="open-portfolios"[\s\S]+?<\/section>/)?.[0];
+  assert.ok(openPortfolios);
+  assert.match(openPortfolios, /href="\/product\/1"[\s\S]+?5-10<span>%<\/span>/);
+  assert.match(openPortfolios, /href="\/investment\/5"[\s\S]+?6\.7<span>%<\/span>/);
+  assert.match(openPortfolios, /href="\/investment\/7"/);
+  assert.doesNotMatch(openPortfolios, /href="\/investment\/(9|48)"/);
+  assert.match(home.headers.get('x-robots-tag'), /noindex/);
+  assert.equal((await handler(new Request(origin + '/dashboard'))).headers.get('location'), '/investor/login');
+
   assert.doesNotMatch(html, /<a href="\/dashboard\/performance">/);
   const legacy = await get('/dashboard/performance');
   assert.equal(legacy.status, 303);
@@ -91,6 +104,61 @@ test('the signed-in dashboard combines holdings, approved earnings, and wallet a
   const earnings = await get('/dashboard/earnings');
   assert.equal(earnings.status, 200);
   assert.match(await earnings.text(), /class="cash-overview"/);
+});
+
+test('a purchase confirms the animated button only after the server records the selected account', async t => {
+  const origin = 'https://gridacre.example';
+  const id = '7adc0857-7f01-4065-9018-3307ee93e92b';
+  const portfolio = 'community-solar-brazil';
+  const purchases = [];
+  t.mock.method(globalThis, 'fetch', async (input, init) => {
+    const url = new URL(typeof input === 'string' || input instanceof URL ? input : input.url);
+    assert.equal(url.origin, 'https://supabase.example');
+    switch (url.pathname) {
+      case '/auth/v1/user': return Response.json({ id, email_confirmed_at:'2025-01-01' });
+      case '/rest/v1/rpc/gridacre_investor_snapshot': return Response.json({portfolios:[],activity:[]});
+      case '/rest/v1/rpc/gridacre_wallet_order_catalog': return Response.json({
+        wallet:{ cash:'50000', ira:'50000' },
+        offerings:[{ id:portfolio, title:'Community Solar in Brazil', minimum:'10000', price:'1000000',
+          terms:origin+'/terms/', revision:id, can_buy:true }]
+      });
+      case '/rest/v1/rpc/gridacre_wallet_order_receipt': return Response.json(null);
+      case '/rest/v1/rpc/gridacre_buy_portfolios':
+        purchases.push(JSON.parse(init.body));
+        return Response.json(id);
+      default: assert.fail('Unexpected test provider call: ' + url.pathname);
+    }
+  });
+  const handler = createHandler({
+    SUPABASE_URL:'https://supabase.example', SUPABASE_PUBLISHABLE_KEY:'test-key', SUPABASE_SECRET_KEY:'test-secret',
+    GRIDACRE_EDITOR_EMAIL:'admin@example.com', GRIDACRE_MANUAL_EARNINGS_ENABLED:'true',
+    GRIDACRE_WALLET_ORDERS_ENABLED:'true', GRIDACRE_IRA_LEDGER_ENABLED:'true'
+  });
+  const post = (funding, stage, { agreed = '', enhanced = true } = {}) =>
+    handler(new Request(origin+'/dashboard/build'+(funding === 'ira' ? '?funding=ira' : ''), {
+      method:'POST', headers:{ origin, cookie:'__Host-gridacre-investor-access=sample',
+        ...(enhanced ? { 'x-gridacre-form-feedback':'1' } : {}) },
+      body:new URLSearchParams({ stage, order:id, view:'renewable', agreed, ['amount:'+portfolio]:'200.00',
+        ['revision:'+portfolio]:id })
+    }));
+  const review = await post('cash', 'review');
+  assert.equal(review.headers.get('x-gridacre-form-confirmed'), null);
+  assert.match(await review.text(), /data-confirm-submit="Confirming purchase"/);
+  const denied = await post('ira', 'confirm');
+  assert.equal(denied.status, 400);
+  assert.equal(denied.headers.get('x-gridacre-form-confirmed'), null);
+  assert.equal(purchases.length, 0);
+  for (const funding of ['cash','ira']) {
+    const confirmed = await post(funding, 'confirm', { agreed:'yes' });
+    assert.equal(confirmed.status, 200);
+    assert.equal(confirmed.headers.get('x-gridacre-form-confirmed'), '1');
+    assert.equal((await confirmed.json()).location, '/dashboard/build?' + (funding === 'ira' ? 'funding=ira&' : '') + 'receipt=' + id);
+  }
+  const fallback = await post('cash', 'confirm', { agreed:'yes', enhanced:false });
+  assert.equal(fallback.status,303);
+  assert.equal(fallback.headers.get('location'),'/dashboard/build?receipt='+id);
+  assert.equal(purchases[0].p_funding_account, undefined);
+  assert.equal(purchases[1].p_funding_account, 'ira');
 });
 
 test('the Netlify function fails closed without site configuration', async () => {
@@ -235,6 +303,7 @@ test('signup requires age confirmation, accepts an email code, and opens the cry
       case '/auth/v1/user':
         return Response.json(user);
       case '/rest/v1/rpc/gridacre_solar_catalog': return Response.json({ projects: [], rules: [] });
+      case '/rest/v1/gridacre_content': return Response.json([]);
       case '/rest/v1/rpc/gridacre_investor_snapshot':
         return Response.json(enrolled ? { as_of: '2026-12-03', portfolios: [], activity: [] } : null);
       case '/rest/v1/gridacre_investors':

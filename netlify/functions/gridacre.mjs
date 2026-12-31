@@ -7,7 +7,7 @@ import { maintenanceMode, notFoundPage, unavailablePage } from '../../dist/serve
 import { adminOrders, adminOrdersPath } from '../lib/wallet-orders.mjs';
 import { adminEarnings, adminEarningsPath } from '../lib/manual-earnings.mjs';
 import { adminInvestors, adminInvestorsPath } from '../lib/admin-investors.mjs';
-import worker, { filePattern, isEditorPath } from '../../dist/server/index.js';
+import worker, { filePattern, getPublicSettings, isEditorPath } from '../../dist/server/index.js';
 import { createInvestorRoutes, hasInvestorCookie, isInvestorRoute } from '../lib/investor-routes.mjs';
 import { investorChat, investorControls, investorOverlays } from '../lib/investor-navigation.mjs';
 import { createStores } from '../lib/store.mjs';
@@ -138,7 +138,8 @@ export function createHandler(env = process.env) {
   const investorRoute = createInvestorRoutes(supabaseUrl, publishableKey, {
     cryptoEnabled: env.GRIDACRE_CRYPTO_DEPOSITS_ENABLED === 'true', signupEnabled, earningsEnabled, ordersEnabled, recurringEnabled, dividendReinvestmentEnabled, iraEnabled,
     passwordless: env.GRIDACRE_PASSWORDLESS_ENABLED === 'true', siteUrl: env.GRIDACRE_SITE_URL, secretKey, ownerEmail,
-    loadCalculatorRate: () => calculatorRate(createStores(createSessionClient(supabaseUrl, secretKey)).contentStore)
+    loadCalculatorRate: () => calculatorRate(createStores(createSessionClient(supabaseUrl, secretKey)).contentStore),
+    loadPortfolioSettings: () => getPublicSettings(createStores(createSessionClient(supabaseUrl, secretKey)).contentStore)
   });
   return async function handle(request, context) {
     const pathname = new URL(request.url).pathname.replace(/\/$/, '');

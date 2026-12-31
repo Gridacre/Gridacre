@@ -32,7 +32,7 @@ const pageNames = {
   homepage: 'Homepage', offerings: 'Open portfolios', index: 'Gridacre Index', reports: 'Annual reports', jobs: 'Careers', reviews: 'Reviews'
 };
 const pageSections = {
-  homepage: [['heroCopy', 'Homepage headline and subtitle'], ['homepage', 'Hero figures'], ['offerings', 'Visible portfolios'], ['portfolioReturns', 'Portfolio returns'], ['targetIrr','Gridacre Index estimated return'], ['reviews','Reviews']],
+  homepage: [['heroCopy', 'Homepage headline and subtitle'], ['homepage', 'Hero figures'], ['reviews','Reviews']],
   offerings: [['offerings', 'Visible portfolios'], ['portfolioReturns', 'Portfolio returns'], ['targetIrr', 'Estimated IRR']],
   index: [['targetIrr', 'Gridacre Index estimated return']],
   reports: [['reports', 'Annual reports']],

@@ -89,7 +89,7 @@ function choices(items, amounts, cash, preview, funding, canSwitchFunding) {
       ${item.megawatts ? `<p>${item.megawatts} MW capacity · ${item.assets.length} assets</p>` : ''}
       ${offer ? `<dl><div><dt>Minimum investment</dt><dd>${dollars(offer.minimum)}</dd></div><div><dt>Price per share</dt><dd>${dollarsFromMicros(offer.price)}</dd></div>${offer.annual_bps == null ? '' : `<div><dt>Annual rate</dt><dd>${formatted(offer.annual_bps,2)}%</dd></div>`}</dl>` : ''}
       </div></details>
-      ${available ? `<div class="checkout-panel-actions"><button name="stage" value="review" class="light-cta" type="submit">Review investment</button><button type="button" class="light-muted" data-investor-close>Back to portfolios</button></div>
+      ${available ? `<div class="checkout-panel-actions"><button name="stage" value="review" class="light-cta" type="submit" data-page-loader>Review investment</button><button type="button" class="light-muted" data-investor-close>Back to portfolios</button></div>
       ${funding === 'cash' ? `<a class="investment-recurring" data-recurring-offer href="${preview ? '/dashboard-recurring-'+item.id+'.html' : '/dashboard/recurring?portfolio='+item.id}"><span class="dashboard-panel-icon">${icon('calendar')}</span><span>Schedule recurring monthly investments</span><span class="dashboard-panel-chevron">${icon('chevron')}</span></a>` : ''}` : ''}
     </dialog></article>`;
   }).join('');
@@ -106,7 +106,7 @@ function fundingDialog(catalog, funding) {
     <fieldset aria-labelledby="checkout-funding-title">
     ${['cash','ira'].map(source => `<label><input type="radio" name="funding-choice" value="${source}"${source === funding ? ' checked' : ''}>
     <span>${fundingLabel(source)}<small>${catalog.wallet?.[source] == null ? 'Balance unavailable' : dollars(catalog.wallet[source]) + ' available'}</small></span></label>`).join('')}
-    </fieldset><button class="light-cta" name="stage" value="funding" type="submit">Use funding source</button></dialog>`;
+    </fieldset><button class="light-cta" name="stage" value="funding" type="submit" data-no-page-loader>Use funding source</button></dialog>`;
 }
 
 function orderPage(catalog, { view = 'renewable', selected, amounts, review, receipt, notice, preview = false, key = randomUUID(), funding = 'cash', canSwitchFunding = false } = {}) {
@@ -129,7 +129,7 @@ function orderPage(catalog, { view = 'renewable', selected, amounts, review, rec
   <dl>${receipt.lines.map(line => `<div><dt>${escape(line.title)}</dt><dd>${exactShares(line.units)} shares</dd></div>`).join('')}</dl>
   <p><strong>${balanceMarkup(BigInt(receipt.total))}</strong> invested · ${accountLabel}</p>
   <a class="light-cta" href="${preview ? '/dashboard-portfolio.html' : ira ? '/dashboard?account=ira#portfolio-title' : '/dashboard/portfolio'}">View portfolio</a></dialog>` :
-  review ? `<section class="order-review checkout-review">${formStart}
+  review ? `<section class="order-review checkout-review">${formStart.replace('data-order-form', 'data-order-form data-form-feedback="action"')}
   ${review.lines.map(line => `<input type="hidden" name="amount:${line.id}" value="${formatted(line.cents,2)}"><input type="hidden" name="revision:${line.id}" value="${escape(line.revision)}">`).join('')}
   <dl class="checkout-review-allocations">
   ${review.lines.map(line => `<div class="checkout-review-line"><dt>${escape(line.title)}</dt><dd><strong class="checkout-review-amount">${balanceMarkup(BigInt(line.cents))}</strong><span class="checkout-review-shares">${exactShares(line.shares)} shares</span></dd></div>`).join('')}</dl>
@@ -139,14 +139,14 @@ function orderPage(catalog, { view = 'renewable', selected, amounts, review, rec
   <div><dt>Available after purchase</dt><dd class="checkout-review-amount">${balanceMarkup(BigInt(cash)-review.total)}</dd></div></dl>
   <label class="order-agreement"><input name="agreed" type="checkbox" value="yes" required> <span>I agree to the ${review.lines.length === 1 ? `<a href="${escape(termsLink(review.lines[0].terms))}" rel="noopener noreferrer" target="_blank">offering terms</a>.` : 'offering terms for each portfolio.'}</span></label>
   ${review.lines.length > 1 ? `<ul class="checkout-terms">${review.lines.map(line => `<li><a href="${escape(termsLink(line.terms))}" rel="noopener noreferrer" target="_blank">${escape(line.title)} terms</a></li>`).join('')}</ul>` : ''}
-  <div class="checkout-review-actions"><button type="submit" class="light-cta" name="stage" value="confirm">Confirm purchase</button><button type="submit" formnovalidate class="light-muted" name="stage" value="edit">Edit amounts</button></div></form></section>` :
+  <div class="checkout-review-actions"><button type="submit" class="light-cta" name="stage" value="confirm" data-confirm-submit="Confirming purchase"><span>Confirm purchase</span></button><button type="submit" formnovalidate class="light-muted" name="stage" value="edit" data-no-page-loader>Edit amounts</button></div></form></section>` :
   `<div class="order-picker">${wallet}
   ${ira ? '' : `<nav class="order-tabs" aria-label="Offering type"${preview ? '' : ' data-offering-tabs'}>${offeringGroups.map(([kind,label]) =>
     `<a href="${offeringListPath(kind,preview)}" data-offering-tab="${kind}"${view === kind ? ' aria-current="page"' : ''}>${label}</a>`).join('')}</nav>`}
   ${formStart}
   <div class="checkout-grid"><div class="checkout-offerings">${offeringGroups.filter(([group]) => (!ira && !preview) || group === view).map(([group,label]) =>
     `<fieldset class="order-list" aria-label="${label}" data-offering-list="${group}"${group !== view ? ' hidden disabled' : selected ? ` data-open-offering="investment-${escape(selected)}"` : ''}>${choices(offers.filter(item => item.group === group),amounts,cash,preview,account,canSwitchFunding)}</fieldset>`).join('')}</div><div class="checkout-panel-slot" hidden></div></div>
-  ${offers.some(item => item.offer?.can_buy) ? `<div class="order-footer" hidden><div>Total to invest <output data-order-total>$0.00</output></div><button name="stage" value="review" class="light-cta" type="submit">Review investment</button></div>` : ''}
+  ${offers.some(item => item.offer?.can_buy) ? `<div class="order-footer" hidden><div>Total to invest <output data-order-total>$0.00</output></div><button name="stage" value="review" class="light-cta" type="submit" data-page-loader>Review investment</button></div>` : ''}
   ${canSwitchFunding ? fundingDialog(catalog, account) : ''}</form></div>`}
   </main>`;
 }

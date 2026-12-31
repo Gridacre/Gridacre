@@ -69,14 +69,14 @@ export async function submitCashRequest(request, client, service, userId) {
 function payoutForm(max, preview, portfolios) {
   if (max == null || BigInt(max) <= 0n) return '<p>No earnings are available to request yet.</p>';
   const maxAmount = amountString(BigInt(max), 2);
-  return `<form method="post" action="${preview ? '/dashboard-earnings.html' : earningsPath}" class="cash-form"${preview ? ' data-preview-payout' : ''}>
+  return `<form method="post" action="${preview ? '/dashboard-earnings.html' : earningsPath}" class="cash-form"${preview ? ' data-preview-payout' : ' data-form-feedback="action"'}>
     <input type="hidden" name="key" value="${randomUUID()}"><input type="hidden" name="kind" value="payout">
     ${!preview ? `<label class="transfer-field">Portfolio<select name="portfolio" required><option value="">Choose a portfolio</option>${portfolios.map(portfolio => `<option value="${escape(portfolio.id)}">${escape(portfolio.name)}</option>`).join('')}</select></label>` : ''}
     <label class="cash-amount">Payout amount (USD)
       <span><b aria-hidden="true">$</b><input name="amount" type="number" inputmode="decimal" min="0.01" max="${maxAmount}" step="0.01" placeholder="0.00" required></span>
     </label>
-    <button class="light-cta" type="submit">Request payout</button>
-    <button class="light-muted payout-reinvest" name="action" value="reinvest" type="submit">Reinvest dividends</button>
+    <button class="light-cta" type="submit" data-confirm-submit="Crediting your wallet"><span>Request payout</span></button>
+    <button class="light-muted payout-reinvest" name="action" value="reinvest" type="submit" data-confirm-submit="Reinvesting dividends"><span>Reinvest dividends</span></button>
     ${preview ? '<p role="status" data-payout-preview-status hidden></p>' : ''}
   </form>`;
 }
