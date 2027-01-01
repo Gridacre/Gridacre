@@ -76,3 +76,22 @@ test('reduced motion clears on readiness, errors and history restores clear imme
   to.click('/dashboard/activity');to.events.pageshow({persisted:true});assert.equal(to.classes.size,0);
   to.click('/dashboard/build');to.advance(30000);assert.equal(to.classes.size,0);
 });
+
+test('both backgrounds pulse a single unmodified Gridacre symbol', async () => {
+  const css = await readFile(new URL('../src/page-loader.css',import.meta.url),'utf8');
+  const {pageLoader} = await import('../netlify/lib/page-loader.mjs');
+  const view = browser()('/dashboard');
+  view.click('/');
+  for (const markup of [pageLoader,view.layer.innerHTML]) {
+    assert.match(markup, /<span class="page-loader-mark" aria-hidden="true"><\/span>/);
+    assert.equal(markup.match(/page-loader-mark/g).length,1);
+  }
+  for (const color of ['dark','light']) {
+    const file = '/assets/gridacre-wordmark-'+color+'.webp';
+    assert.ok(css.includes(file));
+    const bytes = await readFile(new URL('../public'+file,import.meta.url));
+    assert.equal(bytes.toString('ascii',8,12),'WEBP');
+  }
+  assert.match(css,/loader-pulse 1\.2s/);
+  assert.doesNotMatch(css,/loader-tile-in|\.page-loader-mark i\b/);
+});

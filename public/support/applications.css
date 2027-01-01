@@ -1,0 +1,31 @@
+.applications .application-tabs,.applications .application-actions {
+  display:flex;flex-wrap:wrap;gap:7px;margin:14px 0;
+}
+.applications .application-tabs a,.applications .application-actions button {
+  display:inline-flex;justify-content:center;align-items:center;padding:0 16px;min-height:44px;
+  border:1px solid #404040;border-radius:24px;color:#fafafa;background:#232323;
+  text-decoration:none;font:inherit;font-size:14px;cursor:pointer;
+}
+.applications .application-tabs a[aria-current],.applications .application-actions button:last-child {
+  background:#aae36a;color:#142e20;border-color:transparent;font-weight:600;
+}
+.applications .application-intro {padding-bottom:14px;border-bottom:1px solid #383838}
+.applications .application-details h3 {margin:10px 0;font-size:18px;line-height:1.35;color:#fff}
+.applications .application-details dl,.applications .application-files {
+  display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr));gap:10px;margin:16px 0 24px;
+}
+.applications .application-details dl div,.applications .application-files a {
+  border-radius:14px;background:#282828;padding:14px;min-width:0;overflow-wrap:anywhere;color:#fafafa;
+}
+.applications .application-details dt,.applications .application-details small {font-size:13px;color:#b0e47b}
+.applications .application-details dd {font-size:15px;line-height:1.45;margin:6px 0 0;white-space:pre-wrap;color:#fff}
+.applications .application-files a {display:flex;gap:12px;align-items:center;text-decoration:none;font-size:14px}
+.applications .application-files svg {flex:none;color:#b0e47b;fill:none;stroke:currentColor;stroke-width:1.7}
+.applications .application-files small {display:block;margin-top:4px}
+.applications .application-actions {justify-content:center}
+.applications .application-actions button {flex:1;max-width:220px}
+.applications .admin-record {overflow-wrap:anywhere;min-width:0}
+@media(max-width:440px){
+  .applications .application-tabs a{padding:0 10px;font-size:13px}
+  .applications .application-actions button{font-size:13px;padding:0 10px}
+}

@@ -1,41 +1,37 @@
 .page-loader {
+  --page-loader-surface:#fff;
+  --page-loader-art:url("/assets/gridacre-wordmark-dark.webp");
   display:grid; place-items:center; position:fixed; inset:0; z-index:1000;
-  background:var(--page-loader-surface,var(--white,#fff));
+  background:var(--page-loader-surface);
   box-sizing:border-box; margin:0; border:0; padding:0; width:100%; height:100%; max-width:none; max-height:none;
   pointer-events:none; opacity:0; visibility:hidden;
 }
-.page-loader.visible { opacity:1; visibility:visible }
-.page-loader img { width:54px; height:54px; opacity:.85 }
-.page-loader.visible :is(img,.page-loader-mark) { animation:loader-pulse .86s ease-in-out infinite alternate }
-:is(.dashboard-page,.investor-home,.handoff-dashboard,.investor-subpage,.investor-security-page,.investor-signin,.signin,.admin-workspace) .page-loader { --page-loader-surface:#10110e }
-:is(.dashboard-page,.investor-home,.handoff-dashboard,.investor-subpage,.investor-security-page,.investor-signin,.signin,.admin-workspace) .page-loader.visible { pointer-events:auto }
-:is(.dashboard-page,.investor-home,.handoff-dashboard,.investor-subpage,.investor-security-page,.investor-signin,.signin,.admin-workspace) .page-loader img { filter:brightness(1.55) }
-:is(.phone-preview,.phone-light-preview) .page-loader { width:min(100%,390px); margin-inline:auto }
-@keyframes loader-pulse { from { opacity:.52; transform:scale(.93) } to { opacity:1; transform:scale(1.07) } }
-@media(prefers-reduced-motion:reduce) { .page-loader.visible :is(img,.page-loader-mark) { animation:none } }
-.page-loader-mark { display:grid; grid-template-columns:repeat(2,1fr); gap:4px; width:54px; height:54px; }
-.page-loader-mark i { background:#f7f9f4; border-radius:4px; }
-.page-loader-mark i:nth-child(2) { background:#9af664; }
-/* Announce loading to assistive technology while showing only the brand mark. */
-.page-loader-label {position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
-@media(prefers-reduced-motion:no-preference) {
-  .page-loader.visible .page-loader-mark i { animation:loader-tile-in 320ms cubic-bezier(.22,1,.36,1) both; }
-  .page-loader.visible .page-loader-mark i:nth-child(2) { animation-delay:35ms; }
-  .page-loader.visible .page-loader-mark i:nth-child(3) { animation-delay:70ms; }
-  .page-loader.visible .page-loader-mark i:nth-child(4) { animation-delay:105ms; }
-  @keyframes loader-tile-in { from { transform:scale(.68) translateY(3px); opacity:.35; } to { transform:scale(1); opacity:1; } }
+.page-loader.visible { opacity:1; visibility:visible; pointer-events:auto }
+.page-loader[data-surface] { z-index:2147483647; color-scheme:normal }
+.page-loader[data-surface=dark],
+:where(.dashboard-page,.investor-home,.handoff-dashboard,.investor-subpage,.investor-security-page,.investor-signin,.signin,.admin-workspace) .page-loader:not([data-surface]) {
+  --page-loader-surface:#10110e;
+  --page-loader-art:url("/assets/gridacre-wordmark-light.webp");
 }
-.page-loader[data-surface] {z-index:2147483647;pointer-events:auto;color-scheme:normal}
-.page-loader[data-surface=dark] {--page-loader-surface:#10110e}
-.page-loader[data-surface=light] {--page-loader-surface:#fff}
-.page-loader[data-surface=light] .page-loader-mark i {background:#123629}
-.page-loader[data-surface=light] .page-loader-mark i:nth-child(2) {background:#84ce43}
-.page-loader[data-surface] .page-loader-mark {animation-delay:var(--elapsed)}
-.page-loader[data-surface] .page-loader-mark i {animation-delay:var(--elapsed)}
-.page-loader[data-surface] .page-loader-mark i:nth-child(2) {animation-delay:calc(var(--elapsed) + 35ms)}
-.page-loader[data-surface] .page-loader-mark i:nth-child(3) {animation-delay:calc(var(--elapsed) + 70ms)}
-.page-loader[data-surface] .page-loader-mark i:nth-child(4) {animation-delay:calc(var(--elapsed) + 105ms)}
-.page-loader.visible.leaving {opacity:0;transition:opacity 150ms ease-out;pointer-events:none}
+:is(.phone-preview,.phone-light-preview) .page-loader { width:min(100%,390px); margin-inline:auto }
+
+/* Both original 960 x 307 wordmarks have the same symbol centred at (140,157).
+   A 64px window at quarter scale shows only the symbol, in its native proportions. */
+.page-loader-mark {
+  display:block; width:64px; height:64px; padding:0; border:0;
+  background:var(--page-loader-art) -3px -7px / 240px auto no-repeat;
+  transform-origin:center;
+}
+@media (prefers-reduced-motion:no-preference) {
+  .page-loader.visible .page-loader-mark {
+    animation:loader-pulse 1.2s ease-in-out var(--elapsed,0ms) infinite;
+  }
+  @keyframes loader-pulse {
+    0%,100% { opacity:.8; transform:scale(.96) }
+    50% { opacity:1; transform:scale(1.045) }
+  }
+  .page-loader.visible.leaving {opacity:0;transition:opacity 150ms ease-out;pointer-events:none}
+}
+/* Retain the screen reader status without a visible caption. */
+.page-loader-label {position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
 #root [aria-hidden]:has(> div > .gridacre-loading-mark[width="88"]) {display:none!important}
-.page-loader[data-surface=light].visible {--page-loader-surface:#fff}
-.page-loader[data-surface=dark].visible {--page-loader-surface:#10110e}

@@ -39,7 +39,7 @@
         layer.setAttribute('popover','manual');
         (document.body || root).append(layer);
       }
-      layer.innerHTML = '<span class="page-loader-mark" aria-hidden="true"><i></i><i></i><i></i><i></i></span><span class="page-loader-label" role="status"></span>';
+      layer.innerHTML = '<span class="page-loader-mark" aria-hidden="true"></span><span class="page-loader-label" role="status"></span>';
     }
     if (!started) {
       started = at;

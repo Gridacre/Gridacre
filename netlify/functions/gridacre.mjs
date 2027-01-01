@@ -1,9 +1,12 @@
+import {manager,adminArticles,publicArticles} from '../lib/articles.mjs';
+import {formsPath,publicForm} from '../lib/public-forms.mjs';
+import {applicationsPath,adminApplications} from '../lib/admin-applications.mjs';
 import { formConfirmed, wantsFormFeedback } from '../lib/form-feedback.mjs';
 import { adminCalculator, adminCalculatorPath, calculatorRate } from '../lib/calculator-settings.mjs';
 import { adminSolarProjects, adminSolarProjectsPath, publicSolarProjects, publicSolarProjectsPath, publicSolarProjectPath } from '../lib/solar-admin.mjs';
 import { adminIdentity, adminIdentityPath } from '../lib/investor-identity.mjs';
 import { dashboardRedirects } from '../lib/dashboard-paths.mjs';
-import { maintenanceMode, notFoundPage, unavailablePage } from '../../dist/server/status-pages.js';
+import { archivedSlugs, maintenanceMode, notFoundPage, unavailablePage } from '../../dist/server/status-pages.js';
 import { adminOrders, adminOrdersPath } from '../lib/wallet-orders.mjs';
 import { adminEarnings, adminEarningsPath } from '../lib/manual-earnings.mjs';
 import { adminInvestors, adminInvestorsPath } from '../lib/admin-investors.mjs';
@@ -134,7 +137,7 @@ export function createHandler(env = process.env) {
   const iraEnabled = ordersEnabled && env.GRIDACRE_IRA_LEDGER_ENABLED === 'true';
   const recurringEnabled = ordersEnabled && env.GRIDACRE_RECURRING_ENABLED === 'true';
   const dividendReinvestmentEnabled = ordersEnabled && env.GRIDACRE_DIVIDEND_REINVESTMENT_ENABLED === 'true';
-  const operationsPaths = new Set([adminIdentityPath, adminInvestorsPath, adminEarningsPath, adminOrdersPath, adminSolarProjectsPath, adminCalculatorPath, supportInboxPath, supportInboxDataPath]);
+  const operationsPaths = new Set([manager, applicationsPath, adminIdentityPath, adminInvestorsPath, adminEarningsPath, adminOrdersPath, adminSolarProjectsPath, adminCalculatorPath, supportInboxPath, supportInboxDataPath]);
   const investorRoute = createInvestorRoutes(supabaseUrl, publishableKey, {
     cryptoEnabled: env.GRIDACRE_CRYPTO_DEPOSITS_ENABLED === 'true', signupEnabled, earningsEnabled, ordersEnabled, recurringEnabled, dividendReinvestmentEnabled, iraEnabled,
     passwordless: env.GRIDACRE_PASSWORDLESS_ENABLED === 'true', siteUrl: env.GRIDACRE_SITE_URL, secretKey, ownerEmail,
@@ -149,7 +152,7 @@ export function createHandler(env = process.env) {
           : Response.json({ error: 'Gridacre is temporarily unavailable.' }, { status: 503, headers: { ...privateHeaders, 'retry-after': '300' } });
     }
     if (request.method === 'GET' || request.method === 'HEAD') {
-      if (retiredWebinars.has(pathname)) return redirect('/articles/', 308);
+      if (retiredWebinars.has(pathname)) return redirect('/', 302);
       if (pathname === '/films' || pathname === '/films/index.html') {
         return wantsPage(request) ? statusPage(request, 404) : json({ error: 'Page not found.' }, 404);
       }
@@ -174,6 +177,12 @@ export function createHandler(env = process.env) {
       }
       if (isInvestorRoute(path)) return formatPageError(request, await investorRoute(request, path));
       const serviceClient = createSessionClient(supabaseUrl, secretKey);
+      if (path === '/articles' || path.startsWith('/articles/') || path === '/api/articles-enabled' || path === '/sitemap.xml') {
+        const production = ['gridacre.xyz','www.gridacre.xyz'].includes(url.hostname) && env.CONTEXT === 'production';
+        return formatPageError(request,await publicArticles(request,serviceClient,production));
+      }
+      if (archivedSlugs.includes(path.replace(/\/index\.html$/, '')))return statusPage(request,404);
+      if (path === formsPath) return await publicForm(request,serviceClient,context?.ip,secretKey);
       if (path === publicSolarProjectsPath || path === publicSolarProjectPath) {
         return formatPageError(request, await publicSolarProjects(request, serviceClient, new URL(supabaseUrl).origin));
       }
@@ -210,7 +219,11 @@ export function createHandler(env = process.env) {
       }
 
       let response;
-      if (path === supportInboxPath) {
+      if (path === manager) {
+        response = await adminArticles(request,serviceClient);
+      } else if (path === applicationsPath) {
+        response = await adminApplications(request,serviceClient,ownerEmail);
+      } else if (path === supportInboxPath) {
         response = read ? supportInboxPage(request) : json({ error: 'Method not allowed.' }, 405);
       } else if (path === supportInboxDataPath) {
         response = await supportInboxData(request, serviceClient);

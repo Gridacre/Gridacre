@@ -273,6 +273,11 @@
     return path + search + hash;
   }
 
+  const archived=new Set(/*archived*/[]);
+  let articleSection=false;
+  localFetch('/api/articles-enabled',{cache:'no-store'}).then(r=>r.ok?r.json():null).then(data=>{
+    if(data?.enabled===true){articleSection=true;localizeLinks(document.documentElement)}
+  }).catch(()=>{});
   function localizeLink(anchor) {
     if (!anchor.hasAttribute('href')) return;
     const raw = anchor.getAttribute('href');
@@ -285,6 +290,27 @@
       return;
     }
     if (originalHosts.has(url.hostname) || url.origin === location.origin) {
+      const pathname=url.pathname.replace(/\/$/,'');
+      if (pathname==='/articles') {
+        anchor.style.display=articleSection?'':'none';
+        anchor.hidden=!articleSection;
+      } else if(archived.has(pathname)) {
+        anchor.removeAttribute('href');
+        anchor.style.pointerEvents='none';
+        return;
+      }
+      if (articleSection && pathname==='/faq' && anchor.closest('nav,header,footer,[role=menu],ul.MuiList-root') &&
+          !anchor.closest('nav,header,footer,[role=menu],ul.MuiList-root').querySelector('a[href^="/articles"]')) {
+        const item=anchor.cloneNode(true);
+        for(const attr of ['id','aria-current','aria-labelledby','target'])item.removeAttribute(attr);
+        item.setAttribute('aria-label','Articles');
+        item.href='/articles/';
+        const walker=document.createTreeWalker(item,NodeFilter.SHOW_TEXT);
+        let text,changed=false;
+        while((text=walker.nextNode()))if(/^faq$/i.test(text.nodeValue.trim())){text.nodeValue='Articles';changed=true}
+        if(!changed)item.textContent='Articles';
+        anchor.after(item);
+      }
       const href = sitePath(url);
       if (href !== raw) anchor.setAttribute('href', href);
     } else if (/(^|\.)(auth|auth0)\.energea\.com$|^energea\.auth0\.com$/.test(url.hostname)) {
@@ -298,6 +324,53 @@
     node.querySelectorAll('a[href]').forEach(localizeLink);
   }
 
+  // The archived public UI renders these operations through its existing client.
+  // Never proxy arbitrary queries or account mutations to a third party.
+  const operations = new Map([
+    ['CreateDeveloperProject',['project','createDeveloperProject',true]],
+    ['SendContactUsEmail',['contact','sendContactUsEmail',true]],
+    ['CreateFeedbackItem',['feedback','createFeedbackItem',true]],
+    ['JoinWealthAdvisorsEmailList',['wealth','joinWealthAdvisorsEmailList']],
+    ['JoinGlobalArtExchangeEmailList',['art','joinGlobalArtExchangeEmailList']],
+    ['SendPortfolioFollowRequest',['follow','sendPortfolioFollowRequest']],
+    ['CreateHubSpotRentMyRoofDealAndContact',['roof','createHubSpotRentMyRoofDealAndContact']]
+  ]);
+  let draft;
+  async function submitPublic(body) {
+    if (isVisualEditor) throw Error('Open this form outside the editor.');
+    draft ??= crypto.randomUUID();
+    const response=await localFetch('/api/public-forms',{
+      method:'POST',headers:{'content-type':'application/json'},
+      body:JSON.stringify({...body,draft}),signal:AbortSignal.timeout(30000)
+    });
+    const result=await response.json();
+    if (!response.ok || !result?.id) throw Error('Could not save your request.');
+    return result;
+  }
+  window.gridacreUploadProposal=async file=>{
+    if (!file.size || file.size>10485760) throw Error('Check the document size.');
+    const {url,id}=await submitPublic({kind:'upload',name:file.name,size:file.size});
+    const response=await localFetch(url,{method:'PUT',credentials:'omit',referrerPolicy:'no-referrer',
+      headers:{'content-type':'application/octet-stream','x-upsert':'false'},
+      body:file.slice(0,file.size,'application/octet-stream'),signal:AbortSignal.timeout(120000)});
+    if(!response.ok) throw Error('Upload failed.');
+    return {Key:id};
+  };
+  async function submitMutation(query) {
+    const name=/^\s*mutation\s+(\w+)/.exec(query?.query)?.[1];
+    const action=name==='SendContactUsEmail' && /\bsendFeedbackEmail\s*\(/.test(query.query)
+      ? ['feedback','sendFeedbackEmail',true] : operations.get(name);
+    if (!action) return {errors:[{message:'This operation is unavailable. Please contact Gridacre support.'}]};
+    const [kind,field,object]=action;
+    try {
+      const {id}=await submitPublic({kind,input:query.variables?.input??query.variables});
+      return {data:{[field]:object?{id}:true}};
+    } catch {
+      return {errors:[{message:'Unable to save your submission. Check your entries and try again.'}]};
+    }
+  }
+
+
   window.fetch = async (input, options) => {
     const raw = input instanceof Request ? input.url : input;
     const url = new URL(raw, location.origin);
@@ -307,11 +380,11 @@
     const body = options?.body ?? (input instanceof Request ? await input.clone().text() : null);
     let payload;
     try { payload = JSON.parse(body); }
-    catch { return Response.json({ errors: [{ message: 'Invalid preview request' }] }, { status: 400 }); }
+    catch { return Response.json({ errors: [{ message: 'Invalid request' }] }, { status: 400 }); }
     const settingsRequest = readPublicSettings();
     async function reply(query) {
       if (!/^\s*(?:query\b|\{)/i.test(query?.query ?? '')) {
-        return { errors: [{ message: 'This public preview does not send form or account submissions.' }] };
+        return submitMutation(query);
       }
       const [lookup, settings] = await Promise.all([fixtures(query.query), settingsRequest]);
       const snapshot = lookup.get(signature(query.query, query.variables));
@@ -391,6 +464,12 @@
       return;
     }
     if (control instanceof HTMLAnchorElement) localizeLink(control);
+    if(control instanceof HTMLAnchorElement && control.pathname.replace(/\/$/,'')==='/articles' && control.origin===location.origin){
+      event.preventDefault();
+      event.stopImmediatePropagation();
+      if(articleSection){window.gridacreNavigation?.navigate('/articles/');location.assign('/articles/')}
+      return;
+    }
     const label = (control.getAttribute('aria-label') || control.textContent).trim();
     const path = control instanceof HTMLAnchorElement ? new URL(control.href, location.href).pathname : '';
     if (/^\/get-started(?:\/|$)/.test(path) || /^(?:create (?:an )?account|get started)$/i.test(label)) {
@@ -424,13 +503,6 @@
   document.addEventListener('submit', event => {
     if (event.target.matches('[data-gridacre-application]')) return;
     event.preventDefault();
-    event.stopImmediatePropagation();
-    const form = event.target;
-    if (form.querySelector('[data-preview-notice]')) return;
-    const notice = document.createElement('p');
-    notice.dataset.previewNotice = '';
-    notice.setAttribute('role', 'status');
-    notice.textContent = 'This private preview does not send submissions.';
-    form.append(notice);
+    // Keep browser navigation off, but let each form's own handler run.
   }, true);
 })();

@@ -3,7 +3,7 @@ import { renderSiteIcons } from '../src/site-icons.js';
 import { productionBars } from '../netlify/lib/investor-catalog.mjs';
 import referenceCatalog from '../netlify/lib/investor-catalog-data.mjs';
 import { dashboardRedirects } from '../netlify/lib/dashboard-paths.mjs';
-import { canIndexPublicPages, preservePublicPageDiscovery, publicGuides, renderGuide, robotsTxt, sitemapXml, updateHomepageMetadataInBundle } from './public-discovery.mjs';
+import { canIndexPublicPages, preservePublicPageDiscovery, robotsTxt, updateHomepageMetadataInBundle } from './public-discovery.mjs';
 import { cp, mkdir, readFile, readdir, rename, rm, writeFile } from 'node:fs/promises';
 import { createHash } from 'node:crypto';
 import { gzipSync } from 'node:zlib';
@@ -40,7 +40,23 @@ const handoffEntryHash = digest(handoffSource).slice(0, 16);
 const versionedHandoffEntry = 'index_gridacre_' + handoffEntryHash + '.js';
 await rename(handoffEntryPath, file('dist/public/' + versionedHandoffEntry));
 // Fingerprint locally changed webpack chunks and the runtime that points to them.
+// Shared by every article page. Missing suggestions are normal for pages
+// without a matching query result. Keep usable links and leave Apollo data intact.
+function articleSuggestions(data) {
+  const valid = article => typeof article?.slug === 'string' && article.slug.trim() &&
+    typeof article.title === 'string' && article.title.trim();
+  return {
+    ...data,
+    allRelatedArticles: Array.isArray(data?.allRelatedArticles)
+      ? data.allRelatedArticles.filter(valid) : [],
+    nextUpRelatedArticle: valid(data?.nextUpRelatedArticle) ? data.nextUpRelatedArticle : null
+  };
+}
 const patchedChunks = {
+  1575: '02226231ebbdc0c9cf1c',
+  2088: '42374d643dec7d2c1516',
+  8726: '60593ea3d1936676f102',
+  6863: 'ba50d157996d554ff233',
   9863: 'd31cd54d50e44795c5ae',
   8358: 'bf1d5653bc72ffc67aee',
   77: '774c0cfde83f1f809574',
@@ -61,6 +77,19 @@ let runtime = await read('dist/public/' + handoffRuntime);
 for (const [id, hash] of Object.entries(patchedChunks)) {
   const prefix = 'dist/public/' + id + '.' + id + '.';
   const chunk = prefix + hash + '.js';
+  if (id === '6863') {
+    const source = await read(chunk);
+    const render = 'return 0===i.allRelatedArticles.length?null:';
+    const mobileFilter = 'return!n||i.nextUpRelatedArticle.id!==e.id';
+    if ([render, mobileFilter].some(anchor => source.split(anchor).length !== 2)) {
+      throw Error('Related Articles renderer changed in ' + chunk);
+    }
+    // Normalize only after the existing loading and error checks. On small
+    // screens, hide a duplicate only if the Next Up card is actually present.
+    await writeFile(file(chunk), source
+      .replace(render, () => 'i=(' + articleSuggestions.toString() + ')(i);' + render)
+      .replace(mobileFilter, 'return !n||!i.nextUpRelatedArticle||i.nextUpRelatedArticle.slug!==e.slug'));
+  }
   // Keep the Index builder on public Investments. Only the authenticated
   // editor iframe still needs the original portfolio editing controls.
   if (['9934','7060','9863'].includes(id)) {
@@ -88,6 +117,44 @@ for (const [id, hash] of Object.entries(patchedChunks)) {
     if (clean === source) throw new Error('Map placeholder changed in ' + chunk);
     await writeFile(file(chunk), clean);
   }
+  if (['2707','1575','2088','8726'].includes(id)) {
+    let source=await read(chunk);
+    const patch=(before,after)=>{
+      if (source.split(before).length!==2) throw Error('Public form changed in '+chunk+': '+before);
+      source=source.replace(before,()=>after);
+    };
+    if (id==='2707') {
+      patch('(0,ne.wr)({file:r,uploadPurpose:"DEVELOPER_PROJECT_DOCUMENT"})','window.gridacreUploadProposal(r)');
+      patch('Selected proposals move to our Partner Portal for detailed due diligence.','Our team reviews each proposal and its supporting documents.');
+      patch('If we move forward, we will invite you to the Partner Portal for detailed due diligence.','Look for a confirmation email with your reference number.');
+    }
+    if (id==='1575') {
+      patch('primaryText:"Book a Meeting",secondaryText:"Speak directly with an account manager"',
+        'primaryText:"Request a meeting",secondaryText:"Our team will confirm a time by email"');
+      patch('e.setState({contactType:"meeting"}),e.loadHubSpotScript()',
+        'e.setState({message:e.state.message||"I would like to schedule a meeting. "}),e.openGeneralContactForm()');
+      patch('fetch("https://api.ipify.org/?format=json").then(function(e){return e.json()},function(){return null})','Promise.resolve(null)');
+      patch('this.setState({loading:!0});var t=this.props,n=t.mutate','this.setState({loading:!0,sendError:""});var t=this.props,n=t.mutate');
+      patch('label:"Message",fullWidth:!0,multiline:!0','label:"Message",error:!!this.state.sendError,helperText:this.state.sendError,fullWidth:!0,multiline:!0');
+      patch('e.setState({loading:!1}),i.setState({snackbarMessage:(null==n?void 0:n[0])||"Sorry, error sending contact email! Please try again later.",snackbarOpen:!0,snackbarVariant:"error"})}).then(function(){i.setState({snackbarMessage:"Email sent.',
+        'e.setState({loading:!1,sendError:n[0]||"Please try again."});return false}).then(function(saved){if(saved===false)return;i.setState({snackbarMessage:"Message received.');
+    }
+    if (id==='2088') {
+      // Accept a typed Connecticut address when Places autocomplete is blocked.
+      patch('id:"location-input",label:"Address"', 'id:"location-input",label:"Street, city, CT and ZIP code"');
+      patch('r.setState({address:e.target.value})',
+        'r.setState({address:e.target.value,administrative_area_level_1:/^.+[ ,](CT|Connecticut) +06[0-9]{3}(-[0-9]{4})?$/i.test(e.target.value.trim())?"CT":""})');
+      patch('throw e.setState({loading:!1}),new Error("Error creating RentMyRoof deal and contact.",r)}).then(function(){e.setState({loading:!1,successDialogOpen:!0})',
+        'e.setState({loading:!1});window.alert("We could not save your enquiry. Check the form and try again.");return false}).then(function(saved){if(saved!==false)e.setState({loading:!1,successDialogOpen:!0})');
+    }
+    if (id==='8726') {
+      // Keep identity verification intact. Provide a direct route where the
+      // legacy verification widget is unavailable, before visitors enter PII.
+      const anchor='(0,P.jsxs)("form",{onSubmit:this.handleSubmit,children:[';
+      patch(anchor,'(0,P.jsxs)("p",{children:["For a privacy request, email ",(0,P.jsx)("a",{href:"mailto:info@gridacre.xyz?subject=Privacy%20request",children:"info@gridacre.xyz"}),". Please leave out account numbers and ID documents. We will follow up to verify your identity."]}),typeof grecaptcha!=="undefined"&&'+anchor);
+    }
+    await writeFile(file(chunk),source);
+  }
   const versionedHash = digest(await readFile(file(chunk)));
   await rename(file(chunk), file(prefix + versionedHash + '.js'));
   runtime = runtime.replace(id + ':"' + hash + '"', id + ':"' + versionedHash + '"');
@@ -95,13 +162,24 @@ for (const [id, hash] of Object.entries(patchedChunks)) {
 const versionedRuntime = 'runtime_' + digest(runtime) + '.js';
 await writeFile(file('dist/public/' + versionedRuntime), runtime);
 await rm(file('dist/public/' + handoffRuntime));
-const navigationHead = '<link rel="stylesheet" href="/page-loader.css?v=logo-only"><script src="/transitions.js?v=route-motion"></script>';
+const navigationHead = '<link rel="preload" as="image" href="/assets/gridacre-wordmark-dark.webp"><link rel="preload" as="image" href="/assets/gridacre-wordmark-light.webp"><link rel="stylesheet" href="/page-loader.css?v=brand-pulse"><script src="/transitions.js?v=brand-pulse"></script>';
+// Only managed releases can be public. Retain Liquidity as a standalone resource.
+const archivedSlugs=new Set(['/articles']);
 const handoffPages = (await readdir(file('public-handoff/'), { recursive: true }))
   .filter(path => path.endsWith('.html') && !retiredHandoffDirectories.has(path.split('/')[0]));
+const storageURL=process.env.SUPABASE_URL;
+const uploadOrigin=storageURL && new URL(storageURL).protocol==='https:' ? new URL(storageURL).origin : 'https://*.supabase.co';
 await Promise.all(handoffPages.map(async path => {
   const html = await read('dist/public/' + path);
+  if (path !== 'liquidity/index.html' && (html.includes('id="article-post-static-fallback"') || path==='articles/index.html')) {
+    archivedSlugs.add('/'+path.split('/')[0]);
+    await rm(file('dist/public/'+path),{force:true});
+    return;
+  }
   let updated = html.replaceAll(handoffEntry, versionedHandoffEntry).replaceAll(handoffRuntime, versionedRuntime);
-  updated = updated.replace('</head>', navigationHead + '</head>').replace('src="/private-site.js"', 'src="/private-site.js?v=route-motion"');
+  if (path==='liquidity/index.html')updated=updated.replace('<p class="article-static-eyebrow"><a class="article-static-link" href="/articles/">Articles</a></p>','');
+  updated = updated.replace('</head>', navigationHead + '</head>').replace('src="/private-site.js"', 'src="/private-site.js?v=article-gate"');
+  updated = updated.replace("connect-src 'self';", "connect-src 'self' "+uploadOrigin+"/storage/v1/object/upload/sign/gridacre-proposals/;");
   updated = preservePublicPageDiscovery(path, updated, { indexPublicPages });
   // The navigation can mount before the article loads. Keep the static
   // content and its anchors until the client has rendered an article title.
@@ -123,13 +201,32 @@ await writeFile(file('dist/server/open-portfolios.js'), 'export default ' + JSON
 const fixturesByOperation = new Map();
 for (const row of publicFixtureRows) {
   const name = /^\s*query\s+([_A-Za-z]\w*)/.exec(row.query)?.[1] || 'anonymous';
+  if (name==='ArticleHeader'||name==='ArticleSuggestions')continue;
+  const data=row.response?.data;
+  if (data?.allPublicArticles) {
+    for (const {slug} of data.allPublicArticles) {
+      if (/^\/[a-z0-9-]+$/.test(slug) && slug!=='/liquidity')archivedSlugs.add(slug);
+    }
+    data.allPublicArticles=[];
+    data.allArticleCategories=[];
+  }
   if (!fixturesByOperation.has(name)) fixturesByOperation.set(name, []);
   fixturesByOperation.get(name).push(row);
 }
 await mkdir(file('dist/public/public-queries/'), { recursive: true });
 await Promise.all([...fixturesByOperation].map(([name, rows]) =>
   writeFile(file('dist/public/public-queries/' + name + '.json'), JSON.stringify(rows))));
-const handoffSupport = await read('dist/public/private-site.js');
+for(const slug of [...archivedSlugs]){
+  await rm(file('dist/public'+slug+'/index.html'),{force:true});
+  if(slug.includes('gridacre')){
+    const alias=slug.replaceAll('gridacre','energea');
+    archivedSlugs.add(alias);
+    await rm(file('dist/public'+alias+'/index.html'),{force:true});
+  }
+}
+await rm(file('dist/public/public-data.json'),{force:true});
+for (const name of ['ArticleHeader','ArticleSuggestions'])await rm(file('dist/public/public-queries/'+name+'.json'),{force:true});
+const handoffSupport = (await read('dist/public/private-site.js')).replace('new Set(/*archived*/[])','new Set('+JSON.stringify([...archivedSlugs])+')');
 await writeFile(file('dist/public/private-site.js'), handoffSupport.replace(
   'const fixtureNames = null;', 'const fixtureNames = new Set(' + JSON.stringify([...fixturesByOperation.keys()]) + ');'
 ));
@@ -147,15 +244,13 @@ await writeFile(file('dist/public/_headers'), `/${versionedHandoffEntry}
 await cp(file('public/support/'), file('dist/public/support/'), { recursive: true });
 await cp(file('public/dashboard-design/'), file('dist/public/dashboard-design/'), { recursive: true });
 await cp(file('public/seo-guide.css'), file('dist/public/seo-guide.css'));
-await Promise.all(publicGuides.map(async guide => {
-  const path = file('dist/public' + guide.path);
-  await mkdir(path, { recursive: true });
-  await writeFile(new URL('index.html', path), renderGuide(guide, { preview: !indexPublicPages }).replace('</head>', navigationHead + '</head>'));
-}));
+// The Netlify function now controls the section, its images and the sitemap.
+await rm(file('dist/public/articles/'),{recursive:true,force:true});
+await rm(file('dist/public/sitemap.xml'),{force:true});
 if (netlify) {
   if (indexPublicPages) {
     await writeFile(file('dist/public/robots.txt'), robotsTxt);
-    await writeFile(file('dist/public/sitemap.xml'), sitemapXml);
+
   } else {
     await rm(file('dist/public/robots.txt'), { force: true });
     await rm(file('dist/public/sitemap.xml'), { force: true });
@@ -281,5 +376,5 @@ if (maintenanceMode) {
 await Promise.all([
   writeFile(file('dist/public/404.html'), notFoundPage),
   writeFile(file('dist/public/maintenance.html'), unavailablePage),
-  writeFile(file('dist/server/status-pages.js'), `export const maintenanceMode = ${maintenanceMode};\nexport const notFoundPage = ${JSON.stringify(notFoundPage)};\nexport const unavailablePage = ${JSON.stringify(unavailablePage)};\n`)
+  writeFile(file('dist/server/status-pages.js'), `export const archivedSlugs = ${JSON.stringify([...archivedSlugs])};\nexport const maintenanceMode = ${maintenanceMode};\nexport const notFoundPage = ${JSON.stringify(notFoundPage)};\nexport const unavailablePage = ${JSON.stringify(unavailablePage)};\n`)
 ]);
